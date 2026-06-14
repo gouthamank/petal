@@ -78,13 +78,13 @@ export default function App() {
     return <JoinScreen onJoin={handleJoin} error={error} />;
   }
 
-  const btnBase = 'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors';
-  const btnActive = `${btnBase} bg-gray-700 hover:bg-gray-600 text-white`;
-  const btnMuted = `${btnBase} bg-red-600 hover:bg-red-500 text-white`;
+  const btnBase = 'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors border';
+  const btnActive = `${btnBase} bg-sol-base2 border-sol-base1/60 hover:bg-sol-base1/20 text-sol-base01`;
+  const btnMuted = `${btnBase} bg-sol-red border-sol-red hover:bg-sol-orange hover:border-sol-orange text-white`;
 
   return (
-    <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center p-4 gap-4">
-      <h1 className="text-white text-lg font-medium">
+    <div className="min-h-screen bg-sol-base3 flex flex-col items-center justify-center p-4 gap-4">
+      <h1 className="text-sol-base01 text-lg font-medium">
         {1 + peers.size} / 4
       </h1>
       <VideoGrid
@@ -113,7 +113,7 @@ export default function App() {
         <DevicePicker localStream={localStream} switchDevice={switchDevice} />
       </div>
       {screenShareError && (
-        <p className="text-red-400 text-sm">{screenShareError}</p>
+        <p className="text-sol-red text-sm">{screenShareError}</p>
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 
 function MicOffIcon() {
   return (
@@ -20,8 +20,9 @@ function CameraOffIcon() {
   );
 }
 
-export default function VideoTile({ stream, username, isLocal, audioMuted, videoMuted, isScreen, rotation = 0, className }) {
+export default function VideoTile({ stream, username, isLocal, audioMuted, videoMuted, isScreen, rotation = 0, leaving = false, className }) {
   const videoRef = useRef(null);
+  const [speaking, setSpeaking] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -33,7 +34,59 @@ export default function VideoTile({ stream, username, isLocal, audioMuted, video
     });
   }, [stream, isLocal, isScreen]);
 
-  const wrapperClass = className ?? 'relative bg-gray-800 rounded-xl overflow-hidden aspect-video flex items-center justify-center';
+  // Measure audio level to show a speaking border
+  useEffect(() => {
+    if (!stream || isScreen) return;
+    const audioTrack = stream.getAudioTracks()[0];
+    if (!audioTrack) return;
+
+    const ctx = new AudioContext();
+    const source = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.6;
+    source.connect(analyser);
+
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    let rafId;
+    let offTimer;
+
+    const tick = () => {
+      analyser.getByteFrequencyData(data);
+      const avg = data.reduce((s, v) => s + v, 0) / data.length;
+      if (avg > 8) {
+        setSpeaking(true);
+        clearTimeout(offTimer);
+        offTimer = setTimeout(() => setSpeaking(false), 400);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(offTimer);
+      source.disconnect();
+      ctx.close();
+    };
+  }, [stream, isScreen]);
+
+  const showSpeaking = speaking && !audioMuted;
+
+  const defaultClass = [
+    'relative bg-gray-900 rounded-xl overflow-hidden aspect-video flex items-center justify-center',
+    'ring-2 ring-offset-0 transition-[box-shadow] duration-200',
+    showSpeaking ? 'ring-[#2aa198]' : 'ring-transparent',
+    leaving ? 'animate-tile-exit' : 'animate-tile-enter',
+  ].join(' ');
+
+  const wrapperClass = className ?? defaultClass;
+
+  const videoStyle = (rotation === 90 || rotation === 270)
+    ? { transform: `rotate(${rotation}deg) scale(${16 / 9})` }
+    : rotation === 180
+    ? { transform: 'rotate(180deg)' }
+    : undefined;
 
   return (
     <div className={wrapperClass}>
@@ -42,28 +95,26 @@ export default function VideoTile({ stream, username, isLocal, audioMuted, video
           ref={videoRef}
           autoPlay
           playsInline
-          style={(rotation === 90 || rotation === 270) ? { transform: `rotate(${rotation}deg) scale(${16 / 9})` } : rotation === 180 ? { transform: 'rotate(180deg)' } : undefined}
+          style={videoStyle}
           className={`w-full h-full ${isScreen ? 'object-contain bg-black' : 'object-cover'}`}
         />
       ) : (
         <div className="text-gray-500 text-sm">No video</div>
       )}
 
-      {/* Camera-off overlay (camera feeds only) */}
       {!isScreen && videoMuted && (
         <div className="absolute inset-0 bg-gray-900/90 flex items-center justify-center">
           <CameraOffIcon />
         </div>
       )}
 
-      {/* Name badge + mic indicator */}
       <div className="absolute bottom-2 left-2 flex items-center gap-1.5">
         <div className="bg-black/60 text-white text-xs px-2 py-1 rounded-md">
           {username}
-          {isLocal && <span className="ml-1 text-green-400">(You)</span>}
+          {isLocal && <span className="ml-1 text-[#2aa198]">(You)</span>}
         </div>
         {!isScreen && audioMuted && (
-          <div className="bg-red-600/90 text-white p-1 rounded-md">
+          <div className="bg-[#dc322f]/90 text-white p-1 rounded-md">
             <MicOffIcon />
           </div>
         )}

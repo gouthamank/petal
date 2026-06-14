@@ -31,8 +31,8 @@ export default function VideoGrid({ localStream, localUsername, peers, audioMute
   const cameraTiles = (
     <>
       <VideoTile stream={localStream} username={localUsername} isLocal audioMuted={audioMuted} videoMuted={videoMuted} />
-      {remotePeers.map(([peerId, { username, stream, audioMuted: pA, videoMuted: pV, rotation: pR }]) => (
-        <VideoTile key={peerId} stream={stream} username={username} isLocal={false} audioMuted={pA} videoMuted={pV} rotation={pR} />
+      {remotePeers.map(([peerId, { username, stream, audioMuted: pA, videoMuted: pV, rotation: pR, leaving: pL }]) => (
+        <VideoTile key={peerId} stream={stream} username={username} isLocal={false} audioMuted={pA} videoMuted={pV} rotation={pR} leaving={pL} />
       ))}
     </>
   );

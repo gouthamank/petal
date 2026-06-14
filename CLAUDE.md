@@ -83,6 +83,15 @@ Browser (mediasoup-client)         Node.js (mediasoup SFU)
 
 ## Features
 
+### UI Theme
+The client uses **Solarized Light** colors via a `sol-*` token set defined in `tailwind.config.js` (`sol-base3` through `sol-base02`, plus `sol-blue`, `sol-cyan`, `sol-red`, etc.). The app chrome — background, control bar, join screen — uses these tokens. Video tiles keep a dark background (`bg-gray-900`) because it's behind live video and contrasts better. Font is **Jost** (300/400/500/600 weights), loaded via `<link>` preconnect in `index.html` and set as `font-sans` in Tailwind so all text inherits it without explicit classes.
+
+### Tile Animations
+`tailwind.config.js` defines `tile-enter` (scale 0.93→1, opacity 0→1, 250ms ease-out) and `tile-exit` (reverse, 250ms ease-in) keyframes. `VideoTile`'s default wrapper always carries `animate-tile-enter` — CSS animations fire once on mount and don't restart on re-renders, so new tiles fade in automatically. When `peer-left` arrives, `useRoom.js` sets `leaving: true` on the peer in state (switching the tile to `animate-tile-exit`) and removes the peer after 260ms, giving the animation time to complete before the DOM node is gone.
+
+### Speaking Border
+Each `VideoTile` creates an `AudioContext` + `AnalyserNode` connected to its `stream` (`source → analyser` only — no connection to `destination` so there's no double audio output). A `requestAnimationFrame` loop computes the average frequency-bin value from a 512-point FFT; when it exceeds 8/255 the tile wrapper switches to `ring-sol-cyan` with a 200ms CSS transition. A 400ms debounce timer prevents the ring from flickering on brief pauses. The ring is suppressed when `audioMuted` is true or the tile is a screen share (`isScreen`).
+
 ### Mobile Camera Rotation
 mediasoup fires `videoOrientationChanged` on a video producer when the sender's RTP orientation header changes (e.g. phone rotated). The server relays this as a `video-orientation` event with `{ peerId, rotation }`. Clients store `rotation` per peer in the `peers` map; `VideoTile` applies `transform: rotate(Ndeg) scale(16/9)` — the scale compensates for the dimension swap inside the 16:9 container. Only handles browsers that send the RTP orientation extension (Android Chrome, Firefox); iOS Safari bakes rotation into pixels and won't trigger this event.
 
@@ -126,4 +135,4 @@ Open `http://localhost:5173` in 2–4 tabs with different usernames. The Vite de
 
 **Server:** `express`, `socket.io`, `mediasoup` (requires `python3`, `make`, `g++` for native build)
 
-**Client:** `react`, `mediasoup-client`, `socket.io-client`, `tailwindcss`, `vite`
+**Client:** `react`, `mediasoup-client`, `socket.io-client`, `tailwindcss`, `vite`; Jost font via Google Fonts CDN (no npm package)

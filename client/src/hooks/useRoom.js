@@ -159,12 +159,22 @@ export function useRoom() {
         });
 
         socket.on('peer-left', ({ peerId }) => {
-          peerTracksRef.current.delete(peerId);
+          // Mark leaving so the exit animation plays before the tile is removed
           setPeers((prev) => {
+            const peer = prev.get(peerId);
+            if (!peer) return prev;
             const next = new Map(prev);
-            next.delete(peerId);
+            next.set(peerId, { ...peer, leaving: true });
             return next;
           });
+          setTimeout(() => {
+            peerTracksRef.current.delete(peerId);
+            setPeers((prev) => {
+              const next = new Map(prev);
+              next.delete(peerId);
+              return next;
+            });
+          }, 260);
           setScreenShare((s) => (s?.peerId === peerId ? null : s));
         });
 

@@ -17,7 +17,6 @@ export default function DevicePicker({ localStream, switchDevice }) {
     return () => navigator.mediaDevices.removeEventListener('devicechange', load);
   }, []);
 
-  // Sync selections with the active stream tracks
   useEffect(() => {
     if (!localStream) return;
     const vTrack = localStream.getVideoTracks()[0];
@@ -39,8 +38,8 @@ export default function DevicePicker({ localStream, switchDevice }) {
   };
 
   const selectClass =
-    'bg-gray-800 text-gray-200 text-sm rounded-lg px-3 py-1.5 border border-gray-700 ' +
-    'focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer max-w-[200px] truncate';
+    'bg-sol-base2 text-sol-base00 text-sm rounded-lg px-3 py-1.5 border border-sol-base1/50 ' +
+    'focus:outline-none focus:ring-2 focus:ring-sol-blue cursor-pointer max-w-[200px] truncate';
 
   return (
     <div className="flex gap-3 items-center flex-wrap justify-center">

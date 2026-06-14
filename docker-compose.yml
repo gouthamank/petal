@@ -1,0 +1,15 @@
+services:
+  server:
+    build: ./server
+    env_file: ./server/.env
+    network_mode: host
+    restart: unless-stopped
+
+  nginx:
+    build: ./client
+    network_mode: host
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    restart: unless-stopped
+    depends_on:
+      - server

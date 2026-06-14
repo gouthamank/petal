@@ -4,33 +4,70 @@
 
 mediasoup forwards WebRTC media over raw UDP (ports 10000–10100). Platforms like Render, Railway, and Heroku don't expose arbitrary UDP ports, so a plain VPS is required.
 
+Both containers use `network_mode: host` so mediasoup can bind UDP ports directly without mapping 200 individual ports.
+
 ---
 
-## Server setup (Ubuntu 22.04)
+## Prerequisites (VPS only — no Node or Python needed)
 
 ```bash
-# Install Node 18+ and mediasoup build deps
-curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
-sudo apt-get install -y nodejs python3 make g++
+# Docker
+curl -fsSL https://get.docker.com | sh
 
-# Upload project
+# certbot (for TLS — no build deps, just a small package)
+sudo apt install -y certbot
+```
+
+---
+
+## Setup
+
+### 1. Upload the project
+
+```bash
 scp -r ./petal user@<server-ip>:~/petal
 # or: git clone <your-repo>
+```
 
-# Build the client
-cd ~/petal/client
-npm install && npm run build
+### 2. Set your domain
 
-# Install server deps (compiles mediasoup native bindings — ~2 min)
-cd ~/petal/server
-npm install
+Replace `yourdomain.com` in `client/nginx.conf` (two occurrences).
 
-# Configure env
-cp .env.example .env
-# Edit .env and set ANNOUNCED_IP to your server's public IP
+### 3. Configure env
 
-# Run
-node index.js
+```bash
+cp server/.env.example server/.env
+# Edit server/.env — set ANNOUNCED_IP to your server's public IP
+```
+
+### 4. Get a TLS certificate
+
+Port 80 must be free (Docker not yet started):
+
+```bash
+sudo certbot certonly --standalone -d yourdomain.com
+```
+
+Certs land in `/etc/letsencrypt/live/yourdomain.com/` and are mounted read-only into the nginx container.
+
+### 5. Build and start
+
+```bash
+docker compose up -d --build
+```
+
+The server build compiles mediasoup native bindings (~2 min on first run).
+
+### 6. Enable cert auto-renewal
+
+```bash
+sudo systemctl enable --now certbot.timer
+```
+
+The timer renews certs automatically. After renewal, restart the nginx container to pick up the new cert:
+
+```bash
+docker compose restart nginx
 ```
 
 ---
@@ -39,8 +76,8 @@ node index.js
 
 | Port | Protocol | Purpose |
 |------|----------|---------|
-| 80 | TCP | HTTP (redirected to HTTPS by nginx) |
-| 443 | TCP | HTTPS — signaling |
+| 80 | TCP | HTTP → HTTPS redirect |
+| 443 | TCP | HTTPS — signaling + static files |
 | 10000–10100 | UDP | mediasoup WebRTC media |
 | 10000–10100 | TCP | mediasoup WebRTC media (TCP fallback) |
 
@@ -55,69 +92,9 @@ If on AWS, set these in the EC2 security group instead of ufw.
 
 ---
 
-## Keep it running with pm2
-
-```bash
-npm install -g pm2
-pm2 start index.js --name petal
-pm2 save && pm2 startup
-```
-
----
-
-## HTTPS + nginx
-
-`getUserMedia` is blocked on plain HTTP for non-localhost origins. nginx serves the built client files and proxies Socket.io traffic to Express.
-
-```bash
-sudo apt install -y nginx certbot python3-certbot-nginx
-```
-
-Create `/etc/nginx/sites-available/petal`:
-
-```nginx
-server {
-    listen 80;
-    server_name yourdomain.com;
-    return 301 https://$host$request_uri;
-}
-
-server {
-    listen 443 ssl;
-    server_name yourdomain.com;
-
-    root /home/user/petal/client/dist;
-    index index.html;
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    location /socket.io/ {
-        proxy_pass http://localhost:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-    }
-}
-```
-
-```bash
-sudo ln -s /etc/nginx/sites-available/petal /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-
-# Issue TLS cert (certbot patches the ssl_certificate lines in automatically)
-sudo certbot --nginx -d yourdomain.com
-```
-
-Point your domain's A record at the server IP before running certbot.
-
----
-
 ## Verify it works
 
 1. Open `https://yourdomain.com` in two tabs on **different networks** (laptop + phone hotspot)
 2. Join with different usernames
 3. Video and audio should appear in both directions
-4. If connections fail: check server logs for `mediasoup router created`; check browser console for ICE errors (usually means `ANNOUNCED_IP` is wrong)
+4. If connections fail: `docker compose logs server` — check for `mediasoup router created`; check browser console for ICE errors (usually means `ANNOUNCED_IP` is wrong)

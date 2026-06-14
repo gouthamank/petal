@@ -69,6 +69,7 @@ Browser (mediasoup-client)         Node.js (mediasoup SFU)
 | `stop-screen-share` | client → server | End screen share cleanly |
 | `screen-share-ended` | server → all | Drop screen share consumer/tile |
 | `screen-share-superseded` | server → old sharer | A newer screen share has taken over |
+| `video-orientation` | server → others | Relay mobile camera rotation (`0\|90\|180\|270`) from mediasoup's `videoOrientationChanged` producer event |
 
 ## Key WebRTC Concepts in `useRoom.js`
 
@@ -78,8 +79,12 @@ Browser (mediasoup-client)         Node.js (mediasoup SFU)
 - **Producer** — a local MediaStreamTrack registered with the SFU; each client has up to 3 (video, audio, screen)
 - **Consumer** — a remote track received from the SFU; starts paused and must be explicitly resumed
 - **appData** — metadata attached to producers; `{ type: 'screen' }` distinguishes screen share producers from camera producers without a separate signaling path
+- **`peerTracksRef`** — accumulates audio and video tracks per peer; `consumeProducer` filters out any existing track of the same `kind` before pushing a new one, preventing duplicate tracks (and the echo/double-audio they cause) if the same producer is consumed twice
 
 ## Features
+
+### Mobile Camera Rotation
+mediasoup fires `videoOrientationChanged` on a video producer when the sender's RTP orientation header changes (e.g. phone rotated). The server relays this as a `video-orientation` event with `{ peerId, rotation }`. Clients store `rotation` per peer in the `peers` map; `VideoTile` applies `transform: rotate(Ndeg) scale(16/9)` — the scale compensates for the dimension swap inside the 16:9 container. Only handles browsers that send the RTP orientation extension (Android Chrome, Firefox); iOS Safari bakes rotation into pixels and won't trigger this event.
 
 ### Mic / Camera Controls
 `toggleMic()` and `toggleCamera()` in `useRoom.js` disable the track locally (`track.enabled = false`) and emit `producer-state` so other peers show a mute indicator on the relevant `VideoTile`. The local tile also shows the indicator. Peers' states are stored as `audioMuted`/`videoMuted` in the `peers` map.

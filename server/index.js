@@ -93,6 +93,12 @@ io.on('connection', (socket) => {
         room.screenShare = { producerId: producer.id, peerId: socket.id };
       }
 
+      if (kind === 'video' && !appData?.type) {
+        producer.on('videoOrientationChanged', ({ rotation }) => {
+          socket.broadcast.emit('video-orientation', { peerId: socket.id, rotation });
+        });
+      }
+
       callback({ producerId: producer.id });
 
       socket.broadcast.emit('new-producer', {

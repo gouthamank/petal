@@ -20,7 +20,7 @@ function CameraOffIcon() {
   );
 }
 
-export default function VideoTile({ stream, username, isLocal, audioMuted, videoMuted, isScreen, className }) {
+export default function VideoTile({ stream, username, isLocal, audioMuted, videoMuted, isScreen, rotation = 0, className }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
@@ -42,6 +42,7 @@ export default function VideoTile({ stream, username, isLocal, audioMuted, video
           ref={videoRef}
           autoPlay
           playsInline
+          style={(rotation === 90 || rotation === 270) ? { transform: `rotate(${rotation}deg) scale(${16 / 9})` } : rotation === 180 ? { transform: 'rotate(180deg)' } : undefined}
           className={`w-full h-full ${isScreen ? 'object-contain bg-black' : 'object-cover'}`}
         />
       ) : (

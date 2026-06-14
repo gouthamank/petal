@@ -85,7 +85,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center p-4 gap-4">
       <h1 className="text-white text-lg font-medium">
-        {1 + peers.size} / 4 participants
+        {1 + peers.size} / 4
       </h1>
       <VideoGrid
         localStream={localStream}

@@ -93,7 +93,10 @@ export function useRoom() {
     if (!peerTracksRef.current.has(peerId)) {
       peerTracksRef.current.set(peerId, { username, tracks: [] });
     }
-    peerTracksRef.current.get(peerId).tracks.push(consumer.track);
+    const peerEntry = peerTracksRef.current.get(peerId);
+    // Replace any existing track of the same kind to avoid duplicates on reconnect
+    peerEntry.tracks = peerEntry.tracks.filter((t) => t.kind !== consumer.track.kind);
+    peerEntry.tracks.push(consumer.track);
 
     setPeers((prev) => {
       const next = new Map(prev);
@@ -188,6 +191,16 @@ export function useRoom() {
             return next;
           });
         });
+
+        socket.on('video-orientation', ({ peerId, rotation }) => {
+          setPeers((prev) => {
+            const peer = prev.get(peerId);
+            if (!peer) return prev;
+            const next = new Map(prev);
+            next.set(peerId, { ...peer, rotation });
+            return next;
+          });
+        });
       } catch (err) {
         setError(err.message);
       }
@@ -258,6 +271,7 @@ export function useRoom() {
       socket.off('screen-share-superseded');
       socket.off('room-full');
       socket.off('room-joined');
+      socket.off('video-orientation');
     };
   }, []);
 

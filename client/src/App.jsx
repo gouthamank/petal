@@ -99,40 +99,42 @@ export default function App() {
   const btnMuted = `${btnBase} bg-sol-red border-sol-red hover:bg-sol-orange hover:border-sol-orange text-white`;
 
   return (
-    <div className="min-h-screen bg-sol-base3 flex flex-col items-center justify-center p-4 gap-4">
-      <h1 className="text-sol-base01 text-lg font-medium">
-        {1 + peers.size} / 4
-      </h1>
-      <VideoGrid
-        localStream={localStream}
-        localUsername={localUsername}
-        peers={peers}
-        audioMuted={audioMuted}
-        videoMuted={videoMuted}
-        screenShare={screenShare}
-      />
-      <div className="flex gap-3 items-center flex-wrap justify-center">
-        <button onClick={toggleMic} className={audioMuted ? btnMuted : btnActive}>
-          {audioMuted ? <MicOffIcon /> : <MicIcon />}
-          {audioMuted ? 'Unmute' : 'Mute'}
-        </button>
-        <button onClick={toggleCamera} className={videoMuted ? btnMuted : btnActive}>
-          {videoMuted ? <CameraOffIcon /> : <CameraIcon />}
-          {videoMuted ? 'Start Camera' : 'Stop Camera'}
-        </button>
-        {canScreenShare && (
-          <button onClick={isScreenSharing ? stopScreenShare : handleStartScreenShare} className={isScreenSharing ? btnMuted : btnActive}>
-            <ScreenShareIcon />
-            {isScreenSharing ? 'Stop Sharing' : 'Share Screen'}
+    <>
+      <div className="min-h-screen bg-sol-base3 flex flex-col items-center justify-center p-4 pb-20 gap-4">
+        <h1 className="text-sol-base01 text-lg font-medium">
+          {1 + peers.size} / 4
+        </h1>
+        <VideoGrid
+          localStream={localStream}
+          localUsername={localUsername}
+          peers={peers}
+          audioMuted={audioMuted}
+          videoMuted={videoMuted}
+          screenShare={screenShare}
+        />
+        <div className="flex gap-3 items-center flex-wrap justify-center">
+          <button onClick={toggleMic} className={audioMuted ? btnMuted : btnActive}>
+            {audioMuted ? <MicOffIcon /> : <MicIcon />}
+            {audioMuted ? 'Unmute' : 'Mute'}
           </button>
+          <button onClick={toggleCamera} className={videoMuted ? btnMuted : btnActive}>
+            {videoMuted ? <CameraOffIcon /> : <CameraIcon />}
+            {videoMuted ? 'Start Camera' : 'Stop Camera'}
+          </button>
+          {canScreenShare && (
+            <button onClick={isScreenSharing ? stopScreenShare : handleStartScreenShare} className={isScreenSharing ? btnMuted : btnActive}>
+              <ScreenShareIcon />
+              {isScreenSharing ? 'Stop Sharing' : 'Share Screen'}
+            </button>
+          )}
+          <DevicePicker localStream={localStream} switchDevice={switchDevice} />
+        </div>
+        {screenShareError && (
+          <p className="text-sol-red text-sm">{screenShareError}</p>
         )}
-        <DevicePicker localStream={localStream} switchDevice={switchDevice} />
       </div>
-      {screenShareError && (
-        <p className="text-sol-red text-sm">{screenShareError}</p>
-      )}
 
-      {/* Chat sidebar — always mounted so scroll position and messages survive toggling */}
+      {/* Chat sidebar — outside the flex column so fixed positioning is unambiguous */}
       <div className={`fixed inset-y-0 right-0 w-80 bg-sol-base2 border-l border-sol-base1/40 shadow-xl z-40 transition-transform duration-300 ease-in-out ${chatOpen ? 'translate-x-0' : 'translate-x-full'}`}>
         <ChatSidebar
           messages={messages}
@@ -154,6 +156,6 @@ export default function App() {
           </span>
         )}
       </button>
-    </div>
+    </>
   );
 }

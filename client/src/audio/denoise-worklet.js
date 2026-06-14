@@ -11,24 +11,29 @@ class DenoiseProcessor extends AudioWorkletProcessor {
     this._outputPtr = 0;
     this._inBuf = [];
     this._outBuf = [];
-    this._init();
+
+    // fetch is not available in AudioWorkletGlobalScope; main thread fetches
+    // the WASM binary and sends it here via port before audio processing starts.
+    this.port.onmessage = (e) => {
+      if (e.data.type === 'init') this._init(e.data.wasmBinary);
+      else if (e.data.type === 'destroy') this._destroy();
+    };
   }
 
-  async _init() {
-    const m = await createRNNWasmModule({ locateFile: () => '/rnnoise.wasm' });
+  async _init(wasmBinary) {
+    const m = await createRNNWasmModule({ wasmBinary: new Uint8Array(wasmBinary) });
     this._state = m._rnnoise_create(0);
     this._inputPtr = m._malloc(FRAME_SIZE * 4);
     this._outputPtr = m._malloc(FRAME_SIZE * 4);
     this._module = m;
+  }
 
-    this.port.onmessage = (e) => {
-      if (e.data === 'destroy') {
-        m._rnnoise_destroy(this._state);
-        m._free(this._inputPtr);
-        m._free(this._outputPtr);
-        this._module = null;
-      }
-    };
+  _destroy() {
+    if (!this._module) return;
+    this._module._rnnoise_destroy(this._state);
+    this._module._free(this._inputPtr);
+    this._module._free(this._outputPtr);
+    this._module = null;
   }
 
   process(inputs, outputs) {

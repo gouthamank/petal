@@ -2,6 +2,7 @@ services:
   server:
     build: ./server
     image: ghcr.io/gouthamank/petal-server:latest
+    platform: linux/amd64
     env_file:
       - path: ./server/.env
         required: false
@@ -11,6 +12,7 @@ services:
   nginx:
     build: ./client
     image: ghcr.io/gouthamank/petal-nginx:latest
+    platform: linux/amd64
     network_mode: host
     volumes:
       - /etc/letsencrypt:/etc/letsencrypt:ro

@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Device } from 'mediasoup-client';
 import socket from '../socket';
+import { createDenoisedStream } from '../audio/denoiseAudio';
 
 export function useRoom() {
   const [localStream, setLocalStream] = useState(null);
@@ -22,6 +23,7 @@ export function useRoom() {
   // Tracks accumulated per peer so we can rebuild the MediaStream each time a new track arrives
   const peerTracksRef = useRef(new Map()); // peerId -> { username, tracks: [] }
   const localUsernameRef = useRef(null); // stable ref so sendMessage doesn't go stale
+  const denoiseRef = useRef(null); // { processedTrack, replaceSource, cleanup }
 
   // Wraps the create-transport signaling round-trip and wires the transport events
   const createTransport = useCallback((direction) => {
@@ -145,8 +147,21 @@ export function useRoom() {
           const sendTransport = await createTransport('send');
           sendTransportRef.current = sendTransport;
 
+          const rawAudioTrack = stream.getAudioTracks()[0];
+          let producerAudioTrack = rawAudioTrack;
+          if (rawAudioTrack) {
+            try {
+              const denoise = await createDenoisedStream(rawAudioTrack);
+              denoiseRef.current = denoise;
+              producerAudioTrack = denoise.processedTrack;
+            } catch (e) {
+              console.warn('Noise suppression unavailable, using raw audio:', e);
+            }
+          }
+
           for (const track of stream.getTracks()) {
-            const producer = await sendTransport.produce({ track });
+            const producerTrack = track.kind === 'audio' ? producerAudioTrack : track;
+            const producer = await sendTransport.produce({ track: producerTrack });
             if (track.kind === 'video') videoProducerRef.current = producer;
             else audioProducerRef.current = producer;
           }
@@ -274,8 +289,12 @@ export function useRoom() {
     const newStream = await navigator.mediaDevices.getUserMedia(constraints);
     const newTrack = newStream.getTracks()[0];
 
-    const producer = kind === 'video' ? videoProducerRef.current : audioProducerRef.current;
-    if (producer) await producer.replaceTrack({ track: newTrack });
+    if (kind === 'audio' && denoiseRef.current) {
+      denoiseRef.current.replaceSource(newTrack);
+    } else {
+      const producer = kind === 'video' ? videoProducerRef.current : audioProducerRef.current;
+      if (producer) await producer.replaceTrack({ track: newTrack });
+    }
 
     setLocalStream((prev) => {
       prev.getTracks().filter((t) => t.kind === kind).forEach((t) => t.stop());
@@ -287,6 +306,7 @@ export function useRoom() {
   // Clean up socket listeners on unmount
   useEffect(() => {
     return () => {
+      denoiseRef.current?.cleanup();
       socket.off('new-producer');
       socket.off('peer-left');
       socket.off('peer-producer-state');

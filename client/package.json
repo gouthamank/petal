@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "postinstall": "node -e \"const fs=require('fs');fs.mkdirSync('public',{recursive:true});fs.copyFileSync('node_modules/@jitsi/rnnoise-wasm/dist/rnnoise.wasm','public/rnnoise.wasm')\""
   },
   "dependencies": {
+    "@jitsi/rnnoise-wasm": "^0.2.1",
     "mediasoup-client": "^3.7.6",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

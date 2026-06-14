@@ -1,8 +1,23 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import esbuild from 'esbuild';
+import { resolve } from 'path';
+
+const bundleAudioWorklet = {
+  name: 'bundle-audio-worklet',
+  async buildStart() {
+    await esbuild.build({
+      entryPoints: ['src/audio/denoise-worklet.js'],
+      bundle: true,
+      format: 'iife',
+      platform: 'browser',
+      outfile: 'public/denoise-worklet.js',
+    });
+  },
+};
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), bundleAudioWorklet],
   server: {
     proxy: {
       '/socket.io': {

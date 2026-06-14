@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "postinstall": "node -e \"const fs=require('fs');fs.mkdirSync('public',{recursive:true});fs.copyFileSync('node_modules/@jitsi/rnnoise-wasm/dist/rnnoise.wasm','public/rnnoise.wasm')\""
+    "postinstall": "node -e \"require('fs').mkdirSync('public',{recursive:true})\""
   },
   "dependencies": {
     "@jitsi/rnnoise-wasm": "^0.2.1",

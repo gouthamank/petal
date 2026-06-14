@@ -1,7 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import esbuild from 'esbuild';
-import { resolve } from 'path';
 
 const bundleAudioWorklet = {
   name: 'bundle-audio-worklet',
@@ -12,6 +11,7 @@ const bundleAudioWorklet = {
       format: 'iife',
       platform: 'browser',
       outfile: 'public/denoise-worklet.js',
+      loader: { '.wasm': 'binary' },
     });
   },
 };

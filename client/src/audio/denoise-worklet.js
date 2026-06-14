@@ -1,4 +1,6 @@
 import { createRNNWasmModule } from '@jitsi/rnnoise-wasm';
+// esbuild inlines this as a Uint8Array at bundle time — no runtime fetch needed
+import wasmBinary from '@jitsi/rnnoise-wasm/dist/rnnoise.wasm';
 
 const FRAME_SIZE = 480; // RNNoise processes 10 ms at 48 kHz
 
@@ -12,16 +14,15 @@ class DenoiseProcessor extends AudioWorkletProcessor {
     this._inBuf = [];
     this._outBuf = [];
 
-    // fetch is not available in AudioWorkletGlobalScope; main thread fetches
-    // the WASM binary and sends it here via port before audio processing starts.
     this.port.onmessage = (e) => {
-      if (e.data.type === 'init') this._init(e.data.wasmBinary);
-      else if (e.data.type === 'destroy') this._destroy();
+      if (e.data?.type === 'destroy') this._destroy();
     };
+
+    this._init();
   }
 
-  async _init(wasmBinary) {
-    const m = await createRNNWasmModule({ wasmBinary: new Uint8Array(wasmBinary) });
+  async _init() {
+    const m = await createRNNWasmModule({ wasmBinary });
     this._state = m._rnnoise_create(0);
     this._inputPtr = m._malloc(FRAME_SIZE * 4);
     this._outputPtr = m._malloc(FRAME_SIZE * 4);

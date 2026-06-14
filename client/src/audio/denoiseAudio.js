@@ -2,15 +2,9 @@ export async function createDenoisedStream(rawAudioTrack) {
   const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
   await ctx.audioWorklet.addModule('/denoise-worklet.js');
 
-  // Fetch WASM in the main thread (fetch is unavailable in AudioWorkletGlobalScope)
-  // and transfer the ArrayBuffer to the worklet so it can instantiate the module.
-  const wasmBinary = await fetch('/rnnoise.wasm').then((r) => r.arrayBuffer());
-
   let sourceNode = ctx.createMediaStreamSource(new MediaStream([rawAudioTrack]));
   const workletNode = new AudioWorkletNode(ctx, 'denoise-processor');
   const destNode = ctx.createMediaStreamDestination();
-
-  workletNode.port.postMessage({ type: 'init', wasmBinary }, [wasmBinary]);
 
   sourceNode.connect(workletNode).connect(destNode);
 

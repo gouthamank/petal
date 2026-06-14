@@ -70,6 +70,8 @@ Browser (mediasoup-client)         Node.js (mediasoup SFU)
 | `screen-share-ended` | server → all | Drop screen share consumer/tile |
 | `screen-share-superseded` | server → old sharer | A newer screen share has taken over |
 | `video-orientation` | server → others | Relay mobile camera rotation (`0\|90\|180\|270`) from mediasoup's `videoOrientationChanged` producer event |
+| `chat-message` | client → server | Send a chat message (`{ text }`) |
+| `chat-message` | server → others | Broadcast to all other peers (`{ username, text, timestamp }`) — sender adds their own message optimistically, so server uses `socket.broadcast` |
 
 ## Key WebRTC Concepts in `useRoom.js`
 
@@ -91,6 +93,9 @@ The client uses **Solarized Light** colors via a `sol-*` token set defined in `t
 
 ### Speaking Border
 Each `VideoTile` creates an `AudioContext` + `AnalyserNode` connected to its `stream` (`source → analyser` only — no connection to `destination` so there's no double audio output). A `requestAnimationFrame` loop computes the average frequency-bin value from a 512-point FFT; when it exceeds 8/255 the tile wrapper switches to `ring-sol-cyan` with a 200ms CSS transition. A 400ms debounce timer prevents the ring from flickering on brief pauses. The ring is suppressed when `audioMuted` is true or the tile is a screen share (`isScreen`).
+
+### Text Chat
+In-memory only — history is lost when the tab closes, no backend persistence. `messages` (array of `{ username, text, timestamp, isLocal }`) and `sendMessage()` live in `useRoom.js`. Chat UI state (`chatOpen`, `unread`) lives in `App.jsx`. Sender adds their own message optimistically with `isLocal: true` and emits `chat-message { text }` to the server; the server broadcasts `{ username, text, timestamp }` to all other peers via `socket.broadcast` (no echo back). `ChatSidebar.jsx` is always mounted as a fixed `w-80 z-40` overlay that slides via `translate-x` transition so scroll position and messages survive open/close cycles. A FAB (`fixed bottom-6 right-6 z-50`) toggles the sidebar and shows an unread count badge (capped at "9+") when the sidebar is closed and new messages arrive.
 
 ### Mobile Camera Rotation
 mediasoup fires `videoOrientationChanged` on a video producer when the sender's RTP orientation header changes (e.g. phone rotated). The server relays this as a `video-orientation` event with `{ peerId, rotation }`. Clients store `rotation` per peer in the `peers` map; `VideoTile` applies `transform: rotate(Ndeg) scale(16/9)` — the scale compensates for the dimension swap inside the 16:9 container. Only handles browsers that send the RTP orientation extension (Android Chrome, Firefox); iOS Safari bakes rotation into pixels and won't trigger this event.

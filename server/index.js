@@ -157,6 +157,16 @@ io.on('connection', (socket) => {
     socket.broadcast.emit('peer-producer-state', { peerId: socket.id, kind, paused });
   });
 
+  socket.on('chat-message', ({ text }) => {
+    const peer = room.peers.get(socket.id);
+    if (!peer || !text?.trim()) return;
+    socket.broadcast.emit('chat-message', {
+      username: peer.username,
+      text: text.trim(),
+      timestamp: Date.now(),
+    });
+  });
+
   socket.on('disconnect', () => {
     const peer = room.peers.get(socket.id);
     if (!peer) return;

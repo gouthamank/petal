@@ -11,6 +11,7 @@ export function useRoom() {
   const [videoMuted, setVideoMuted] = useState(false);
   const [screenShare, setScreenShare] = useState(null); // { peerId, username, stream } | null
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [messages, setMessages] = useState([]); // { username, text, timestamp, isLocal }
 
   const deviceRef = useRef(null);
   const sendTransportRef = useRef(null);
@@ -20,6 +21,7 @@ export function useRoom() {
   const screenProducerRef = useRef(null);
   // Tracks accumulated per peer so we can rebuild the MediaStream each time a new track arrives
   const peerTracksRef = useRef(new Map()); // peerId -> { username, tracks: [] }
+  const localUsernameRef = useRef(null); // stable ref so sendMessage doesn't go stale
 
   // Wraps the create-transport signaling round-trip and wires the transport events
   const createTransport = useCallback((direction) => {
@@ -112,9 +114,16 @@ export function useRoom() {
     });
   }, []);
 
+  const sendMessage = useCallback((text) => {
+    if (!text.trim()) return;
+    setMessages((prev) => [...prev, { username: localUsernameRef.current, text: text.trim(), timestamp: Date.now(), isLocal: true }]);
+    socket.emit('chat-message', { text });
+  }, []);
+
   const join = useCallback(
     async (username) => {
       try {
+        localUsernameRef.current = username;
         const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         setLocalStream(stream);
 
@@ -211,6 +220,10 @@ export function useRoom() {
             return next;
           });
         });
+
+        socket.on('chat-message', ({ username, text, timestamp }) => {
+          setMessages((prev) => [...prev, { username, text, timestamp, isLocal: false }]);
+        });
       } catch (err) {
         setError(err.message);
       }
@@ -282,8 +295,9 @@ export function useRoom() {
       socket.off('room-full');
       socket.off('room-joined');
       socket.off('video-orientation');
+      socket.off('chat-message');
     };
   }, []);
 
-  return { localStream, peers, error, joined, join, switchDevice, audioMuted, videoMuted, toggleMic, toggleCamera, screenShare, isScreenSharing, startScreenShare, stopScreenShare };
+  return { localStream, peers, error, joined, join, switchDevice, audioMuted, videoMuted, toggleMic, toggleCamera, screenShare, isScreenSharing, startScreenShare, stopScreenShare, messages, sendMessage };
 }

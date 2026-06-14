@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import JoinScreen from './components/JoinScreen';
 import VideoGrid from './components/VideoGrid';
 import DevicePicker from './components/DevicePicker';
+import ChatSidebar from './components/ChatSidebar';
 import { useRoom } from './hooks/useRoom';
 
 function MicIcon() {
@@ -51,10 +52,25 @@ function ScreenShareIcon() {
   );
 }
 
+function ChatBubbleIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+      <path fillRule="evenodd" d="M4.848 2.771A49.144 49.144 0 0 1 12 2.25c2.43 0 4.817.178 7.152.52 1.978.292 3.348 2.024 3.348 3.97v6.02c0 1.946-1.37 3.678-3.348 3.97a48.901 48.901 0 0 1-3.476.383.39.39 0 0 0-.297.17l-2.755 4.133a.75.75 0 0 1-1.248 0l-2.755-4.133a.39.39 0 0 0-.297-.17 48.9 48.9 0 0 1-3.476-.384c-1.978-.29-3.348-2.024-3.348-3.97V6.741c0-1.946 1.37-3.68 3.348-3.97Z" clipRule="evenodd" />
+    </svg>
+  );
+}
+
 export default function App() {
   const [localUsername, setLocalUsername] = useState(null);
   const [screenShareError, setScreenShareError] = useState(null);
-  const { localStream, peers, error, joined, join, switchDevice, audioMuted, videoMuted, toggleMic, toggleCamera, screenShare, isScreenSharing, startScreenShare, stopScreenShare } = useRoom();
+  const [chatOpen, setChatOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const { localStream, peers, error, joined, join, switchDevice, audioMuted, videoMuted, toggleMic, toggleCamera, screenShare, isScreenSharing, startScreenShare, stopScreenShare, messages, sendMessage } = useRoom();
+
+  useEffect(() => {
+    if (messages.length === 0) return;
+    if (!chatOpen) setUnread((n) => n + 1);
+  }, [messages.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canScreenShare = !!navigator.mediaDevices?.getDisplayMedia;
 
@@ -115,6 +131,29 @@ export default function App() {
       {screenShareError && (
         <p className="text-sol-red text-sm">{screenShareError}</p>
       )}
+
+      {/* Chat sidebar — always mounted so scroll position and messages survive toggling */}
+      <div className={`fixed inset-y-0 right-0 w-80 bg-sol-base2 border-l border-sol-base1/40 shadow-xl z-40 transition-transform duration-300 ease-in-out ${chatOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+        <ChatSidebar
+          messages={messages}
+          sendMessage={sendMessage}
+          onClose={() => setChatOpen(false)}
+        />
+      </div>
+
+      {/* FAB */}
+      <button
+        onClick={() => { setChatOpen((o) => !o); setUnread(0); }}
+        className="fixed bottom-6 right-6 z-50 w-12 h-12 rounded-full bg-sol-blue text-white shadow-lg flex items-center justify-center hover:bg-[#1e7dc4] transition-colors relative"
+        aria-label="Toggle chat"
+      >
+        <ChatBubbleIcon />
+        {unread > 0 && !chatOpen && (
+          <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-sol-red text-white text-[10px] font-medium flex items-center justify-center">
+            {unread > 9 ? '9+' : unread}
+          </span>
+        )}
+      </button>
     </div>
   );
 }

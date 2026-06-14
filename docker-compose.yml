@@ -1,12 +1,16 @@
 services:
   server:
     build: ./server
-    env_file: ./server/.env
+    image: ghcr.io/gouthamank/petal-server:latest
+    env_file:
+      - path: ./server/.env
+        required: false
     network_mode: host
     restart: unless-stopped
 
   nginx:
     build: ./client
+    image: ghcr.io/gouthamank/petal-nginx:latest
     network_mode: host
     volumes:
       - /etc/letsencrypt:/etc/letsencrypt:ro

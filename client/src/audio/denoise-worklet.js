@@ -22,7 +22,18 @@ class DenoiseProcessor extends AudioWorkletProcessor {
   }
 
   async _init() {
-    const m = await createRNNWasmModule({ wasmBinary });
+    // Bypass Emscripten's environment-detection fetch logic entirely.
+    // AudioWorkletGlobalScope has neither `window` nor `importScripts`, so
+    // Emscripten can't tell it's a valid fetch environment and falls through to
+    // the throw. instantiateWasm gives us the import object directly so we
+    // can call WebAssembly.instantiate ourselves with the build-time binary.
+    const m = await createRNNWasmModule({
+      instantiateWasm(imports, successCallback) {
+        WebAssembly.instantiate(wasmBinary, imports)
+          .then(({ instance, module }) => successCallback(instance, module));
+        return {};
+      },
+    });
     this._state = m._rnnoise_create(0);
     this._inputPtr = m._malloc(FRAME_SIZE * 4);
     this._outputPtr = m._malloc(FRAME_SIZE * 4);

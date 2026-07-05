@@ -1,128 +1,153 @@
 # Petal
 
-A browser-based video calling app for learning WebRTC hands-on. No auth — users enter a username and join a single room (max 4 participants). Uses mediasoup as an SFU so WebRTC primitives are exposed directly rather than hidden behind an SDK.
+A browser-based Discord-like app for learning WebRTC hands-on. No auth — users enter a username and see a sidebar of text and voice channels. Voice channels use mediasoup as an SFU so WebRTC primitives are exposed directly rather than hidden behind an SDK. Camera is off by default; audio starts on join.
 
 ## Project Structure
 
 ```
 video-call-poc/
-├── deploy.md               # VPS deployment instructions (Caddy + Let's Encrypt)
+├── DEPLOY.md                   # VPS deployment instructions (Docker + Let's Encrypt)
 ├── server/
-│   ├── index.js            # Express + Socket.io server; all signaling event handlers
-│   ├── mediasoupConfig.js  # mediasoup Worker, Router, and WebRtcTransport options
-│   └── room.js             # Singleton room: peers, transports, producers, consumers, screenShare slot
+│   ├── index.js                # Express + Socket.io server; all signaling event handlers
+│   ├── mediasoupConfig.js      # mediasoup Worker, Router, and WebRtcTransport options
+│   ├── channelManager.js       # Multi-channel state: text channels + voice channels
+│   └── test/
+│       └── channelManager.test.js  # node:test suite for channelManager
 └── client/
-    ├── vite.config.js      # Proxies /socket.io → backend (port 3000)
+    ├── vite.config.js          # Proxies /socket.io → backend (port 3000); vitest config
     ├── src/
-    │   ├── socket.js           # Socket.io client singleton
-    │   ├── App.jsx             # Top-level: switches between JoinScreen and VideoGrid; control bar
-    │   ├── hooks/useRoom.js    # All WebRTC logic — the core of the app
-    │   └── components/
-    │       ├── JoinScreen.jsx  # Username input
-    │       ├── VideoGrid.jsx   # Responsive 1–4 tile layout; screen share tile + maximize mode
-    │       ├── VideoTile.jsx   # Single video tile; mute/cam-off indicators; isScreen mode
-    │       └── DevicePicker.jsx # Camera and microphone input selectors
+    │   ├── socket.js               # Socket.io client singleton
+    │   ├── App.jsx                 # Top-level layout: Sidebar + main content + VoiceCallBar
+    │   ├── hooks/
+    │   │   ├── useChannels.js      # Channel list, navigation, voice membership — no WebRTC
+    │   │   └── useVoiceChannel.js  # All WebRTC logic for the active voice channel
+    │   ├── components/
+    │   │   ├── JoinScreen.jsx      # Username input (shown before entering the app)
+    │   │   ├── Sidebar.jsx         # Left rail: text channels, voice channels + member lists
+    │   │   ├── TextChannelView.jsx # Full-height message feed + input for active text channel
+    │   │   ├── VoiceCallBar.jsx    # Bottom bar: connected status, mic/cam/screen controls, leave
+    │   │   ├── VideoGrid.jsx       # Responsive tile layout; screen share tile + maximize mode
+    │   │   ├── VideoTile.jsx       # Single video tile; speaking border, mute indicators
+    │   │   └── DevicePicker.jsx    # Camera and microphone input selectors
+    │   ├── utils/
+    │   │   └── linkify.jsx         # Splits message text into plain strings + <a> URL elements
+    │   └── test/
+    │       ├── setup.js            # Vitest global setup (MediaStream stub)
+    │       └── mockSocket.js       # Manual socket.js mock for hook tests
 ```
 
 ## Architecture
 
 **Topology: SFU (Selective Forwarding Unit)**
 
-Each client sends one video+audio stream up to the mediasoup server. The server forwards each participant's stream down to every other participant. Clients upload once regardless of how many others are in the room.
+Each client sends audio (and optionally video) up to the mediasoup server. The server forwards each participant's stream to every other participant in the same voice channel. One mediasoup router serves all voice channels — channels are namespaced by their own peer/transport/producer/consumer Maps in `channelManager.js`.
 
 ```
 Browser (mediasoup-client)         Node.js (mediasoup SFU)
         │                                   │
         │── Socket.io (signaling) ─────────▶│
+        │◀─ channel-definitions ────────────│  static channel list on connect
+        │◀─ channel-list-state ─────────────│  live voice membership snapshot
+        │                                   │
+        │── join-voice-channel ────────────▶│ addPeer(), socket.join('voice:<id>')
         │◀─ routerRtpCapabilities ──────────│
         │                                   │
         │── create-transport (send) ───────▶│ router.createWebRtcTransport()
         │◀─ ICE/DTLS params ────────────────│
         │── connect-transport (DTLS) ──────▶│ transport.connect()
-        │── produce (video+audio+screen) ───▶│ transport.produce()
-        │                                   │── broadcast new-producer to others
+        │── produce (audio only at first) ──▶│ transport.produce()
+        │                                   │── broadcast new-producer to voice channel
         │                                   │
         │── create-transport (recv) ───────▶│ router.createWebRtcTransport()
         │── consume { producerId } ─────────▶│ transport.consume()
         │◀─ consumer params ────────────────│
         │── resume-consumer ───────────────▶│ consumer.resume()
         │                                   │
-   [video renders]              [media forwarded, never decoded]
+   [audio/video renders]       [media forwarded, never decoded]
 ```
 
 ## Signaling Events (Socket.io)
 
 | Event | Direction | Purpose |
 |---|---|---|
-| `join-room` | client → server | Join with a username |
-| `room-joined` | server → client | Router RTP capabilities + existing producers (incl. `appData`) |
-| `room-full` | server → client | Rejected — room at capacity |
+| `channel-definitions` | server → client | Static list of text + voice channels on connect |
+| `channel-list-state` | server → all | Snapshot of `{ channelId: [username] }` — sent on every join/leave |
+| `join-voice-channel` | client → server | Join a voice channel `{ channelId, username }` → `{ routerRtpCapabilities, producers }` |
+| `leave-voice-channel` | client → server | Leave current voice channel explicitly |
 | `create-transport` | client → server | Request a WebRtcTransport (send or recv) |
 | `connect-transport` | client → server | Complete DTLS handshake |
-| `produce` | client → server | Start sending a track; passes `appData: { type: 'screen' }` for screen share |
-| `new-producer` | server → others | Notify peers of a new producer to consume (includes `appData`) |
+| `produce` | client → server | Start sending a track; `appData: { type: 'screen' }` for screen share |
+| `close-producer` | client → server | Close a single producer (e.g. camera disabled) |
+| `new-producer` | server → voice channel | Notify peers of a new producer to consume (includes `appData`) |
+| `producer-closed` | server → voice channel | A peer closed one of their producers |
 | `consume` | client → server | Request a consumer for a remote producer |
 | `resume-consumer` | client → server | Unpause consumer after setup |
-| `peer-left` | server → all | Peer disconnected, remove their tile |
-| `producer-state` | client → server | Local mic/camera muted or unmuted |
-| `peer-producer-state` | server → others | Relay mute state to other peers |
+| `peer-left` | server → voice channel | Peer disconnected/left, remove their tile |
+| `producer-state` | client → server | Local mic muted/unmuted |
+| `peer-producer-state` | server → voice channel | Relay mute state to peers |
 | `stop-screen-share` | client → server | End screen share cleanly |
-| `screen-share-ended` | server → all | Drop screen share consumer/tile |
+| `screen-share-ended` | server → voice channel | Drop screen share consumer/tile |
 | `screen-share-superseded` | server → old sharer | A newer screen share has taken over |
-| `video-orientation` | server → others | Relay mobile camera rotation (`0\|90\|180\|270`) from mediasoup's `videoOrientationChanged` producer event |
-| `chat-message` | client → server | Send a chat message (`{ text }`) |
-| `chat-message` | server → others | Broadcast to all other peers (`{ username, text, timestamp }`) — sender adds their own message optimistically, so server uses `socket.broadcast` |
+| `video-orientation` | server → voice channel | Relay mobile camera rotation (`0\|90\|180\|270`) |
+| `chat-message` | client → server | Send `{ channelId, text }` to a text channel |
+| `chat-message` | server → others | Broadcast `{ channelId, username, text, timestamp }` |
 
-## Key WebRTC Concepts in `useRoom.js`
+## Key WebRTC Concepts in `useVoiceChannel.js`
 
-- **Device** (`mediasoup-client`) — represents the browser's WebRTC capabilities; must be loaded with the router's RTP capabilities before creating transports
-- **SendTransport** — one per client; fires `connect` (DTLS) and `produce` (new track) events that are forwarded to the server via Socket.io
+- **Device** (`mediasoup-client`) — represents the browser's WebRTC capabilities; loaded with router RTP capabilities on voice channel join
+- **SendTransport** — one per client per voice channel session; fires `connect` (DTLS) and `produce` (new track) events
 - **RecvTransport** — one per client; used to create all consumers (one per remote producer)
-- **Producer** — a local MediaStreamTrack registered with the SFU; each client has up to 3 (video, audio, screen)
+- **Producer** — a local MediaStreamTrack registered with the SFU; audio produced on join, video only when camera is enabled, screen optional
 - **Consumer** — a remote track received from the SFU; starts paused and must be explicitly resumed
-- **appData** — metadata attached to producers; `{ type: 'screen' }` distinguishes screen share producers from camera producers without a separate signaling path
-- **`peerTracksRef`** — accumulates audio and video tracks per peer; `consumeProducer` filters out any existing track of the same `kind` before pushing a new one, preventing duplicate tracks (and the echo/double-audio they cause) if the same producer is consumed twice
+- **appData** — metadata attached to producers; `{ type: 'screen' }` distinguishes screen share producers
+- **`peerTracksRef`** — accumulates audio and video tracks per peer; `consumeProducer` filters out any existing track of the same `kind` before pushing, preventing duplicate tracks on reconnect
+- **`messagesByChannel`** — `{ [channelId]: message[] }` plain object in `useVoiceChannel` state; text messages from all channels accumulate here regardless of which voice channel you're in
 
 ## Features
 
+### Channel Layout
+Three-panel layout: **Sidebar** (left, 224px) + **main content** (flex-1) + optional **text panel** (right, 288px, only visible when in a voice channel). The sidebar shows text channels and voice channels with live member lists. Clicking a text channel switches the main view. Clicking a voice channel joins it and triggers WebRTC setup.
+
+### Voice Channels
+Audio-first — `getUserMedia({ audio: true, video: false })` on join. Camera is off by default. `enableCamera()` calls `getUserMedia({ video: true })` and produces the track on the existing send transport; `disableCamera()` closes the producer and stops the track. The server handles `close-producer` to notify peers. No participant limit.
+
+### Text Channels (per-channel)
+Two hardcoded channels: `#general`, `#random`. Messages are in-memory only (lost on server restart). Each `chat-message` event carries `channelId` so messages are scoped. `messagesByChannel` in `useVoiceChannel` accumulates all channels so switching text channels shows the right history without losing messages.
+
+### VoiceCallBar
+Shown at the bottom of the main area when connected to a voice channel. Shows channel name + "Connected", mic toggle, camera toggle, screen share toggle, device picker, and a Leave button. Camera button is red/off by default — unlike mic which starts active.
+
 ### UI Theme
-The client uses **Solarized Light** colors via a `sol-*` token set defined in `tailwind.config.js` (`sol-base3` through `sol-base02`, plus `sol-blue`, `sol-cyan`, `sol-red`, etc.). The app chrome — background, control bar, join screen — uses these tokens. Video tiles keep a dark background (`bg-gray-900`) because it's behind live video and contrasts better. Font is **Jost** (300/400/500/600 weights), loaded via `<link>` preconnect in `index.html` and set as `font-sans` in Tailwind so all text inherits it without explicit classes.
+**Solarized Light** colors via `sol-*` tokens in `tailwind.config.js`. Font is **Jost**, loaded via Google Fonts. Video tiles keep `bg-gray-900` (dark) because it sits behind live video. `sol-cyan` for voice channel active state; `sol-blue` for text channel active state.
 
 ### Tile Animations
-`tailwind.config.js` defines `tile-enter` (scale 0.93→1, opacity 0→1, 250ms ease-out) and `tile-exit` (reverse, 250ms ease-in) keyframes. `VideoTile`'s default wrapper always carries `animate-tile-enter` — CSS animations fire once on mount and don't restart on re-renders, so new tiles fade in automatically. When `peer-left` arrives, `useRoom.js` sets `leaving: true` on the peer in state (switching the tile to `animate-tile-exit`) and removes the peer after 260ms, giving the animation time to complete before the DOM node is gone.
+`tile-enter` (scale 0.93→1, opacity 0→1, 250ms) and `tile-exit` keyframes in `tailwind.config.js`. `peer-left` sets `leaving: true` on the peer, switching the tile to `animate-tile-exit`, then removes the peer after 260ms.
 
 ### Speaking Border
-Each `VideoTile` creates an `AudioContext` + `AnalyserNode` connected to its `stream` (`source → analyser` only — no connection to `destination` so there's no double audio output). A `requestAnimationFrame` loop computes the average frequency-bin value from a 512-point FFT; when it exceeds 8/255 the tile wrapper switches to `ring-sol-cyan` with a 200ms CSS transition. A 400ms debounce timer prevents the ring from flickering on brief pauses. The ring is suppressed when `audioMuted` is true or the tile is a screen share (`isScreen`).
-
-### Text Chat
-In-memory only — history is lost when the tab closes, no backend persistence. `messages` (array of `{ username, text, timestamp, isLocal }`) and `sendMessage()` live in `useRoom.js`. Chat UI state (`chatOpen`, `unread`) lives in `App.jsx`. Sender adds their own message optimistically with `isLocal: true` and emits `chat-message { text }` to the server; the server broadcasts `{ username, text, timestamp }` to all other peers via `socket.broadcast` (no echo back). `ChatSidebar.jsx` is always mounted as a fixed `w-80 z-40` overlay that slides via `translate-x` transition so scroll position and messages survive open/close cycles. A FAB (`fixed bottom-6 right-6 z-50`) toggles the sidebar and shows an unread count badge (capped at "9+") when the sidebar is closed and new messages arrive.
+Each `VideoTile` creates an `AudioContext` + `AnalyserNode` (not connected to destination — no echo). A `requestAnimationFrame` loop reads a 512-point FFT; average > 8/255 shows `ring-sol-cyan` with a 400ms debounce. Suppressed when muted or `isScreen`.
 
 ### Mobile Camera Rotation
-mediasoup fires `videoOrientationChanged` on a video producer when the sender's RTP orientation header changes (e.g. phone rotated). The server relays this as a `video-orientation` event with `{ peerId, rotation }`. Clients store `rotation` per peer in the `peers` map; `VideoTile` applies `transform: rotate(Ndeg) scale(16/9)` — the scale compensates for the dimension swap inside the 16:9 container. Only handles browsers that send the RTP orientation extension (Android Chrome, Firefox); iOS Safari bakes rotation into pixels and won't trigger this event.
-
-### Mic / Camera Controls
-`toggleMic()` and `toggleCamera()` in `useRoom.js` disable the track locally (`track.enabled = false`) and emit `producer-state` so other peers show a mute indicator on the relevant `VideoTile`. The local tile also shows the indicator. Peers' states are stored as `audioMuted`/`videoMuted` in the `peers` map.
-
-### Device Picker
-`DevicePicker.jsx` enumerates available cameras and microphones via `navigator.mediaDevices.enumerateDevices()`. Switching devices calls `producer.replaceTrack()` on the relevant producer — the SFU keeps the same producer ID and remote peers see the switch seamlessly. Listens to `devicechange` to detect newly plugged-in hardware.
+mediasoup fires `videoOrientationChanged` on video producers; server relays as `video-orientation { peerId, rotation }`. `VideoTile` applies `transform: rotate(Ndeg) scale(16/9)`. iOS Safari bakes rotation into pixels — won't trigger.
 
 ### Screen Sharing
-`startScreenShare()` calls `navigator.mediaDevices.getDisplayMedia({ video: true })` (no extra constraints — lets the OS native picker handle source selection) and produces the track on the existing send transport with `appData: { type: 'screen' }`.
+`getDisplayMedia({ video: true })`, produced with `appData: { type: 'screen' }`. One screen share per voice channel at a time; newer supersedes older. `VideoGrid` shows a full-width screen tile above the camera grid with a maximize button.
 
-- Only one screen share active at a time; newer supersedes older (`room.screenShare` slot on the server)
-- Screen producers are routed to `screenShare` state on the client, not merged into the camera stream
-- `VideoGrid` shows a full-width screen tile above the camera grid; a maximize button (⤢) switches to a side-by-side layout with cameras in a 176px sidebar
-- Screen shares don't count toward the 4-participant limit (reuse the existing peer's send transport)
-- `getDisplayMedia` is feature-detected; the button is hidden on platforms that don't support it (e.g. iOS Safari)
-- Browser's native "Stop sharing" button is handled via `track.onended`
+### Device Picker
+`DevicePicker.jsx` uses `enumerateDevices()`. Switching calls `producer.replaceTrack()` — SFU keeps the same producer ID, remote peers see the switch seamlessly. Listens to `devicechange` for newly plugged-in hardware.
 
-## Room State (`room.js`)
+## Channel State (`channelManager.js`)
 
-- `peers` — `Map<socketId, { username, transportIds[], producerIds[] }>`
-- `transports` — `Map<transportId, transport>`
-- `producers` — `Map<producerId, { producer, peerId, appData }>`
-- `consumers` — `Map<consumerId, consumer>`
-- `screenShare` — `{ producerId, peerId } | null` — enforces the one-at-a-time screen share constraint
+```
+textChannels:  Map<channelId, { id, name, messages[] }>
+voiceChannels: Map<channelId, { id, name, peers, transports, producers, consumers, screenShare }>
+peerChannel:   Map<socketId, channelId>   // which voice channel a socket is in
+```
+
+Each voice channel holds its own `peers`, `transports`, `producers`, `consumers` Maps. The mediasoup router is shared across all channels. `getVoiceChannelSnapshot()` returns `{ channelId: [username] }` for the `channel-list-state` broadcast.
+
+Hardcoded channels:
+- Text: `general`, `random`
+- Voice: `lounge`, `gaming`
 
 ## Running Locally
 
@@ -134,7 +159,7 @@ cd server && npm install && npm start
 cd client && npm install && npm run dev
 ```
 
-Open `http://localhost:5173` in 2–4 tabs with different usernames. The Vite dev server proxies `/socket.io` to the backend, so no CORS configuration is needed during development.
+Open `http://localhost:5173` in multiple tabs with different usernames. The Vite dev server proxies `/socket.io` to the backend, so no CORS configuration is needed during development.
 
 ## Dependencies
 

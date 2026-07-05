@@ -95,6 +95,8 @@ If on AWS, set these in the EC2 security group instead of ufw.
 ## Verify it works
 
 1. Open `https://yourdomain.com` in two tabs on **different networks** (laptop + phone hotspot)
-2. Join with different usernames
-3. Video and audio should appear in both directions
-4. If connections fail: `docker compose logs server` — check for `mediasoup router created`; check browser console for ICE errors (usually means `ANNOUNCED_IP` is wrong)
+2. Enter different usernames — you'll land on the channel sidebar
+3. Both tabs click the same voice channel (e.g. **Lounge**) — each other's username should appear under the channel in the sidebar
+4. Audio should be active immediately; click **Camera** in the bottom bar to enable video
+5. Send a message in a text channel — it should appear in both tabs
+6. If connections fail: `docker compose logs server` — check for `mediasoup router created`; check browser console for ICE errors (usually means `ANNOUNCED_IP` is wrong)

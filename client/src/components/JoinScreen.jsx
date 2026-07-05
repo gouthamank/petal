@@ -10,8 +10,8 @@ export default function JoinScreen({ onJoin, error }) {
   };
 
   return (
-    <div className="min-h-screen bg-sol-base3 flex items-center justify-center">
-      <div className="bg-sol-base2 rounded-2xl p-8 w-80 shadow-sm border border-sol-base1/40">
+    <div className="min-h-[100dvh] bg-sol-base3 flex items-center justify-center p-4">
+      <div className="bg-sol-base2 rounded-2xl p-8 w-80 max-w-full shadow-sm border border-sol-base1/40">
         <h1 className="text-sol-base01 text-2xl font-semibold mb-1">Petal</h1>
         <p className="text-sol-base1 text-sm mb-6">Enter your name to join</p>
 

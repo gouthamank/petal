@@ -24,6 +24,7 @@ export function useVoiceChannel(channelId, username) {
   const audioProducerRef = useRef(null);
   const videoProducerRef = useRef(null);
   const screenProducerRef = useRef(null);
+  const preferredVideoDeviceIdRef = useRef(null); // camera chosen while camera is off; applied on enable
   const peerTracksRef = useRef(new Map()); // peerId -> { username, tracks[] }
   const denoiseRef = useRef(null);
   const channelIdRef = useRef(null); // stable ref for callbacks
@@ -305,7 +306,9 @@ export function useVoiceChannel(channelId, username) {
   const enableCamera = useCallback(async () => {
     if (videoProducerRef.current || !sendTransportRef.current) return;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      const preferredId = preferredVideoDeviceIdRef.current;
+      const video = preferredId ? { deviceId: { exact: preferredId } } : true;
+      const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
       const track = stream.getVideoTracks()[0];
 
       videoProducerRef.current = await sendTransportRef.current.produce({ track });
@@ -379,6 +382,15 @@ export function useVoiceChannel(channelId, username) {
   // ── Device switching ──────────────────────────────────────────────────────
 
   const switchDevice = useCallback(async (kind, deviceId) => {
+    // Remember the chosen camera so it survives a disable/enable cycle.
+    // If the camera is currently off there's no producer to swap, so just
+    // record the preference and apply it when the camera is next enabled —
+    // don't power on the hardware for a track with no producer.
+    if (kind === 'video') {
+      preferredVideoDeviceIdRef.current = deviceId;
+      if (!videoProducerRef.current) return;
+    }
+
     const constraints =
       kind === 'video'
         ? { video: { deviceId: { exact: deviceId } }, audio: false }

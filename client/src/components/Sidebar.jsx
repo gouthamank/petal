@@ -57,6 +57,7 @@ export default function Sidebar({
   audioMuted,
   localStream,
   peers,           // Map<peerId, { username, stream, audioMuted }> — only populated when in voice
+  isOpen = false,  // mobile drawer open state; ignored at md+ where the sidebar is static
 }) {
   // Build a username→{stream,audioMuted} lookup from the peers we can hear
   const streamByUsername = {};
@@ -71,7 +72,11 @@ export default function Sidebar({
   }
 
   return (
-    <div className="w-56 shrink-0 bg-sol-base2 border-r border-sol-base1/30 flex flex-col h-full select-none">
+    <div
+      className={`fixed inset-y-0 left-0 z-40 w-56 h-full bg-sol-base2 border-r border-sol-base1/30 flex flex-col select-none transform transition-transform duration-200 md:static md:shrink-0 md:translate-x-0 ${
+        isOpen ? 'translate-x-0' : '-translate-x-full'
+      }`}
+    >
       {/* App name */}
       <div className="h-12 flex items-center px-4 border-b border-sol-base1/30 shrink-0">
         <span className="text-sol-base01 font-semibold text-base tracking-tight">Petal</span>

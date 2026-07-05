@@ -85,16 +85,16 @@ export default function VoiceCallBar({
   const btnMuted  = `${btnBase} bg-sol-red border-sol-red hover:bg-sol-orange hover:border-sol-orange text-white`;
 
   return (
-    <div className="h-14 shrink-0 bg-sol-base2 border-t border-sol-base1/30 flex items-center px-4 gap-3">
-      {/* Connected label */}
-      <div className="flex items-center gap-1.5 text-sol-cyan min-w-0 mr-2">
+    <div className="h-14 shrink-0 bg-sol-base2 border-t border-sol-base1/30 flex items-center px-3 sm:px-4 gap-2 sm:gap-3">
+      {/* Connected label — hidden on mobile (top bar shows the channel name there) */}
+      <div className="hidden sm:flex items-center gap-1.5 text-sol-cyan min-w-0 mr-2">
         <SpeakerSmallIcon />
         <span className="text-xs font-medium truncate">{channelName}</span>
-        <span className="text-xs text-sol-base1 shrink-0">· Connected</span>
+        <span className="hidden sm:inline text-xs text-sol-base1 shrink-0">· Connected</span>
       </div>
 
       {/* Controls */}
-      <div className="flex items-center gap-2 flex-1 flex-wrap">
+      <div className="flex items-center gap-1.5 sm:gap-2 flex-1">
         <button onClick={onToggleMic} className={audioMuted ? btnMuted : btnActive} title={audioMuted ? 'Unmute' : 'Mute'}>
           {audioMuted ? <MicOffIcon /> : <MicIcon />}
           <span className="hidden sm:inline">{audioMuted ? 'Unmute' : 'Mute'}</span>

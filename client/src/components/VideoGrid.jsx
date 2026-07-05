@@ -55,7 +55,7 @@ export default function VideoGrid({ localStream, localUsername, peers, audioMute
           </button>
         </div>
         {/* Camera sidebar */}
-        <div className={`w-44 shrink-0 flex flex-col gap-2 overflow-y-auto`}>
+        <div className={`w-24 sm:w-44 shrink-0 flex flex-col gap-2 overflow-y-auto`}>
           {cameraTiles}
         </div>
       </div>

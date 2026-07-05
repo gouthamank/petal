@@ -1,4 +1,5 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect } from 'react';
+import { useSpeaking } from '../hooks/useSpeaking';
 
 function MicOffIcon() {
   return (
@@ -22,7 +23,7 @@ function CameraOffIcon() {
 
 export default function VideoTile({ stream, username, isLocal, audioMuted, videoMuted, isScreen, rotation = 0, leaving = false, className }) {
   const videoRef = useRef(null);
-  const [speaking, setSpeaking] = useState(false);
+  const speaking = useSpeaking(isScreen ? null : stream, audioMuted);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -34,44 +35,7 @@ export default function VideoTile({ stream, username, isLocal, audioMuted, video
     });
   }, [stream, isLocal, isScreen]);
 
-  // Measure audio level to show a speaking border
-  useEffect(() => {
-    if (!stream || isScreen) return;
-    const audioTrack = stream.getAudioTracks()[0];
-    if (!audioTrack) return;
-
-    const ctx = new AudioContext();
-    const source = ctx.createMediaStreamSource(stream);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 512;
-    analyser.smoothingTimeConstant = 0.6;
-    source.connect(analyser);
-
-    const data = new Uint8Array(analyser.frequencyBinCount);
-    let rafId;
-    let offTimer;
-
-    const tick = () => {
-      analyser.getByteFrequencyData(data);
-      const avg = data.reduce((s, v) => s + v, 0) / data.length;
-      if (avg > 8) {
-        setSpeaking(true);
-        clearTimeout(offTimer);
-        offTimer = setTimeout(() => setSpeaking(false), 400);
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      clearTimeout(offTimer);
-      source.disconnect();
-      ctx.close();
-    };
-  }, [stream, isScreen]);
-
-  const showSpeaking = speaking && !audioMuted;
+  const showSpeaking = speaking;
 
   const defaultClass = [
     'relative bg-gray-900 rounded-xl overflow-hidden aspect-video flex items-center justify-center',

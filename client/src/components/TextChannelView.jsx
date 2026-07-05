@@ -36,7 +36,7 @@ export default function TextChannelView({ channelId, channelName, messages = [],
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <div className="flex-1 flex flex-col min-h-0 w-full">
       {/* Header */}
       <div className="h-12 flex items-center px-5 border-b border-sol-base1/30 shrink-0">
         <span className="text-sol-base1 mr-1">#</span>

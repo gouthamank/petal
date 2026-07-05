@@ -20,14 +20,14 @@ describe('ChannelManager — initial state', () => {
   test('has two voice channels', () => {
     const cm = freshManager();
     const { voiceChannels } = cm.getChannelList();
-    assert.equal(voiceChannels.length, 2);
-    assert.deepEqual(voiceChannels.map((c) => c.id), ['lounge', 'gaming']);
+    assert.equal(voiceChannels.length, 1);
+    assert.deepEqual(voiceChannels.map((c) => c.id), ['lounge']);
   });
 
   test('voice snapshot starts empty', () => {
     const cm = freshManager();
     const snap = cm.getVoiceChannelSnapshot();
-    assert.deepEqual(snap, { lounge: [], gaming: [] });
+    assert.deepEqual(snap, { lounge: [] });
   });
 });
 
@@ -115,14 +115,12 @@ describe('ChannelManager — voice snapshot', () => {
   let cm;
   beforeEach(() => { cm = freshManager(); });
 
-  test('snapshot reflects current members per channel', () => {
+  test('snapshot reflects current members', () => {
     cm.addPeer('lounge', 'socket-1', 'Alice');
     cm.addPeer('lounge', 'socket-2', 'Bob');
-    cm.addPeer('gaming', 'socket-3', 'Carol');
 
     const snap = cm.getVoiceChannelSnapshot();
     assert.deepEqual(snap.lounge.sort(), ['Alice', 'Bob']);
-    assert.deepEqual(snap.gaming, ['Carol']);
   });
 
   test('snapshot updates after peer leaves', () => {
@@ -139,15 +137,19 @@ describe('ChannelManager — channel switching', () => {
   let cm;
   beforeEach(() => { cm = freshManager(); });
 
-  test('peer moves from lounge to gaming correctly', () => {
+  test('peer can re-join the same channel after leaving', () => {
     cm.addPeer('lounge', 'socket-1', 'Alice');
-    // Simulate switch: caller removes from old channel first, then adds to new
-    cm.removePeer('socket-1');
-    cm.addPeer('gaming', 'socket-1', 'Alice');
+    cm.addPeer('lounge', 'socket-2', 'Bob');
 
-    assert.equal(cm.getPeerVoiceChannelId('socket-1'), 'gaming');
+    // Alice leaves and re-joins (simulates channel switch or reconnect)
+    cm.removePeer('socket-1');
     assert.ok(!cm.getVoiceChannel('lounge').peers.has('socket-1'));
-    assert.ok(cm.getVoiceChannel('gaming').peers.has('socket-1'));
+
+    cm.addPeer('lounge', 'socket-1', 'Alice');
+    assert.equal(cm.getPeerVoiceChannelId('socket-1'), 'lounge');
+    assert.ok(cm.getVoiceChannel('lounge').peers.has('socket-1'));
+    // Bob should still be present
+    assert.ok(cm.getVoiceChannel('lounge').peers.has('socket-2'));
   });
 });
 

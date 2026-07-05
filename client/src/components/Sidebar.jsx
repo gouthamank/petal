@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSpeaking } from '../hooks/useSpeaking';
 
 function HashIcon() {
   return (
@@ -26,6 +27,24 @@ function MicOffDotIcon() {
   );
 }
 
+// Renders one member row with a live speaking indicator dot.
+// stream may be null if we're not in the same channel (dot stays green/static).
+function VoiceMember({ name, stream, audioMuted }) {
+  const speaking = useSpeaking(stream ?? null, audioMuted);
+  return (
+    <li className="text-xs text-sol-base1 py-0.5 flex items-center gap-1.5">
+      <span
+        className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors duration-150 ${
+          speaking ? 'bg-sol-cyan' : 'bg-sol-green'
+        }`}
+      />
+      <span className={`transition-colors duration-150 ${speaking ? 'text-sol-base01' : ''}`}>
+        {name}
+      </span>
+    </li>
+  );
+}
+
 export default function Sidebar({
   textChannels,
   voiceChannels,
@@ -36,7 +55,21 @@ export default function Sidebar({
   onJoinVoiceChannel,
   username,
   audioMuted,
+  localStream,
+  peers,           // Map<peerId, { username, stream, audioMuted }> — only populated when in voice
 }) {
+  // Build a username→{stream,audioMuted} lookup from the peers we can hear
+  const streamByUsername = {};
+  if (peers) {
+    for (const peer of peers.values()) {
+      streamByUsername[peer.username] = { stream: peer.stream, audioMuted: peer.audioMuted ?? false };
+    }
+  }
+  // Include ourselves
+  if (username && localStream) {
+    streamByUsername[username] = { stream: localStream, audioMuted };
+  }
+
   return (
     <div className="w-56 shrink-0 bg-sol-base2 border-r border-sol-base1/30 flex flex-col h-full select-none">
       {/* App name */}
@@ -90,18 +123,19 @@ export default function Sidebar({
                   <SpeakerIcon />
                   {ch.name}
                 </button>
-                {/* Member list under channel */}
                 {members.length > 0 && (
                   <ul className="ml-9 mb-1">
-                    {members.map((name) => (
-                      <li
-                        key={name}
-                        className="text-xs text-sol-base1 py-0.5 flex items-center gap-1"
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-sol-green shrink-0" />
-                        {name}
-                      </li>
-                    ))}
+                    {members.map((name) => {
+                      const info = streamByUsername[name];
+                      return (
+                        <VoiceMember
+                          key={name}
+                          name={name}
+                          stream={info?.stream ?? null}
+                          audioMuted={info?.audioMuted ?? false}
+                        />
+                      );
+                    })}
                   </ul>
                 )}
               </div>

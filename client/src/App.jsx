@@ -80,6 +80,8 @@ export default function App() {
         onJoinVoiceChannel={joinVoiceChannel}
         username={username}
         audioMuted={audioMuted}
+        localStream={localStream}
+        peers={peers}
       />
 
       {/* ── Main content area ── */}

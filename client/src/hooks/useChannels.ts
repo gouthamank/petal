@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import socket from '@/socket';
 
 export interface ChannelDef {
@@ -10,13 +11,22 @@ export interface VoiceMembers {
   [channelId: string]: string[];
 }
 
-// Manages channel list state and navigation. No WebRTC here.
+// Manages channel list state and navigation. Nav state (which text/voice
+// channel is active) lives in the URL, not component state, so it survives
+// refresh and works with browser back/forward. No WebRTC here.
 export function useChannels() {
   const [textChannels, setTextChannels] = useState<ChannelDef[]>([]);
   const [voiceChannels, setVoiceChannels] = useState<ChannelDef[]>([]);
   const [voiceMembers, setVoiceMembers] = useState<VoiceMembers>({});
-  const [activeTextChannelId, setActiveTextChannelId] = useState<string | null>(null);
-  const [activeVoiceChannelId, setActiveVoiceChannelId] = useState<string | null>(null);
+
+  const { textChannelId, voiceChannelId } = useParams<{
+    textChannelId: string;
+    voiceChannelId?: string;
+  }>();
+  const navigate = useNavigate();
+
+  const activeTextChannelId = textChannelId ?? null;
+  const activeVoiceChannelId = voiceChannelId ?? null;
 
   useEffect(() => {
     socket.on(
@@ -30,8 +40,6 @@ export function useChannels() {
       }) => {
         setTextChannels(tc);
         setVoiceChannels(vc);
-        // Default to the first text channel
-        setActiveTextChannelId((prev) => prev ?? tc[0]?.id ?? null);
       },
     );
 
@@ -45,19 +53,25 @@ export function useChannels() {
     };
   }, []);
 
-  const switchTextChannel = useCallback((id: string) => {
-    setActiveTextChannelId(id);
-  }, []);
+  const switchTextChannel = useCallback(
+    (id: string) => {
+      navigate(activeVoiceChannelId ? `/channels/${id}/voice/${activeVoiceChannelId}` : `/channels/${id}`);
+    },
+    [navigate, activeVoiceChannelId],
+  );
 
-  // joinVoiceChannel just updates local navigation state.
-  // The actual WebRTC join is handled by useVoiceChannel when activeVoiceChannelId changes.
-  const joinVoiceChannel = useCallback((id: string) => {
-    setActiveVoiceChannelId(id);
-  }, []);
+  // joinVoiceChannel just updates the URL. The actual WebRTC join is
+  // handled by useVoiceChannel when activeVoiceChannelId changes.
+  const joinVoiceChannel = useCallback(
+    (id: string) => {
+      navigate(`/channels/${activeTextChannelId}/voice/${id}`);
+    },
+    [navigate, activeTextChannelId],
+  );
 
   const leaveVoiceChannel = useCallback(() => {
-    setActiveVoiceChannelId(null);
-  }, []);
+    navigate(`/channels/${activeTextChannelId}`);
+  }, [navigate, activeTextChannelId]);
 
   return {
     textChannels,

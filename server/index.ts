@@ -1,34 +1,45 @@
-require('dotenv').config();
-const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
-const mediasoup = require('mediasoup');
-const config = require('./mediasoupConfig');
-const channels = require('./channelManager');
+import 'dotenv/config';
+import express from 'express';
+import http from 'http';
+import { Server, type Socket } from 'socket.io';
+import * as mediasoup from 'mediasoup';
+import type { types } from 'mediasoup';
+import type { MediasoupConfig } from '@/mediasoupConfig';
+import type { ChannelManager } from '@/channelManager';
+import type { ClientToServerEvents, ServerToClientEvents } from '@/events';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- module.exports singleton, see channelManager.ts
+const config = require('@/mediasoupConfig') as MediasoupConfig;
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- module.exports singleton, see channelManager.ts
+const channels = require('@/channelManager') as ChannelManager;
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, {
+const io = new Server<ClientToServerEvents, ServerToClientEvents>(server, {
   cors: { origin: process.env.CORS_ORIGIN || '*', methods: ['GET', 'POST'] },
 });
 
-let router;
+type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
-async function start() {
+let router: types.Router;
+
+async function start(): Promise<void> {
   const worker = await mediasoup.createWorker(config.worker);
-  worker.on('died', () => { console.error('mediasoup worker died'); process.exit(1); });
+  worker.on('died', () => {
+    console.error('mediasoup worker died');
+    process.exit(1);
+  });
   router = await worker.createRouter({ mediaCodecs: config.router.mediaCodecs });
   console.log('mediasoup router created');
-  server.listen(process.env.PORT || 3000, '0.0.0.0', () =>
-    console.log(`Server listening on port ${process.env.PORT || 3000}`)
-  );
+  const port = Number(process.env.PORT) || 3000;
+  server.listen(port, '0.0.0.0', () => console.log(`Server listening on port ${port}`));
 }
 
-function broadcastChannelState() {
+function broadcastChannelState(): void {
   io.emit('channel-list-state', channels.getVoiceChannelSnapshot());
 }
 
-io.on('connection', (socket) => {
+io.on('connection', (socket: AppSocket) => {
   console.log('connected:', socket.id);
 
   // Send static channel list + live membership snapshot on connect
@@ -39,7 +50,10 @@ io.on('connection', (socket) => {
 
   socket.on('join-voice-channel', async ({ channelId, username }, callback) => {
     const ch = channels.getVoiceChannel(channelId);
-    if (!ch) { callback?.({ error: 'Unknown channel' }); return; }
+    if (!ch) {
+      callback?.({ error: 'Unknown channel' });
+      return;
+    }
 
     // Leave current voice channel first if already in one
     const prevChannelId = channels.getPeerVoiceChannelId(socket.id);
@@ -67,11 +81,17 @@ io.on('connection', (socket) => {
   // ── WebRTC signaling (scoped to peer's current voice channel) ───────────
 
   socket.on('create-transport', async ({ direction }, callback) => {
+    void direction;
     try {
       const ch = channels.getPeerVoiceChannel(socket.id);
-      if (!ch) { callback({ error: 'Not in a voice channel' }); return; }
+      if (!ch) {
+        callback({ error: 'Not in a voice channel' });
+        return;
+      }
 
       const transport = await router.createWebRtcTransport(config.webRtcTransport);
+      if (config.maxIncomingBitrate)
+        await transport.setMaxIncomingBitrate(config.maxIncomingBitrate);
       const peer = ch.peers.get(socket.id);
       if (peer) peer.transportIds.push(transport.id);
       ch.transports.set(transport.id, transport);
@@ -82,25 +102,39 @@ io.on('connection', (socket) => {
         iceCandidates: transport.iceCandidates,
         dtlsParameters: transport.dtlsParameters,
       });
-    } catch (err) { callback({ error: err.message }); }
+    } catch (err) {
+      callback({ error: (err as Error).message });
+    }
   });
 
   socket.on('connect-transport', async ({ transportId, dtlsParameters }, callback) => {
     try {
       const ch = channels.getPeerVoiceChannel(socket.id);
-      if (!ch) { callback({ error: 'Not in a voice channel' }); return; }
+      if (!ch) {
+        callback({ error: 'Not in a voice channel' });
+        return;
+      }
       const transport = ch.transports.get(transportId);
-      await transport.connect({ dtlsParameters });
+      await transport?.connect({ dtlsParameters });
       callback({});
-    } catch (err) { callback({ error: err.message }); }
+    } catch (err) {
+      callback({ error: (err as Error).message });
+    }
   });
 
   socket.on('produce', async ({ transportId, kind, rtpParameters, appData }, callback) => {
     try {
       const ch = channels.getPeerVoiceChannel(socket.id);
-      if (!ch) { callback({ error: 'Not in a voice channel' }); return; }
+      if (!ch) {
+        callback({ error: 'Not in a voice channel' });
+        return;
+      }
 
       const transport = ch.transports.get(transportId);
+      if (!transport) {
+        callback({ error: 'Unknown transport' });
+        return;
+      }
       const producer = await transport.produce({ kind, rtpParameters, appData });
 
       ch.producers.set(producer.id, { producer, peerId: socket.id, appData });
@@ -110,7 +144,10 @@ io.on('connection', (socket) => {
       if (appData?.type === 'screen') {
         if (ch.screenShare) {
           const old = ch.producers.get(ch.screenShare.producerId);
-          if (old) { old.producer.close(); ch.producers.delete(ch.screenShare.producerId); }
+          if (old) {
+            old.producer.close();
+            ch.producers.delete(ch.screenShare.producerId);
+          }
           io.sockets.sockets.get(ch.screenShare.peerId)?.emit('screen-share-superseded');
           io.to(`voice:${ch.id}`).emit('screen-share-ended');
         }
@@ -118,7 +155,7 @@ io.on('connection', (socket) => {
       }
 
       if (kind === 'video' && !appData?.type) {
-        producer.on('videoOrientationChanged', ({ rotation }) => {
+        producer.on('videoorientationchange', ({ rotation }) => {
           socket.to(`voice:${ch.id}`).emit('video-orientation', { peerId: socket.id, rotation });
         });
       }
@@ -131,7 +168,9 @@ io.on('connection', (socket) => {
         username: peer?.username,
         appData,
       });
-    } catch (err) { callback({ error: err.message }); }
+    } catch (err) {
+      callback({ error: (err as Error).message });
+    }
   });
 
   // Closes a single producer (e.g. camera disabled client-side)
@@ -143,7 +182,7 @@ io.on('connection', (socket) => {
     data.producer.close();
     ch.producers.delete(producerId);
     const peer = ch.peers.get(socket.id);
-    if (peer) peer.producerIds = peer.producerIds.filter((id) => id !== producerId);
+    if (peer) peer.producerIds = peer.producerIds.filter((id: string) => id !== producerId);
     socket.to(`voice:${ch.id}`).emit('producer-closed', { producerId });
   });
 
@@ -152,7 +191,10 @@ io.on('connection', (socket) => {
     if (!ch || ch.screenShare?.peerId !== socket.id) return;
     const { producerId } = ch.screenShare;
     const data = ch.producers.get(producerId);
-    if (data) { data.producer.close(); ch.producers.delete(producerId); }
+    if (data) {
+      data.producer.close();
+      ch.producers.delete(producerId);
+    }
     ch.screenShare = null;
     io.to(`voice:${ch.id}`).emit('screen-share-ended');
   });
@@ -160,12 +202,20 @@ io.on('connection', (socket) => {
   socket.on('consume', async ({ producerId, rtpCapabilities, transportId }, callback) => {
     try {
       const ch = channels.getPeerVoiceChannel(socket.id);
-      if (!ch) { callback({ error: 'Not in a voice channel' }); return; }
+      if (!ch) {
+        callback({ error: 'Not in a voice channel' });
+        return;
+      }
 
       if (!router.canConsume({ producerId, rtpCapabilities })) {
-        callback({ error: 'cannot consume' }); return;
+        callback({ error: 'cannot consume' });
+        return;
       }
       const transport = ch.transports.get(transportId);
+      if (!transport) {
+        callback({ error: 'Unknown transport' });
+        return;
+      }
       const consumer = await transport.consume({ producerId, rtpCapabilities, paused: true });
       ch.consumers.set(consumer.id, consumer);
 
@@ -175,7 +225,9 @@ io.on('connection', (socket) => {
         kind: consumer.kind,
         rtpParameters: consumer.rtpParameters,
       });
-    } catch (err) { callback({ error: err.message }); }
+    } catch (err) {
+      callback({ error: (err as Error).message });
+    }
   });
 
   socket.on('resume-consumer', async ({ consumerId }, callback) => {
@@ -184,7 +236,9 @@ io.on('connection', (socket) => {
       const consumer = ch?.consumers.get(consumerId);
       if (consumer) await consumer.resume();
       callback({});
-    } catch (err) { callback({ error: err.message }); }
+    } catch (err) {
+      callback({ error: (err as Error).message });
+    }
   });
 
   socket.on('producer-state', ({ kind, paused }) => {
@@ -201,7 +255,7 @@ io.on('connection', (socket) => {
 
     // Resolve username from the peer's current voice channel, or fall back
     const voiceCh = channels.getPeerVoiceChannel(socket.id);
-    const username = voiceCh?.peers.get(socket.id)?.username ?? socket._username ?? 'Unknown';
+    const username = voiceCh?.peers.get(socket.id)?.username ?? 'Unknown';
 
     const message = { username, text: text.trim(), timestamp: Date.now() };
     channels.addTextMessage(channelId, message);
@@ -219,7 +273,7 @@ io.on('connection', (socket) => {
   });
 });
 
-function _leavePeer(socketId, channelId) {
+function _leavePeer(socketId: string, channelId: string): void {
   const ch = channels.getVoiceChannel(channelId);
   if (ch?.screenShare?.peerId === socketId) {
     ch.screenShare = null;
@@ -230,4 +284,7 @@ function _leavePeer(socketId, channelId) {
   io.sockets.sockets.get(socketId)?.leave(`voice:${channelId}`);
 }
 
-start().catch((err) => { console.error(err); process.exit(1); });
+start().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

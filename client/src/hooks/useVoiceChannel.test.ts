@@ -1,23 +1,23 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('../socket', () => import('../test/mockSocket'));
-vi.mock('../audio/denoiseAudio', () => ({
+vi.mock('@/socket', () => import('@/test/mockSocket'));
+vi.mock('@/audio/denoiseAudio', () => ({
   createDenoisedStream: vi.fn().mockRejectedValue(new Error('not available in tests')),
 }));
 
-const getSocket = () => import('../test/mockSocket').then((m) => m.default);
+const getSocket = () => import('@/test/mockSocket').then((m) => m.default);
 
 describe('useVoiceChannel — sendMessage', () => {
-  let socket;
+  let socket: Awaited<ReturnType<typeof getSocket>>;
 
   beforeEach(async () => {
     socket = await getSocket();
     socket._reset();
   });
 
-  async function renderVoice(channelId = null, username = 'Alice') {
-    const { useVoiceChannel } = await import('./useVoiceChannel');
+  async function renderVoice(channelId: string | null = null, username = 'Alice') {
+    const { useVoiceChannel } = await import('@/hooks/useVoiceChannel');
     return renderHook(() => useVoiceChannel(channelId, username));
   }
 
@@ -30,9 +30,9 @@ describe('useVoiceChannel — sendMessage', () => {
 
     const msgs = result.current.messagesByChannel['general'] ?? [];
     expect(msgs.length).toBe(1);
-    expect(msgs[0].text).toBe('Hello!');
-    expect(msgs[0].username).toBe('Alice');
-    expect(msgs[0].isLocal).toBe(true);
+    expect(msgs[0]!.text).toBe('Hello!');
+    expect(msgs[0]!.username).toBe('Alice');
+    expect(msgs[0]!.isLocal).toBe(true);
   });
 
   it('sendMessage emits chat-message with channelId and text', async () => {
@@ -42,7 +42,10 @@ describe('useVoiceChannel — sendMessage', () => {
       result.current.sendMessage('random', 'Hey there');
     });
 
-    expect(socket.emit).toHaveBeenCalledWith('chat-message', { channelId: 'random', text: 'Hey there' });
+    expect(socket.emit).toHaveBeenCalledWith('chat-message', {
+      channelId: 'random',
+      text: 'Hey there',
+    });
   });
 
   it('sendMessage ignores blank text', async () => {
@@ -70,8 +73,8 @@ describe('useVoiceChannel — sendMessage', () => {
 
     const msgs = result.current.messagesByChannel['general'] ?? [];
     expect(msgs.length).toBe(1);
-    expect(msgs[0].isLocal).toBe(false);
-    expect(msgs[0].username).toBe('Bob');
+    expect(msgs[0]!.isLocal).toBe(false);
+    expect(msgs[0]!.username).toBe('Bob');
   });
 
   it('messages in different channels are kept separate', async () => {
@@ -82,13 +85,13 @@ describe('useVoiceChannel — sendMessage', () => {
       result.current.sendMessage('random', 'in random');
     });
 
-    expect(result.current.messagesByChannel['general'].length).toBe(1);
-    expect(result.current.messagesByChannel['random'].length).toBe(1);
+    expect(result.current.messagesByChannel['general']!.length).toBe(1);
+    expect(result.current.messagesByChannel['random']!.length).toBe(1);
   });
 });
 
 describe('useVoiceChannel — channelId=null', () => {
-  let socket;
+  let socket: Awaited<ReturnType<typeof getSocket>>;
 
   beforeEach(async () => {
     socket = await getSocket();
@@ -96,9 +99,13 @@ describe('useVoiceChannel — channelId=null', () => {
   });
 
   it('does not emit join-voice-channel when channelId is null', async () => {
-    const { useVoiceChannel } = await import('./useVoiceChannel');
+    const { useVoiceChannel } = await import('@/hooks/useVoiceChannel');
     renderHook(() => useVoiceChannel(null, 'Alice'));
 
-    expect(socket.emit).not.toHaveBeenCalledWith('join-voice-channel', expect.anything(), expect.anything());
+    expect(socket.emit).not.toHaveBeenCalledWith(
+      'join-voice-channel',
+      expect.anything(),
+      expect.anything(),
+    );
   });
 });

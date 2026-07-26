@@ -1,13 +1,13 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('../socket', () => import('../test/mockSocket'));
+vi.mock('@/socket', () => import('@/test/mockSocket'));
 
 // Import after the mock is registered
-const getSocket = () => import('../test/mockSocket').then((m) => m.default);
+const getSocket = () => import('@/test/mockSocket').then((m) => m.default);
 
 describe('useChannels', () => {
-  let socket;
+  let socket: Awaited<ReturnType<typeof getSocket>>;
 
   beforeEach(async () => {
     socket = await getSocket();
@@ -15,13 +15,19 @@ describe('useChannels', () => {
   });
 
   async function renderChannels() {
-    const { useChannels } = await import('./useChannels');
+    const { useChannels } = await import('@/hooks/useChannels');
     return renderHook(() => useChannels());
   }
 
   const DEFINITIONS = {
-    textChannels:  [{ id: 'general', name: 'general' }, { id: 'random', name: 'random' }],
-    voiceChannels: [{ id: 'lounge', name: 'Lounge' }, { id: 'gaming', name: 'Gaming' }],
+    textChannels: [
+      { id: 'general', name: 'general' },
+      { id: 'random', name: 'random' },
+    ],
+    voiceChannels: [
+      { id: 'lounge', name: 'Lounge' },
+      { id: 'gaming', name: 'Gaming' },
+    ],
   };
 
   it('populates textChannels + voiceChannels on channel-definitions', async () => {

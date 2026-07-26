@@ -1,16 +1,17 @@
-import React from 'react';
+import type { ReactElement } from 'react';
 
 // Matches:
 //   1. Explicit URLs: http(s)://...
 //   2. Bare domains:  anything with a letter·dot·letter pattern followed by a 2+ letter TLD,
 //      optionally with a path (e.g. "example.com", "sub.domain.io/path", "React.dev")
-const URL_RE = /(https?:\/\/[^\s<>"]+|[a-zA-Z0-9][\w-]*(?:\.[\w-]+)*\.[a-zA-Z]{2,}(?:\/[^\s<>"]*)?)/g;
+const URL_RE =
+  /(https?:\/\/[^\s<>"]+|[a-zA-Z0-9][\w-]*(?:\.[\w-]+)*\.[a-zA-Z]{2,}(?:\/[^\s<>"]*)?)/g;
 
 // Splits text into alternating plain-string and <a> segments.
-export function linkify(text) {
-  const parts = [];
+export function linkify(text: string): (string | ReactElement)[] {
+  const parts: (string | ReactElement)[] = [];
   let last = 0;
-  let match;
+  let match: RegExpExecArray | null;
   URL_RE.lastIndex = 0;
 
   while ((match = URL_RE.exec(text)) !== null) {
@@ -29,7 +30,7 @@ export function linkify(text) {
         className="text-sol-blue underline underline-offset-2 hover:text-[#1e7dc4] break-all"
       >
         {raw}
-      </a>
+      </a>,
     );
     last = match.index + raw.length;
   }

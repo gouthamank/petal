@@ -1,0 +1,4 @@
+dist
+node_modules
+public
+src/audio/denoise-worklet.js

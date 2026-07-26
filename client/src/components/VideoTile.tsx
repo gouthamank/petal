@@ -1,28 +1,72 @@
-import React, { useRef, useEffect } from 'react';
-import { useSpeaking } from '../hooks/useSpeaking';
+import { useRef, useEffect, type CSSProperties } from 'react';
+import { useSpeaking } from '@/hooks/useSpeaking';
+
+interface VideoTileProps {
+  stream: MediaStream | null;
+  username: string;
+  isLocal?: boolean;
+  audioMuted?: boolean;
+  videoMuted?: boolean;
+  isScreen?: boolean;
+  rotation?: number;
+  leaving?: boolean;
+  className?: string;
+}
 
 function MicOffIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="w-3.5 h-3.5"
+    >
       <path d="M8.25 4.5a3.75 3.75 0 1 1 7.5 0v8.25a3.75 3.75 0 1 1-7.5 0V4.5Z" />
       <path d="M6 10.5a.75.75 0 0 1 .75.75v1.5a5.25 5.25 0 1 0 10.5 0v-1.5a.75.75 0 0 1 1.5 0v1.5a6.751 6.751 0 0 1-6 6.709v2.041h3a.75.75 0 0 1 0 1.5h-7.5a.75.75 0 0 1 0-1.5h3v-2.041a6.751 6.751 0 0 1-6-6.709v-1.5A.75.75 0 0 1 6 10.5Z" />
-      <line x1="3" y1="3" x2="21" y2="21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <line
+        x1="3"
+        y1="3"
+        x2="21"
+        y2="21"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
 function CameraOffIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-8 h-8 text-gray-500">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="w-8 h-8 text-gray-500"
+    >
       <path d="M.97 3.97a.75.75 0 0 1 1.06 0l18 18a.75.75 0 0 1-1.06 1.06l-18-18a.75.75 0 0 1 0-1.06Z" />
-      <path fillRule="evenodd" d="M14.53 9.53a.75.75 0 0 0-1.06 0l-5 5a.75.75 0 1 0 1.06 1.06l.22-.22V15a3 3 0 0 0 4.28 2.72l1.43 1.43A4.5 4.5 0 0 1 7.5 15v-.69l-3.04-3.04A.75.75 0 0 0 4 11.5v-.25C4 9.01 5.51 7.5 7.25 7.5h.25c0-.28.03-.56.09-.82L14.53 9.53Z" clipRule="evenodd" />
+      <path
+        fillRule="evenodd"
+        d="M14.53 9.53a.75.75 0 0 0-1.06 0l-5 5a.75.75 0 1 0 1.06 1.06l.22-.22V15a3 3 0 0 0 4.28 2.72l1.43 1.43A4.5 4.5 0 0 1 7.5 15v-.69l-3.04-3.04A.75.75 0 0 0 4 11.5v-.25C4 9.01 5.51 7.5 7.25 7.5h.25c0-.28.03-.56.09-.82L14.53 9.53Z"
+        clipRule="evenodd"
+      />
       <path d="M12 5.25A4.5 4.5 0 0 1 16.5 9.75v4.69l1.94 1.94a.75.75 0 0 0 .56-.93V8.5a.75.75 0 0 0-.75-.75h-.75V7a4.5 4.5 0 0 0-4.5-4.5H8.06L12 5.25ZM20.25 11l-1.5-1.5v4l1.5 1.5V11Z" />
     </svg>
   );
 }
 
-export default function VideoTile({ stream, username, isLocal, audioMuted, videoMuted, isScreen, rotation = 0, leaving = false, className }) {
-  const videoRef = useRef(null);
+export default function VideoTile({
+  stream,
+  username,
+  isLocal,
+  audioMuted = false,
+  videoMuted,
+  isScreen,
+  rotation = 0,
+  leaving = false,
+  className,
+}: VideoTileProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
   const speaking = useSpeaking(isScreen ? null : stream, audioMuted);
 
   useEffect(() => {
@@ -30,7 +74,7 @@ export default function VideoTile({ stream, username, isLocal, audioMuted, video
     if (!video || !stream) return;
     video.srcObject = stream;
     video.muted = isLocal || !!isScreen;
-    video.play().catch((err) => {
+    video.play().catch((err: DOMException) => {
       if (err.name !== 'AbortError') console.error('video play failed:', err);
     });
   }, [stream, isLocal, isScreen]);
@@ -46,11 +90,12 @@ export default function VideoTile({ stream, username, isLocal, audioMuted, video
 
   const wrapperClass = className ?? defaultClass;
 
-  const videoStyle = (rotation === 90 || rotation === 270)
-    ? { transform: `rotate(${rotation}deg) scale(${16 / 9})` }
-    : rotation === 180
-    ? { transform: 'rotate(180deg)' }
-    : undefined;
+  const videoStyle: CSSProperties | undefined =
+    rotation === 90 || rotation === 270
+      ? { transform: `rotate(${rotation}deg) scale(${16 / 9})` }
+      : rotation === 180
+        ? { transform: 'rotate(180deg)' }
+        : undefined;
 
   return (
     <div className={wrapperClass}>

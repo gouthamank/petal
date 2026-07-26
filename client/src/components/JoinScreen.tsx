@@ -1,9 +1,14 @@
-import React, { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 
-export default function JoinScreen({ onJoin, error }) {
+interface JoinScreenProps {
+  onJoin: (name: string) => void;
+  error?: string | null;
+}
+
+export default function JoinScreen({ onJoin, error }: JoinScreenProps) {
   const [username, setUsername] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const name = username.trim();
     if (name) onJoin(name);
@@ -33,9 +38,7 @@ export default function JoinScreen({ onJoin, error }) {
           </button>
         </form>
 
-        {error && (
-          <p className="mt-4 text-sol-red text-sm text-center">{error}</p>
-        )}
+        {error && <p className="mt-4 text-sol-red text-sm text-center">{error}</p>}
       </div>
     </div>
   );

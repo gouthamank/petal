@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 
 // Returns true when the given stream's audio level exceeds the speaking threshold.
 // Mirrors the AudioContext analysis in VideoTile but as a reusable hook.
-export function useSpeaking(stream, audioMuted) {
+export function useSpeaking(stream: MediaStream | null, audioMuted: boolean): boolean {
   const [speaking, setSpeaking] = useState(false);
 
   useEffect(() => {
@@ -21,8 +21,8 @@ export function useSpeaking(stream, audioMuted) {
     source.connect(analyser);
 
     const data = new Uint8Array(analyser.frequencyBinCount);
-    let rafId;
-    let offTimer;
+    let rafId: number;
+    let offTimer: ReturnType<typeof setTimeout>;
 
     const tick = () => {
       analyser.getByteFrequencyData(data);

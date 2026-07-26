@@ -1,4 +1,12 @@
-export async function createDenoisedStream(rawAudioTrack) {
+export interface DenoisedStream {
+  processedTrack: MediaStreamTrack;
+  replaceSource(newRawTrack: MediaStreamTrack): void;
+  cleanup(): void;
+}
+
+export async function createDenoisedStream(
+  rawAudioTrack: MediaStreamTrack,
+): Promise<DenoisedStream> {
   const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
   await ctx.audioWorklet.addModule('/denoise-worklet.js');
 
@@ -9,8 +17,9 @@ export async function createDenoisedStream(rawAudioTrack) {
   sourceNode.connect(workletNode).connect(destNode);
 
   return {
-    processedTrack: destNode.stream.getAudioTracks()[0],
-    replaceSource(newRawTrack) {
+    // A MediaStreamAudioDestinationNode's stream always has exactly one audio track.
+    processedTrack: destNode.stream.getAudioTracks()[0]!,
+    replaceSource(newRawTrack: MediaStreamTrack) {
       sourceNode.disconnect();
       sourceNode = ctx.createMediaStreamSource(new MediaStream([newRawTrack]));
       sourceNode.connect(workletNode);

@@ -1,41 +1,64 @@
-import React, { useState } from 'react';
-import JoinScreen from './components/JoinScreen';
-import Sidebar from './components/Sidebar';
-import TextChannelView from './components/TextChannelView';
-import VideoGrid from './components/VideoGrid';
-import VoiceCallBar from './components/VoiceCallBar';
-import { useChannels } from './hooks/useChannels';
-import { useVoiceChannel } from './hooks/useVoiceChannel';
+import { useState } from 'react';
+import JoinScreen from '@/components/JoinScreen';
+import Sidebar from '@/components/Sidebar';
+import TextChannelView from '@/components/TextChannelView';
+import VideoGrid from '@/components/VideoGrid';
+import VoiceCallBar from '@/components/VoiceCallBar';
+import { useChannels } from '@/hooks/useChannels';
+import { useVoiceChannel } from '@/hooks/useVoiceChannel';
 
 function MenuIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
-      <path fillRule="evenodd" d="M3 6.75A.75.75 0 0 1 3.75 6h16.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 6.75Zm0 5.25a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Zm0 5.25a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Z" clipRule="evenodd" />
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="w-5 h-5"
+    >
+      <path
+        fillRule="evenodd"
+        d="M3 6.75A.75.75 0 0 1 3.75 6h16.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 6.75Zm0 5.25a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Zm0 5.25a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Z"
+        clipRule="evenodd"
+      />
     </svg>
   );
 }
 
 function ChatIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
-      <path fillRule="evenodd" d="M4.848 2.771A49.144 49.144 0 0 1 12 2.25c2.43 0 4.817.178 7.152.52 1.978.292 3.348 2.024 3.348 3.97v6.02c0 1.946-1.37 3.678-3.348 3.97a48.901 48.901 0 0 1-3.476.383.39.39 0 0 0-.297.17l-2.755 4.133a.75.75 0 0 1-1.248 0l-2.755-4.133a.39.39 0 0 0-.297-.17 48.9 48.9 0 0 1-3.476-.384c-1.978-.29-3.348-2.024-3.348-3.97V6.741c0-1.946 1.37-3.68 3.348-3.97Z" clipRule="evenodd" />
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="w-5 h-5"
+    >
+      <path
+        fillRule="evenodd"
+        d="M4.848 2.771A49.144 49.144 0 0 1 12 2.25c2.43 0 4.817.178 7.152.52 1.978.292 3.348 2.024 3.348 3.97v6.02c0 1.946-1.37 3.678-3.348 3.97a48.901 48.901 0 0 1-3.476.383.39.39 0 0 0-.297.17l-2.755 4.133a.75.75 0 0 1-1.248 0l-2.755-4.133a.39.39 0 0 0-.297-.17 48.9 48.9 0 0 1-3.476-.384c-1.978-.29-3.348-2.024-3.348-3.97V6.741c0-1.946 1.37-3.68 3.348-3.97Z"
+        clipRule="evenodd"
+      />
     </svg>
   );
 }
 
 function CloseIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="w-5 h-5"
+    >
       <path d="M5.47 5.47a.75.75 0 0 1 1.06 0L12 10.94l5.47-5.47a.75.75 0 1 1 1.06 1.06L13.06 12l5.47 5.47a.75.75 0 1 1-1.06 1.06L12 13.06l-5.47 5.47a.75.75 0 0 1-1.06-1.06L10.94 12 5.47 6.53a.75.75 0 0 1 0-1.06Z" />
     </svg>
   );
 }
 
 export default function App() {
-  const [username, setUsername] = useState(null);
-  const [screenShareError, setScreenShareError] = useState(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);   // mobile nav drawer
-  const [chatOpen, setChatOpen] = useState(false);         // mobile in-voice text drawer
+  const [username, setUsername] = useState<string | null>(null);
+  const [screenShareError, setScreenShareError] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false); // mobile nav drawer
+  const [chatOpen, setChatOpen] = useState(false); // mobile in-voice text drawer
 
   const {
     textChannels,
@@ -54,6 +77,7 @@ export default function App() {
     error,
     audioMuted,
     cameraEnabled,
+    selectedVideoDeviceId,
     screenShare,
     isScreenSharing,
     messagesByChannel,
@@ -64,9 +88,9 @@ export default function App() {
     switchDevice,
     sendMessage,
     leaveChannel,
-  } = useVoiceChannel(activeVoiceChannelId, username);
+  } = useVoiceChannel(activeVoiceChannelId, username ?? '');
 
-  const handleJoin = (name) => setUsername(name);
+  const handleJoin = (name: string) => setUsername(name);
 
   const handleLeaveVoice = () => {
     leaveChannel();
@@ -78,8 +102,8 @@ export default function App() {
     try {
       await startScreenShare();
     } catch (err) {
-      if (err.name !== 'NotAllowedError') {
-        setScreenShareError(`Screen share failed: ${err.message}`);
+      if ((err as Error).name !== 'NotAllowedError') {
+        setScreenShareError(`Screen share failed: ${(err as Error).message}`);
       }
     }
   };
@@ -95,19 +119,21 @@ export default function App() {
 
   // Mobile: close the nav drawer after picking a channel; open the chat drawer
   // when a text channel is chosen while in a voice call.
-  const handleSelectTextChannel = (id) => {
+  const handleSelectTextChannel = (id: string) => {
     switchTextChannel(id);
     setSidebarOpen(false);
     if (activeVoiceChannelId) setChatOpen(true);
   };
-  const handleJoinVoiceChannel = (id) => {
+  const handleJoinVoiceChannel = (id: string) => {
     joinVoiceChannel(id);
     setSidebarOpen(false);
   };
 
   const mobileTitle = inVoice
     ? (activeVoiceChannel?.name ?? 'Voice')
-    : (activeTextChannel ? `# ${activeTextChannel.name}` : 'Petal');
+    : activeTextChannel
+      ? `# ${activeTextChannel.name}`
+      : 'Petal';
 
   return (
     <div className="flex h-[100dvh] bg-sol-base3 overflow-hidden">
@@ -136,7 +162,6 @@ export default function App() {
 
       {/* ── Main content area ── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-
         {/* Mobile top bar */}
         <div className="md:hidden h-12 shrink-0 flex items-center gap-2 px-3 border-b border-sol-base1/30 bg-sol-base2">
           <button
@@ -235,6 +260,7 @@ export default function App() {
             onStopScreenShare={stopScreenShare}
             onLeave={handleLeaveVoice}
             switchDevice={switchDevice}
+            selectedVideoDeviceId={selectedVideoDeviceId}
           />
         )}
       </div>

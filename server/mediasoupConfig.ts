@@ -1,4 +1,16 @@
-module.exports = {
+import type { types } from 'mediasoup';
+
+export interface MediasoupConfig {
+  worker: types.WorkerSettings;
+  router: { mediaCodecs: types.RouterRtpCodecCapability[] };
+  webRtcTransport: types.WebRtcTransportOptions;
+  // Not a WebRtcTransportOptions field — applied via transport.setMaxIncomingBitrate()
+  // after creation (see server/index.js). Kept alongside webRtcTransport for config
+  // proximity, not because mediasoup accepts it in createWebRtcTransport().
+  maxIncomingBitrate: number;
+}
+
+const config: MediasoupConfig = {
   worker: {
     rtcMinPort: 10000,
     rtcMaxPort: 10100,
@@ -25,7 +37,9 @@ module.exports = {
     enableUdp: true,
     enableTcp: true,
     preferUdp: true,
-    maxIncomingBitrate: 1500000,
     initialAvailableOutgoingBitrate: 1000000,
   },
+  maxIncomingBitrate: 1500000,
 };
+
+module.exports = config;

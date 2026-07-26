@@ -6,7 +6,6 @@ A browser-based Discord-like app for learning WebRTC hands-on. No auth — users
 
 ```
 video-call-poc/
-├── DEPLOY.md                   # VPS deployment instructions (Docker + Let's Encrypt)
 ├── server/
 │   ├── index.js                # Express + Socket.io server; all signaling event handlers
 │   ├── mediasoupConfig.js      # mediasoup Worker, Router, and WebRtcTransport options

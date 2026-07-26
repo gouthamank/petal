@@ -149,7 +149,7 @@ This is meaningfully faster than the current flow — the server build compiles 
 
 ## Caveat: nginx config is baked into the image
 
-`client/Dockerfile` copies `nginx.conf` into the image at build time, and `DEPLOY.md` says to replace `yourdomain.com` in `client/nginx.conf` before building. That means the **published `petal-nginx` image contains your domain**. Options:
+`client/Dockerfile` copies `nginx.conf` into the image at build time, and you must replace `yourdomain.com` in `client/nginx.conf` before building. That means the **published `petal-nginx` image contains your domain**. Options:
 
 - Keep building `nginx` locally on the VPS (only push `petal-server`, which is the expensive one), **or**
 - Parameterize the domain via an env var + `envsubst` in an nginx entrypoint so one image works for any domain, **or**

@@ -10,6 +10,7 @@ import {
     type Message,
     type MessagePage,
     type Reaction,
+    type ThreadSummary,
 } from '@petal/protocol';
 import { schema, type Db } from '#server/db';
 import { AppError } from '#server/errors';
@@ -22,6 +23,7 @@ import { uuidv7 } from './uuidv7';
 const { messages, reactions, attachments, channelReads, channels, serverMembers, user } = schema;
 
 const MAX_DISTINCT_REACTIONS = 20;
+const THREAD_FACES = 3;
 const REPLY_SNIPPET = 140;
 
 type MessageRow = typeof messages.$inferSelect;
@@ -91,6 +93,32 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
         return out;
     }
 
+    async function threadsFor(rootIds: string[]): Promise<Map<string, ThreadSummary>> {
+        const out = new Map<string, ThreadSummary>();
+        if (!rootIds.length) return out;
+        const rows = await db
+            .select({
+                rootId: messages.threadId,
+                replyCount: sql<number>`count(*)::int`,
+                lastReplyAt: sql<string>`max(${messages.createdAt})`,
+                participantIds: sql<
+                    string[]
+                >`(array_agg(distinct ${messages.authorId}) filter (where ${messages.authorId} is not null))[1:${sql.raw(String(THREAD_FACES))}]`,
+            })
+            .from(messages)
+            .where(and(inArray(messages.threadId, rootIds), isNull(messages.deletedAt)))
+            .groupBy(messages.threadId);
+        for (const r of rows) {
+            if (!r.rootId) continue;
+            out.set(r.rootId, {
+                replyCount: Number(r.replyCount),
+                lastReplyAt: new Date(r.lastReplyAt).toISOString(),
+                participantIds: r.participantIds ?? [],
+            });
+        }
+        return out;
+    }
+
     async function hydrate(rows: MessageRow[]): Promise<Message[]> {
         if (!rows.length) return [];
         const ids = rows.map((r) => r.id);
@@ -118,6 +146,7 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
             .from(attachments)
             .where(inArray(attachments.messageId, ids));
         const reactionsById = await reactionsFor(ids);
+        const threads = await threadsFor(rows.filter((r) => !r.threadId).map((r) => r.id));
 
         return rows.map((r) => {
             const author = r.authorId ? authorById.get(r.authorId) : undefined;
@@ -126,6 +155,8 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
             return {
                 id: r.id,
                 channelId: r.channelId,
+                threadId: r.threadId,
+                thread: threads.get(r.id) ?? null,
                 authorId: r.authorId,
                 authorName: author?.name ?? 'deleted user',
                 authorImage: author?.image ?? null,
@@ -174,6 +205,7 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
                 .where(
                     and(
                         eq(messages.channelId, channelId),
+                        isNull(messages.threadId),
                         before ? lt(messages.id, before) : undefined,
                     ),
                 )
@@ -183,25 +215,65 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
             return { messages: await hydrate(rows.slice(0, take).reverse()), hasMore };
         },
 
+        async thread(
+            rootId: string,
+            userId: string,
+            before?: string,
+            limit = MESSAGE_PAGE_SIZE,
+        ): Promise<MessagePage & { root: Message }> {
+            const { row } = await messageFor(rootId, userId);
+            if (row.threadId) throw new AppError('BAD_REQUEST', 'That message is inside a thread');
+            const take = Math.min(Math.max(limit, 1), 100);
+            const rows = await db
+                .select()
+                .from(messages)
+                .where(
+                    and(
+                        eq(messages.threadId, rootId),
+                        before ? lt(messages.id, before) : undefined,
+                    ),
+                )
+                .orderBy(desc(messages.id))
+                .limit(take + 1);
+            return {
+                root: await one(rootId),
+                messages: await hydrate(rows.slice(0, take).reverse()),
+                hasMore: rows.length > take,
+            };
+        },
+
         async send(
             userId: string,
             input: {
                 channelId: string;
                 content: string;
                 replyToId?: string | null;
+                threadId?: string | null;
                 attachmentIds: string[];
             },
-        ): Promise<{ message: Message; audience: string[]; revealed: string[] }> {
+        ): Promise<{
+            message: Message;
+            root: Message | null;
+            audience: string[];
+            revealed: string[];
+        }> {
             const access = await channelFor(input.channelId, userId);
             const { channel } = access;
             if (channel.type === 'voice')
                 throw new AppError('BAD_REQUEST', 'Messages can only be sent in text channels');
+            const threadId = input.threadId ?? null;
+            if (threadId) {
+                const [root] = await db.select().from(messages).where(eq(messages.id, threadId));
+                if (root?.channelId !== channel.id || root.threadId)
+                    throw new AppError('BAD_REQUEST', 'Thread not found');
+                if (root.deletedAt) throw new AppError('BAD_REQUEST', 'Message was deleted');
+            }
             if (input.replyToId) {
                 const [parent] = await db
-                    .select({ channelId: messages.channelId })
+                    .select({ channelId: messages.channelId, threadId: messages.threadId })
                     .from(messages)
                     .where(eq(messages.id, input.replyToId));
-                if (parent?.channelId !== channel.id)
+                if (parent?.channelId !== channel.id || parent.threadId !== threadId)
                     throw new AppError('BAD_REQUEST', 'Reply target not found');
             }
             const id = uuidv7();
@@ -229,6 +301,7 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
                     authorId: userId,
                     content: input.content || null,
                     replyToId: input.replyToId ?? null,
+                    threadId,
                     mentions,
                 });
                 if (input.attachmentIds.length) {
@@ -237,16 +310,23 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
                         .set({ messageId: id })
                         .where(inArray(attachments.id, input.attachmentIds));
                 }
-                await tx
-                    .insert(channelReads)
-                    .values({ userId, channelId: channel.id, lastReadId: id })
-                    .onConflictDoUpdate({
-                        target: [channelReads.userId, channelReads.channelId],
-                        set: { lastReadId: id },
-                    });
+                if (!threadId) {
+                    await tx
+                        .insert(channelReads)
+                        .values({ userId, channelId: channel.id, lastReadId: id })
+                        .onConflictDoUpdate({
+                            target: [channelReads.userId, channelReads.channelId],
+                            set: { lastReadId: id },
+                        });
+                }
             });
             const revealed = channel.type === 'dm' ? await dms.reveal(channel.id) : [];
-            return { message: await one(id), audience: access.audience, revealed };
+            return {
+                message: await one(id),
+                root: threadId ? await one(threadId) : null,
+                audience: access.audience,
+                revealed,
+            };
         },
 
         async edit(userId: string, messageId: string, content: string) {
@@ -280,6 +360,8 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
             });
             return {
                 channelId: row.channelId,
+                threadId: row.threadId,
+                root: row.threadId ? await one(row.threadId) : null,
                 audience,
                 fileKeys: files.map((f) => f.key),
             };
@@ -310,7 +392,7 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
                 await db.insert(reactions).values({ messageId, userId, emoji });
             }
             const list = (await reactionsFor([messageId])).get(messageId) ?? [];
-            return { reactions: list, channelId: row.channelId, audience };
+            return { reactions: list, channelId: row.channelId, threadId: row.threadId, audience };
         },
 
         async markRead(userId: string, channelId: string, messageId: string) {
@@ -339,7 +421,10 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
                     channelReads,
                     and(eq(channelReads.channelId, channels.id), eq(channelReads.userId, userId)),
                 )
-                .leftJoin(messages, eq(messages.channelId, channels.id))
+                .leftJoin(
+                    messages,
+                    and(eq(messages.channelId, channels.id), isNull(messages.threadId)),
+                )
                 .where(and(eq(channels.serverId, serverId), eq(channels.type, 'text')))
                 .groupBy(channels.id, channelReads.lastReadId);
             const counts = await db.execute<{ channel_id: string; count: number }>(sql`
@@ -349,6 +434,7 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
                 left join ${channelReads} r on r.channel_id = m.channel_id and r.user_id = ${userId}
                 where c.server_id = ${serverId}
                   and m.deleted_at is null
+                  and m.thread_id is null
                   and ${userId} = any(m.mentions)
                   and m.author_id is distinct from ${userId}
                   and (r.last_read_id is null or m.id > r.last_read_id)

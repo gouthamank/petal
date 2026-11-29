@@ -46,6 +46,8 @@ const message = (
 ): Message => ({
     id: `0190000${String(seq++).padStart(5, '0')}`,
     channelId: 'c1',
+    threadId: null,
+    thread: null,
     authorId,
     authorName,
     authorImage: null,

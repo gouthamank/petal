@@ -1,0 +1,78 @@
+import { useQuery } from '@tanstack/react-query';
+import { IconButton } from '@petal/ui';
+import { threadQuery } from '#app/lib/messages';
+import { useServices } from '#app/lib/services';
+import type { ChatTarget } from '#app/lib/target';
+import { Composer } from './Composer';
+import { ImageViewer } from './ImageViewer';
+import { MessageList } from './MessageList';
+import { useConversation } from './useConversation';
+
+export function ThreadPanel({
+    target,
+    rootId,
+    onClose,
+}: {
+    target: ChatTarget;
+    rootId: string;
+    onClose(): void;
+}) {
+    const { api } = useServices();
+    const chat = useConversation(target, rootId);
+    const { data } = useQuery(threadQuery(api, rootId));
+
+    return (
+        <aside
+            aria-label="Thread"
+            className="flex w-[56ch] max-w-[45%] shrink-0 animate-slide-in flex-col border-l border-line"
+        >
+            <div className="flex items-center justify-between border-b border-line px-[1ch] py-1.5">
+                <span>
+                    <span className="text-accent">↳</span> thread
+                    {data?.root?.thread && (
+                        <span className="text-dim">
+                            {' '}
+                            · {data.root.thread.replyCount}{' '}
+                            {data.root.thread.replyCount === 1 ? 'reply' : 'replies'}
+                        </span>
+                    )}
+                </span>
+                <IconButton label="Close thread" onClick={onClose}>
+                    esc
+                </IconButton>
+            </div>
+            <MessageList
+                key={`list-${rootId}`}
+                target={target}
+                scope={chat.scope}
+                meId={chat.me.id}
+                displayName={chat.displayName}
+                actions={chat.actions}
+                lastReadId={null}
+            />
+            <ImageViewer scope={chat.scope} displayName={chat.displayName} />
+            {data?.root?.deletedAt ? (
+                <p className="border-t border-line px-[2ch] py-2 text-dim">
+                    the original message was deleted.
+                </p>
+            ) : (
+                <Composer
+                    key={`composer-${rootId}`}
+                    target={target}
+                    threadId={rootId}
+                    meId={chat.me.id}
+                    members={target.members}
+                    socket={chat.socket}
+                    replyTo={chat.replyTo}
+                    editing={chat.editing}
+                    displayName={chat.displayName}
+                    onSend={chat.onSend}
+                    onEditSave={chat.onEditSave}
+                    onEditLast={() => chat.onEditLast(data)}
+                    onCancel={chat.cancel}
+                    registerFileDrop={() => {}}
+                />
+            )}
+        </aside>
+    );
+}

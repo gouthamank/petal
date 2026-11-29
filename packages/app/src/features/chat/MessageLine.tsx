@@ -12,9 +12,9 @@ import {
     Tooltip,
 } from '@petal/ui';
 import type { ChatMessage } from '#app/lib/messages';
-import { fileSize, plainText, QUICK_REACTIONS, time } from './format';
+import { ago, fileSize, plainText, QUICK_REACTIONS, time } from './format';
 import { decodeMentions } from '#app/lib/mentions';
-import { viewer } from '#app/lib/viewer';
+import { viewer, viewerScope } from '#app/lib/viewer';
 import { Markdown } from './Markdown';
 
 export interface LineActions {
@@ -25,6 +25,7 @@ export interface LineActions {
     retry(m: ChatMessage): void;
     discard(m: ChatMessage): void;
     open(url: string): string;
+    thread?(m: ChatMessage): void;
 }
 
 export interface MessageLineProps {
@@ -136,7 +137,7 @@ export const MessageLine = memo(function MessageLine({
                                         aria-label={`View ${a.name}`}
                                         onClick={() =>
                                             viewer.set({
-                                                channelId: m.channelId,
+                                                scope: viewerScope(m),
                                                 attachmentId: a.id,
                                             })
                                         }
@@ -174,6 +175,25 @@ export const MessageLine = memo(function MessageLine({
                                     );
                                 })}
                             </div>
+                        )}
+                        {m.thread && actions.thread && !m.deletedAt && (
+                            <button
+                                type="button"
+                                onClick={() => actions.thread?.(m)}
+                                className="mt-1 flex items-center gap-[1ch] text-dim outline-none hover:text-fg focus-visible:text-accent"
+                            >
+                                <span className="text-accent">↳</span>
+                                <span className="text-accent">
+                                    {m.thread.replyCount}{' '}
+                                    {m.thread.replyCount === 1 ? 'reply' : 'replies'}
+                                </span>
+                                <span>
+                                    {m.thread.participantIds
+                                        .map((id) => displayName(id, 'someone'))
+                                        .join(', ')}{' '}
+                                    · {ago(m.thread.lastReplyAt)}
+                                </span>
+                            </button>
                         )}
                         {m.failed && (
                             <div className="flex flex-wrap gap-[2ch] text-err">
@@ -213,6 +233,16 @@ export const MessageLine = memo(function MessageLine({
                                     ↩
                                 </IconButton>
                             </Tooltip>
+                            {actions.thread && !m.threadId && (
+                                <Tooltip content="reply in thread">
+                                    <IconButton
+                                        label="Reply in thread"
+                                        onClick={() => actions.thread?.(m)}
+                                    >
+                                        ↳
+                                    </IconButton>
+                                </Tooltip>
+                            )}
                             <Menu>
                                 <Tooltip content="react">
                                     <MenuTrigger asChild>

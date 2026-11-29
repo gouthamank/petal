@@ -47,6 +47,8 @@ const group: Dm = {
 const message = (id: string, content: string, extra: Partial<Message> = {}): Message => ({
     id,
     channelId: 'd1',
+    threadId: null,
+    thread: null,
     authorId: 'u2',
     authorName: 'June',
     authorImage: null,

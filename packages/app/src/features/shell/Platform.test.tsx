@@ -48,6 +48,8 @@ const reads: ChannelRead[] = [
 const message = (extra: Partial<Message> = {}): Message => ({
     id: '01900000000009',
     channelId: 'd1',
+    threadId: null,
+    thread: null,
     authorId: 'u2',
     authorName: 'June',
     authorImage: null,

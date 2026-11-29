@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { cn, IconButton, Tooltip } from '@petal/ui';
 import { membersQuery } from '#app/lib/queries';
 import { readsQuery } from '#app/lib/reads';
@@ -9,6 +9,7 @@ import type { ChatTarget } from '#app/lib/target';
 import { voice } from '#app/voice/store';
 import { inspectorOpen } from '#app/voice/ui';
 import { ChatView } from '#app/features/chat/ChatView';
+import { ThreadPanel } from '#app/features/chat/ThreadPanel';
 import { Inspector } from '#app/features/voice/Inspector';
 import { VoiceStage } from '#app/features/voice/VoiceStage';
 import { MemberList } from './MemberList';
@@ -18,6 +19,10 @@ export function ChannelPage() {
     const { api } = useServices();
     const { channels, role, server } = useServer();
     const { channelId } = useParams({ from: '/app/servers/$serverId/$channelId' });
+    const { thread } = useSearch({ from: '/app/servers/$serverId/$channelId' });
+    const navigate = useNavigate({ from: '/servers/$serverId/$channelId' });
+    const setThread = (id?: string) =>
+        void navigate({ search: id ? { thread: id } : {}, replace: true });
     const channel = channels.find((c) => c.id === channelId);
     const members = useQuery(membersQuery(api, server.id)).data;
     const reads = useQuery(readsQuery(api, server.id)).data;
@@ -60,13 +65,23 @@ export function ChannelPage() {
                 </header>
                 <div key={channel.id} className="flex min-h-0 flex-1 animate-fade-in flex-col">
                     {channel.type === 'text' ? (
-                        <ChatView target={target} readId={readId} />
+                        <ChatView
+                            target={target}
+                            readId={readId}
+                            openThread={(m) => setThread(m.id)}
+                        />
                     ) : (
                         <VoiceStage target={target} />
                     )}
                 </div>
             </div>
-            {inspecting && v.status !== 'idle' ? <Inspector /> : showMembers && <MemberList />}
+            {inspecting && v.status !== 'idle' ? (
+                <Inspector />
+            ) : thread && channel.type === 'text' ? (
+                <ThreadPanel target={target} rootId={thread} onClose={() => setThread()} />
+            ) : (
+                showMembers && <MemberList />
+            )}
         </div>
     );
 }

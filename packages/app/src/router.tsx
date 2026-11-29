@@ -137,15 +137,19 @@ export const serverIndexRoute = createRoute({
     },
 });
 
+const threadSearch = z.object({ thread: z.string().optional() });
+
 export const channelRoute = createRoute({
     getParentRoute: () => serverRoute,
     path: '/$channelId',
+    validateSearch: threadSearch,
     component: ChannelPage,
 });
 
 export const dmRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/dm/$channelId',
+    validateSearch: threadSearch,
     component: DmPage,
 });
 

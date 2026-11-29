@@ -1,30 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@petal/ui';
 import { nudges } from '#app/lib/ephemeral';
-import { errorMessage } from '#app/lib/errors';
-import {
-    discardMessage,
-    markDeleted,
-    messagesKey,
-    messagesQuery,
-    sendMessage,
-    setReactions,
-    upsertMessage,
-    type ChannelMessages,
-    type ChatMessage,
-} from '#app/lib/messages';
+import { messagesQuery, type ChatMessage } from '#app/lib/messages';
 import { noteRead } from '#app/lib/reads';
 import { useRealtime } from '#app/lib/realtime';
 import { useServices } from '#app/lib/services';
-import { flash } from '#app/lib/status';
 import type { ChatTarget } from '#app/lib/target';
-import { useMe } from '#app/features/shell/useMe';
 import { Composer } from './Composer';
 import { ImageViewer } from './ImageViewer';
-import type { LineActions } from './MessageLine';
 import { MessageList } from './MessageList';
 import { TypingLine } from './TypingLine';
+import { useConversation } from './useConversation';
 
 const SHAKE: Keyframe[] = [
     { transform: 'translate(0)' },
@@ -38,16 +25,17 @@ const SHAKE: Keyframe[] = [
 export function ChatView({
     target,
     readId,
+    openThread,
 }: {
     target: ChatTarget;
     readId: string | null | undefined;
+    openThread?(m: ChatMessage): void;
 }) {
     const { api, queryClient: qc } = useServices();
-    const { socket, state } = useRealtime();
-    const { members, channelId } = target;
-    const me = useMe();
-    const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
-    const [editing, setEditing] = useState<ChatMessage | null>(null);
+    const { state } = useRealtime();
+    const { channelId } = target;
+    const chat = useConversation(target, null, openThread);
+    const { socket } = chat;
     const [dragging, setDragging] = useState(false);
     const [lastReadId, setLastReadId] = useState(readId);
     useEffect(() => {
@@ -56,15 +44,6 @@ export function ChatView({
     const root = useRef<HTMLDivElement>(null);
     const dropFiles = useRef<(files: File[]) => void>(() => {});
     const nudge = nudges.use();
-
-    const names = useMemo(
-        () => new Map(members.map((m) => [m.userId, m.nickname ?? m.name])),
-        [members],
-    );
-    const displayName = useCallback(
-        (userId: string | null, fallback: string) => (userId && names.get(userId)) || fallback,
-        [names],
-    );
 
     useEffect(() => {
         if (nudge?.channelId === channelId)
@@ -88,81 +67,6 @@ export function ChatView({
             document.removeEventListener('visibilitychange', mark);
         };
     }, [lastId, socket, state, channelId, qc, lastReadId]);
-
-    const actions = useMemo<LineActions>(
-        () => ({
-            reply: (m) => {
-                setEditing(null);
-                setReplyTo(m);
-            },
-            edit: (m) => {
-                setReplyTo(null);
-                setEditing(m);
-            },
-            remove: async (m) => {
-                if (!socket) return;
-                const res = await socket.emitWithAck('message:delete', { messageId: m.id });
-                if (res.ok) markDeleted(qc, channelId, m.id);
-                else flash(res.error.message.toLowerCase(), 'error');
-            },
-            react: async (m, emoji) => {
-                if (!socket) return;
-                const res = await socket.emitWithAck('reaction:toggle', { messageId: m.id, emoji });
-                if (res.ok) setReactions(qc, channelId, m.id, res.data);
-                else flash(res.error.message.toLowerCase(), 'error');
-            },
-            retry: (m) => {
-                if (socket && m.draft) void sendMessage(socket, qc, me, m.draft, m.replyTo, m.id);
-            },
-            discard: (m) => discardMessage(qc, channelId, m.id),
-            open: (url) => api.assetUrl(url) ?? url,
-        }),
-        [socket, qc, channelId, me, api],
-    );
-
-    const onSend = (content: string, attachmentIds: string[]) => {
-        if (!socket) return flash('not connected yet', 'error');
-        const reply = replyTo;
-        setReplyTo(null);
-        void sendMessage(
-            socket,
-            qc,
-            me,
-            { channelId, content, attachmentIds, replyToId: reply?.id ?? null },
-            reply
-                ? {
-                      id: reply.id,
-                      authorId: reply.authorId,
-                      authorName: reply.authorName,
-                      content: reply.content?.slice(0, 140) ?? null,
-                  }
-                : null,
-        );
-    };
-
-    const onEditSave = async (m: ChatMessage, content: string) => {
-        if (!socket) return;
-        upsertMessage(qc, { ...m, content, editedAt: new Date().toISOString() });
-        const res = await socket.emitWithAck('message:edit', { messageId: m.id, content });
-        if (res.ok) upsertMessage(qc, res.data);
-        else {
-            upsertMessage(qc, m);
-            flash(errorMessage(res.error), 'error');
-        }
-    };
-
-    const onEditLast = () => {
-        const list = qc.getQueryData<ChannelMessages>(messagesKey(channelId))?.messages ?? [];
-        const mine = list.findLast(
-            (m) =>
-                m.authorId === me.id &&
-                !m.deletedAt &&
-                !m.pending &&
-                !m.failed &&
-                !m.content?.startsWith('/me '),
-        );
-        if (mine) setEditing(mine);
-    };
 
     const onDrop = (e: DragEvent) => {
         e.preventDefault();
@@ -188,28 +92,27 @@ export function ChatView({
         >
             <MessageList
                 target={target}
-                meId={me.id}
-                displayName={displayName}
-                actions={actions}
+                scope={chat.scope}
+                meId={chat.me.id}
+                displayName={chat.displayName}
+                actions={chat.actions}
                 lastReadId={lastReadId ?? null}
             />
             <TypingLine channelId={channelId} />
-            <ImageViewer channelId={channelId} displayName={displayName} />
+            <ImageViewer scope={chat.scope} displayName={chat.displayName} />
             <Composer
                 target={target}
-                meId={me.id}
-                members={members}
+                threadId={null}
+                meId={chat.me.id}
+                members={target.members}
                 socket={socket}
-                replyTo={replyTo}
-                editing={editing}
-                displayName={displayName}
-                onSend={onSend}
-                onEditSave={(m, c) => void onEditSave(m, c)}
-                onEditLast={onEditLast}
-                onCancel={() => {
-                    setReplyTo(null);
-                    setEditing(null);
-                }}
+                replyTo={chat.replyTo}
+                editing={chat.editing}
+                displayName={chat.displayName}
+                onSend={chat.onSend}
+                onEditSave={chat.onEditSave}
+                onEditLast={() => chat.onEditLast(data)}
+                onCancel={chat.cancel}
                 registerFileDrop={(fn) => (dropFiles.current = fn)}
             />
             <div

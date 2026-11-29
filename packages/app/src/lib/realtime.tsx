@@ -58,17 +58,21 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             return dm ? dmTitle(dm, meId) : 'a conversation';
         };
 
-        const openChannel = (channelId: string) => {
+        const openChannel = (channelId: string, threadId?: string | null) => {
             const serverId = serverIdForChannel(qc, channelId);
+            const search = threadId ? { thread: threadId } : {};
             if (serverId) {
                 void router.navigate({
                     to: '/servers/$serverId/$channelId',
                     params: { serverId, channelId },
+                    search,
                 });
             } else {
-                void router.navigate({ to: '/dm/$channelId', params: { channelId } });
+                void router.navigate({ to: '/dm/$channelId', params: { channelId }, search });
             }
         };
+        const openThread = () =>
+            (router.state.location.search as { thread?: string }).thread ?? null;
         const preview = (message: Message) =>
             (message.content
                 ? replaceMentions(
@@ -205,10 +209,16 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             upsertMessage(qc, message);
             const mine = message.authorId === meId;
             const mentionsMe = !mine && message.mentions.includes(meId);
-            noteMessage(qc, message.channelId, message.id, mine, mentionsMe);
+            if (!message.threadId) {
+                noteMessage(qc, message.channelId, message.id, mine, mentionsMe);
+            }
             if (message.authorId) clearTyping(message.channelId, message.authorId);
-            const viewing = params().channelId === message.channelId;
-            const known = noteDmMessage(qc, message, mine);
+            const viewing =
+                params().channelId === message.channelId &&
+                (!message.threadId || openThread() === message.threadId);
+            const known = message.threadId
+                ? !!dmFor(qc, message.channelId)
+                : noteDmMessage(qc, message, mine);
             if (!known && !serverIdForChannel(qc, message.channelId)) {
                 void qc.invalidateQueries({ queryKey: dmKeys.list });
             }
@@ -229,7 +239,7 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
                             : message.authorName,
                         body: preview(message),
                         tag: message.channelId,
-                        onClick: () => openChannel(message.channelId),
+                        onClick: () => openChannel(message.channelId, message.threadId),
                     });
                 }
                 return;
@@ -251,17 +261,17 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
                         title: `${who}${where}`,
                         body: preview(message),
                         tag: message.channelId,
-                        onClick: () => openChannel(message.channelId),
+                        onClick: () => openChannel(message.channelId, message.threadId),
                     });
                 }
             }
         });
         socket.on('message:updated', (message) => upsertMessage(qc, message));
-        socket.on('message:deleted', ({ channelId, messageId }) =>
-            markDeleted(qc, channelId, messageId),
+        socket.on('message:deleted', ({ channelId, threadId, messageId }) =>
+            markDeleted(qc, { channelId, threadId }, messageId),
         );
-        socket.on('reaction:updated', ({ channelId, messageId, reactions }) =>
-            setReactions(qc, channelId, messageId, reactions),
+        socket.on('reaction:updated', ({ channelId, threadId, messageId, reactions }) =>
+            setReactions(qc, { channelId, threadId }, messageId, reactions),
         );
 
         socket.on('typing', ({ channelId, userId, name }) => {

@@ -176,6 +176,9 @@ export const messages = pgTable(
         replyToId: uuid('reply_to_id').references((): AnyPgColumn => messages.id, {
             onDelete: 'set null',
         }),
+        threadId: uuid('thread_id').references((): AnyPgColumn => messages.id, {
+            onDelete: 'cascade',
+        }),
         mentions: text('mentions')
             .array()
             .notNull()
@@ -184,7 +187,10 @@ export const messages = pgTable(
         deletedAt: timestamp('deleted_at', { withTimezone: true }),
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     },
-    (t) => [index('messages_channel_id_idx').on(t.channelId, t.id)],
+    (t) => [
+        index('messages_channel_id_idx').on(t.channelId, t.id),
+        index('messages_thread_id_idx').on(t.threadId, t.id),
+    ],
 );
 
 export const reactions = pgTable(

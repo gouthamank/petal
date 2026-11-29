@@ -1,21 +1,22 @@
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Dialog } from '@petal/ui';
-import { messagesQuery } from '#app/lib/messages';
+import { timelineQuery, type Scope } from '#app/lib/messages';
 import { useServices } from '#app/lib/services';
-import { viewer } from '#app/lib/viewer';
+import { viewer, viewerScope } from '#app/lib/viewer';
 import { fileSize, time } from './format';
 
 export function ImageViewer({
-    channelId,
+    scope,
     displayName,
 }: {
-    channelId: string;
+    scope: Scope;
     displayName(userId: string | null, fallback: string): string;
 }) {
     const { api, platform } = useServices();
     const open = viewer.use();
-    const { data } = useQuery(messagesQuery(api, channelId));
+    const { data } = useQuery(timelineQuery(api, scope));
+    const key = viewerScope({ channelId: scope.channelId, threadId: scope.threadId ?? null });
     const images = useMemo(
         () =>
             (data?.messages ?? []).flatMap((m) =>
@@ -27,15 +28,14 @@ export function ImageViewer({
             ),
         [data?.messages],
     );
-    const index =
-        open?.channelId === channelId ? images.findIndex((i) => i.id === open.attachmentId) : -1;
+    const index = open?.scope === key ? images.findIndex((i) => i.id === open.attachmentId) : -1;
     const image = index >= 0 ? images[index] : undefined;
     const url = image ? (api.assetUrl(image.url) ?? image.url) : '';
 
     const go = (delta: number) => {
         if (!images.length || index < 0) return;
         const next = images[(index + delta + images.length) % images.length]!;
-        viewer.set({ channelId, attachmentId: next.id });
+        viewer.set({ scope: key, attachmentId: next.id });
     };
     const openExternal = () => {
         if (platform.kind === 'desktop') platform.openExternal(url);

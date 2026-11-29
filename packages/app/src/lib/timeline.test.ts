@@ -9,6 +9,8 @@ const msg = (
 ): ChatMessage => ({
     id,
     channelId: 'c',
+    threadId: null,
+    thread: null,
     authorId,
     authorName: authorId,
     authorImage: null,

@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { GROUP_DM_MAX, type Dm, type UserSummary } from '@petal/protocol';
 import { schema, type Db } from '#server/db';
@@ -92,7 +92,7 @@ export function createDmService(db: Db) {
                 createdAt: messages.createdAt,
             })
             .from(messages)
-            .where(inArray(messages.channelId, ids))
+            .where(and(inArray(messages.channelId, ids), isNull(messages.threadId)))
             .orderBy(messages.channelId, sql`${messages.id} desc`);
         const reads = await db
             .select({ channelId: channelReads.channelId, lastReadId: channelReads.lastReadId })

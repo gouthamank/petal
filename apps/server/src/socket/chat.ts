@@ -21,13 +21,14 @@ export function registerChatHandlers(
     const me = () => socket.data.user;
 
     handle(socket, 'message:send', async (input) => {
-        const { message, audience, revealed } = await messages.send(me().id, input);
+        const { message, root, audience, revealed } = await messages.send(me().id, input);
         for (const userId of revealed) {
             realtime
                 .toUser(userId)
                 .emit('dm:upserted', await dms.getFor(userId, message.channelId));
         }
         socket.to(audience).emit('message:created', message);
+        if (root) realtime.to(audience).emit('message:updated', root);
         return message;
     });
 
@@ -38,19 +39,23 @@ export function registerChatHandlers(
     });
 
     handle(socket, 'message:delete', async ({ messageId }) => {
-        const { channelId, audience, fileKeys } = await messages.remove(me().id, messageId);
-        realtime.to(audience).emit('message:deleted', { channelId, messageId });
+        const { channelId, threadId, root, audience, fileKeys } = await messages.remove(
+            me().id,
+            messageId,
+        );
+        realtime.to(audience).emit('message:deleted', { channelId, threadId, messageId });
+        if (root) realtime.to(audience).emit('message:updated', root);
         await Promise.all(fileKeys.map((key) => storage.delete(key).catch(() => {})));
         return {};
     });
 
     handle(socket, 'reaction:toggle', async ({ messageId, emoji }) => {
-        const { reactions, channelId, audience } = await messages.toggleReaction(
+        const { reactions, channelId, threadId, audience } = await messages.toggleReaction(
             me().id,
             messageId,
             emoji,
         );
-        socket.to(audience).emit('reaction:updated', { channelId, messageId, reactions });
+        socket.to(audience).emit('reaction:updated', { channelId, threadId, messageId, reactions });
         return reactions;
     });
 

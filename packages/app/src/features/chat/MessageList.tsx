@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Spinner } from '@petal/ui';
 import { systemLines } from '#app/lib/ephemeral';
 import { errorMessage } from '#app/lib/errors';
-import { loadOlder, messagesQuery } from '#app/lib/messages';
+import { loadOlder, timelineQuery, type Scope } from '#app/lib/messages';
 import { prefs } from '#app/lib/prefs';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
@@ -15,19 +15,22 @@ const NEAR_BOTTOM_PX = 120;
 
 export function MessageList({
     target,
+    scope,
     meId,
     displayName,
     actions,
     lastReadId,
 }: {
     target: ChatTarget;
+    scope: Scope;
     meId: string;
     displayName(userId: string | null, fallback: string): string;
     actions: LineActions;
     lastReadId: string | null;
 }) {
     const { api, queryClient } = useServices();
-    const { data, isLoading, error } = useQuery(messagesQuery(api, target.channelId));
+    const { data, isLoading, error } = useQuery(timelineQuery(api, scope));
+    const inThread = !!scope.threadId;
     const lines = systemLines.use();
     const showPreviews = prefs.use().density === 'cozy';
     const scroller = useRef<HTMLDivElement>(null);
@@ -39,11 +42,11 @@ export function MessageList({
         () =>
             buildTimeline(
                 data?.messages ?? [],
-                lines.filter((l) => l.channelId === target.channelId),
+                inThread ? [] : lines.filter((l) => l.channelId === target.channelId),
                 lastReadId,
                 meId,
             ),
-        [data?.messages, lines, target.channelId, lastReadId, meId],
+        [data?.messages, lines, target.channelId, lastReadId, meId, inThread],
     );
 
     const last = data?.messages.at(-1);
@@ -64,7 +67,7 @@ export function MessageList({
         setLoadingOlder(true);
         anchor.current = { height: el.scrollHeight, top: el.scrollTop };
         try {
-            await loadOlder(api, queryClient, target.channelId);
+            await loadOlder(api, queryClient, scope);
         } catch (err) {
             anchor.current = null;
             flash(errorMessage(err), 'error');
@@ -82,7 +85,7 @@ export function MessageList({
 
     useEffect(() => {
         stick.current = true;
-    }, [target.channelId]);
+    }, [target.channelId, scope.threadId]);
 
     if (isLoading) {
         return (
@@ -98,7 +101,7 @@ export function MessageList({
             ref={scroller}
             onScroll={onScroll}
             role="log"
-            aria-label={`Messages in ${target.name}`}
+            aria-label={inThread ? 'Thread replies' : `Messages in ${target.name}`}
             className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2"
         >
             <div className="flex-1" />
@@ -117,6 +120,21 @@ export function MessageList({
                             ↑ load older messages
                         </button>
                     )}
+                </div>
+            ) : data?.root ? (
+                <div className="border-b border-line pb-2">
+                    <MessageLine
+                        message={data.root}
+                        cont={false}
+                        meId={meId}
+                        role={target.role}
+                        displayName={displayName}
+                        showPreviews={showPreviews}
+                        actions={actions}
+                    />
+                    <p className="mt-1 px-[2ch] text-dim">
+                        ── {data.messages.length ? 'replies' : 'no replies yet'} ──
+                    </p>
                 </div>
             ) : (
                 <p className="py-2 text-center text-dim">

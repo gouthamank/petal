@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useParams } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { dmTitle, type Dm } from '@petal/protocol';
 import { Avatar, Button, cn, IconButton, nameColor, Tooltip } from '@petal/ui';
 import { dmMembers, dmsQuery } from '#app/lib/dms';
@@ -12,6 +12,7 @@ import { joinVoice } from '#app/voice/controller';
 import { participants, voice } from '#app/voice/store';
 import { inspectorOpen } from '#app/voice/ui';
 import { ChatView } from '#app/features/chat/ChatView';
+import { ThreadPanel } from '#app/features/chat/ThreadPanel';
 import { useMe } from '#app/features/shell/useMe';
 import { Inspector } from '#app/features/voice/Inspector';
 import { VoiceStage } from '#app/features/voice/VoiceStage';
@@ -62,6 +63,10 @@ export function DmPage() {
     const { socket } = useRealtime();
     const me = useMe();
     const { channelId } = useParams({ from: '/app/dm/$channelId' });
+    const { thread } = useSearch({ from: '/app/dm/$channelId' });
+    const navigate = useNavigate({ from: '/dm/$channelId' });
+    const setThread = (id?: string) =>
+        void navigate({ search: id ? { thread: id } : {}, replace: true });
     const dm = useSuspenseQuery(dmsQuery(api)).data.find((d) => d.id === channelId);
     const v = voice.use();
     const here = participants.use()[channelId] ?? [];
@@ -142,11 +147,17 @@ export function DmPage() {
                     </div>
                 )}
                 <div key={dm.id} className="flex min-h-0 flex-1 animate-fade-in flex-col">
-                    <ChatView target={target} readId={dm.lastReadId} />
+                    <ChatView
+                        target={target}
+                        readId={dm.lastReadId}
+                        openThread={(m) => setThread(m.id)}
+                    />
                 </div>
             </div>
             {inspecting && inCall ? (
                 <Inspector />
+            ) : thread ? (
+                <ThreadPanel target={target} rootId={thread} onClose={() => setThread()} />
             ) : (
                 dm.kind === 'group' && showPeople && <People dm={dm} />
             )}

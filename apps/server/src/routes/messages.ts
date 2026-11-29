@@ -25,6 +25,15 @@ export function registerMessageRoutes(http: FastifyInstance, { auth, messages, s
         },
     );
 
+    http.get<{ Params: { messageId: string }; Querystring: { before?: string; limit?: string } }>(
+        '/api/messages/:messageId/thread',
+        async (request) => {
+            const user = await requireUser(auth, request);
+            const limit = request.query.limit ? Number(request.query.limit) : undefined;
+            return messages.thread(request.params.messageId, user.id, request.query.before, limit);
+        },
+    );
+
     http.post<ChannelParams>('/api/channels/:channelId/attachments', async (request, reply) => {
         const user = await requireUser(auth, request);
         const { channel } = await messages.channelFor(request.params.channelId, user.id);

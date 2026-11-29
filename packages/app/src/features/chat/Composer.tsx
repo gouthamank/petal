@@ -29,6 +29,7 @@ interface Upload {
 
 export interface ComposerProps {
     target: ChatTarget;
+    threadId: string | null;
     meId: string;
     members: Member[];
     socket: PetalSocket | null;
@@ -44,6 +45,7 @@ export interface ComposerProps {
 
 export function Composer({
     target,
+    threadId,
     meId,
     members,
     socket,
@@ -411,8 +413,8 @@ export function Composer({
                     ref={input}
                     rows={1}
                     value={value}
-                    aria-label={`Message ${target.name}`}
-                    placeholder={`message ${targetLabel(target)}`}
+                    aria-label={threadId ? 'Reply in thread' : `Message ${target.name}`}
+                    placeholder={threadId ? 'reply in thread' : `message ${targetLabel(target)}`}
                     onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
                     onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
                     onKeyDown={onKeyDown}
@@ -433,12 +435,12 @@ export function Composer({
                     }}
                 />
             </div>
-            <div className="flex justify-between px-[0.5ch] pt-1 text-dim">
-                <span>
+            <div className="flex justify-between gap-[2ch] px-[0.5ch] pt-1 whitespace-nowrap text-dim">
+                <span className="min-w-0 truncate">
                     <span className="text-fg">/</span> commands · <span className="text-fg">↑</span>{' '}
                     edit last · <span className="text-fg">shift+enter</span> newline
                 </span>
-                <span>
+                <span className="shrink-0">
                     {uploading ? (
                         'uploading…'
                     ) : (

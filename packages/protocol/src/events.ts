@@ -106,9 +106,14 @@ export const serverEvents = {
     'member:removed': z.object({ serverId: z.string(), userId: z.string() }),
     'message:created': messageSchema,
     'message:updated': messageSchema,
-    'message:deleted': z.object({ channelId: z.string(), messageId: z.string() }),
+    'message:deleted': z.object({
+        channelId: z.string(),
+        threadId: z.string().nullable(),
+        messageId: z.string(),
+    }),
     'reaction:updated': z.object({
         channelId: z.string(),
+        threadId: z.string().nullable(),
         messageId: z.string(),
         reactions: z.array(reactionSchema),
     }),

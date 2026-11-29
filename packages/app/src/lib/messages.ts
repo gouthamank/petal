@@ -19,9 +19,21 @@ export interface ChatMessage extends Message {
 export interface ChannelMessages {
     messages: ChatMessage[];
     hasMore: boolean;
+    root?: ChatMessage;
 }
 
-export const messagesKey = (channelId: string) => ['messages', channelId] as const;
+export interface Scope {
+    channelId: string;
+    threadId?: string | null;
+}
+
+type TimelineKey = readonly [string, string];
+export const messagesKey = (channelId: string): TimelineKey => ['messages', channelId];
+export const threadKey = (rootId: string): TimelineKey => ['thread', rootId];
+const keyFor = ({ channelId, threadId }: Scope) =>
+    threadId ? threadKey(threadId) : messagesKey(channelId);
+const pagePath = ({ channelId, threadId }: Scope) =>
+    threadId ? `/api/messages/${threadId}/thread` : `/api/channels/${channelId}/messages`;
 
 export const messagesQuery = (api: Api, channelId: string) =>
     queryOptions({
@@ -35,6 +47,21 @@ export const messagesQuery = (api: Api, channelId: string) =>
         staleTime: Infinity,
     });
 
+export const threadQuery = (api: Api, rootId: string) =>
+    queryOptions({
+        queryKey: threadKey(rootId),
+        queryFn: async (): Promise<ChannelMessages> => {
+            const page = await api.get<MessagePage & { root: Message }>(
+                `/api/messages/${rootId}/thread?limit=${MESSAGE_PAGE_SIZE}`,
+            );
+            return { messages: page.messages, hasMore: page.hasMore, root: page.root };
+        },
+        staleTime: Infinity,
+    });
+
+export const timelineQuery = (api: Api, scope: Scope) =>
+    scope.threadId ? threadQuery(api, scope.threadId) : messagesQuery(api, scope.channelId);
+
 function sortMessages(list: ChatMessage[]): ChatMessage[] {
     return [...list].sort((a, b) => {
         if (!!a.pending !== !!b.pending || !!a.failed !== !!b.failed) {
@@ -44,14 +71,19 @@ function sortMessages(list: ChatMessage[]): ChatMessage[] {
     });
 }
 
-function update(qc: QueryClient, channelId: string, fn: (list: ChatMessage[]) => ChatMessage[]) {
-    qc.setQueryData<ChannelMessages>(messagesKey(channelId), (data) =>
+function update(qc: QueryClient, scope: Scope, fn: (list: ChatMessage[]) => ChatMessage[]) {
+    qc.setQueryData<ChannelMessages>(keyFor(scope), (data) =>
         data ? { ...data, messages: sortMessages(fn(data.messages)) } : data,
     );
 }
 
 export function upsertMessage(qc: QueryClient, message: ChatMessage, replaceId?: string) {
-    update(qc, message.channelId, (list) => {
+    if (!message.threadId) {
+        qc.setQueryData<ChannelMessages>(threadKey(message.id), (data) =>
+            data ? { ...data, root: message } : data,
+        );
+    }
+    update(qc, message, (list) => {
         const previous = list.find((m) => m.id === message.id || m.id === replaceId);
         const clientKey = previous?.clientKey ?? replaceId ?? previous?.id;
         return [
@@ -61,8 +93,8 @@ export function upsertMessage(qc: QueryClient, message: ChatMessage, replaceId?:
     });
 }
 
-export function markDeleted(qc: QueryClient, channelId: string, messageId: string) {
-    update(qc, channelId, (list) =>
+export function markDeleted(qc: QueryClient, scope: Scope, messageId: string) {
+    update(qc, scope, (list) =>
         list.map((m) =>
             m.id === messageId
                 ? {
@@ -77,31 +109,35 @@ export function markDeleted(qc: QueryClient, channelId: string, messageId: strin
     );
 }
 
-export function discardMessage(qc: QueryClient, channelId: string, messageId: string) {
-    update(qc, channelId, (list) => list.filter((m) => m.id !== messageId));
+export function discardMessage(qc: QueryClient, scope: Scope, messageId: string) {
+    update(qc, scope, (list) => list.filter((m) => m.id !== messageId));
 }
 
 export function setReactions(
     qc: QueryClient,
-    channelId: string,
+    scope: Scope,
     messageId: string,
     reactions: Reaction[],
 ) {
-    update(qc, channelId, (list) =>
-        list.map((m) => (m.id === messageId ? { ...m, reactions } : m)),
-    );
+    update(qc, scope, (list) => list.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
+    if (!scope.threadId) {
+        qc.setQueryData<ChannelMessages>(threadKey(messageId), (data) =>
+            data?.root ? { ...data, root: { ...data.root, reactions } } : data,
+        );
+    }
 }
 
-export async function loadOlder(api: Api, qc: QueryClient, channelId: string) {
-    const data = qc.getQueryData<ChannelMessages>(messagesKey(channelId));
+export async function loadOlder(api: Api, qc: QueryClient, scope: Scope) {
+    const data = qc.getQueryData<ChannelMessages>(keyFor(scope));
     const oldest = data?.messages.find((m) => !m.pending && !m.failed);
     if (!data?.hasMore || !oldest) return;
     const page = await api.get<MessagePage>(
-        `/api/channels/${channelId}/messages?limit=${MESSAGE_PAGE_SIZE}&before=${oldest.id}`,
+        `${pagePath(scope)}?limit=${MESSAGE_PAGE_SIZE}&before=${oldest.id}`,
     );
-    qc.setQueryData<ChannelMessages>(messagesKey(channelId), (current) =>
+    qc.setQueryData<ChannelMessages>(keyFor(scope), (current) =>
         current
             ? {
+                  ...current,
                   hasMore: page.hasMore,
                   messages: sortMessages([
                       ...page.messages.filter((m) => !current.messages.some((c) => c.id === m.id)),
@@ -127,6 +163,8 @@ export async function sendMessage(
     const temp: ChatMessage = {
         id: tempId,
         channelId: input.channelId,
+        threadId: input.threadId ?? null,
+        thread: null,
         authorId: me.id,
         authorName: me.name,
         authorImage: me.image,

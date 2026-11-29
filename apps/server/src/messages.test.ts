@@ -168,7 +168,11 @@ describe('messages', () => {
 
         const deleted = b.next('message:deleted');
         ok(await a.socket.emitWithAck('message:delete', { messageId: mine.id }));
-        expect(await deleted).toEqual({ channelId: ctx.general.id, messageId: mine.id });
+        expect(await deleted).toEqual({
+            channelId: ctx.general.id,
+            threadId: null,
+            messageId: mine.id,
+        });
 
         const page = (
             await t.app.http.inject({
@@ -348,6 +352,76 @@ describe('messages', () => {
             }),
         );
         expect((await reads())[0]!.mentionCount).toBe(0);
+    });
+});
+
+describe('threads', () => {
+    let ctx: Awaited<ReturnType<typeof setup>>;
+    beforeEach(async () => {
+        ctx = await setup();
+    });
+    afterEach(() => ctx.sockets.forEach((s) => s.socket.close()));
+
+    const get = <T>(url: string) =>
+        t.app.http
+            .inject({ method: 'GET', url, headers: ctx.owner.headers })
+            .then((r) => r.json<T>());
+
+    it('keeps replies out of the channel, summarises them on the root and lists them', async () => {
+        const a = await ctx.open(ctx.owner);
+        const b = await ctx.open(ctx.member);
+        const root = ok<Message>(await send(a, { channelId: ctx.general.id, content: 'plan?' }));
+        const updated = b.next('message:updated');
+        const reply = ok<Message>(
+            await send(b, { channelId: ctx.general.id, content: 'tomatoes', threadId: root.id }),
+        );
+        expect(reply.threadId).toBe(root.id);
+        expect(await updated).toMatchObject({
+            id: root.id,
+            thread: { replyCount: 1, participantIds: [ctx.member.id] },
+        });
+        ok(await send(a, { channelId: ctx.general.id, content: 'basil', threadId: root.id }));
+
+        const channel = await get<MessagePage>(`/api/channels/${ctx.general.id}/messages`);
+        expect(channel.messages.map((m) => m.content)).toEqual(['plan?']);
+        expect(channel.messages[0]!.thread?.replyCount).toBe(2);
+
+        const thread = await get<MessagePage & { root: Message }>(
+            `/api/messages/${root.id}/thread`,
+        );
+        expect(thread.root.id).toBe(root.id);
+        expect(thread.messages.map((m) => m.content)).toEqual(['tomatoes', 'basil']);
+
+        const reads = await get<ChannelRead[]>(`/api/servers/${ctx.server.id}/reads`);
+        expect(reads.find((r) => r.channelId === ctx.general.id)?.lastMessageId).toBe(root.id);
+    });
+
+    it('rejects nested threads, foreign roots and cross-thread replies, and updates on delete', async () => {
+        const a = await ctx.open(ctx.owner);
+        const root = ok<Message>(await send(a, { channelId: ctx.general.id, content: 'root' }));
+        const other = ok<Message>(await send(a, { channelId: ctx.general.id, content: 'other' }));
+        const reply = ok<Message>(
+            await send(a, { channelId: ctx.general.id, content: 'r', threadId: root.id }),
+        );
+        const nested = await send(a, {
+            channelId: ctx.general.id,
+            content: 'x',
+            threadId: reply.id,
+        });
+        expect(nested.ok).toBe(false);
+        const cross = await send(a, {
+            channelId: ctx.general.id,
+            content: 'x',
+            threadId: root.id,
+            replyToId: other.id,
+        });
+        expect(cross.ok).toBe(false);
+
+        const updated = a.next('message:updated');
+        const deleted = a.next('message:deleted');
+        ok(await a.socket.emitWithAck('message:delete', { messageId: reply.id }));
+        expect(await deleted).toMatchObject({ messageId: reply.id, threadId: root.id });
+        expect(await updated).toMatchObject({ id: root.id, thread: null });
     });
 });
 

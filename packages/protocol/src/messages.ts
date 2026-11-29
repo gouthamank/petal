@@ -31,9 +31,18 @@ export const replyPreviewSchema = z.object({
 });
 export type ReplyPreview = z.infer<typeof replyPreviewSchema>;
 
+export const threadSummarySchema = z.object({
+    replyCount: z.number().int(),
+    lastReplyAt: z.string(),
+    participantIds: z.array(z.string()),
+});
+export type ThreadSummary = z.infer<typeof threadSummarySchema>;
+
 export const messageSchema = z.object({
     id: z.string(),
     channelId: z.string(),
+    threadId: z.string().nullable(),
+    thread: threadSummarySchema.nullable(),
     authorId: z.string().nullable(),
     authorName: z.string(),
     authorImage: z.string().nullable(),
@@ -69,6 +78,7 @@ export const sendMessageInput = z
         channelId: z.string(),
         content: content.default(''),
         replyToId: z.string().nullable().optional(),
+        threadId: z.string().nullable().optional(),
         attachmentIds: z.array(z.string()).max(ATTACHMENTS_PER_MESSAGE).default([]),
     })
     .refine((m) => m.content.length > 0 || m.attachmentIds.length > 0, {

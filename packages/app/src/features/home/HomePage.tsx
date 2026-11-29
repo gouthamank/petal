@@ -4,11 +4,9 @@ import { Box, Button, Kbd } from '@petal/ui';
 import { openOverlay } from '#app/lib/overlays';
 import { serversQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
-import { useMe } from '#app/features/shell/useMe';
 
 export function HomePage() {
     const { api } = useServices();
-    const me = useMe();
     const servers = useSuspenseQuery(serversQuery(api)).data;
 
     return (
@@ -17,14 +15,7 @@ export function HomePage() {
                 <pre className="leading-tight text-accent" aria-hidden>
                     {`  ✿  petal`}
                 </pre>
-                <div>
-                    <h1 className="font-bold">hi, {me.name}</h1>
-                    <p className="text-dim">
-                        {servers.length
-                            ? 'pick a server on the left, or start something new.'
-                            : 'create a server for your people, or join one with an invite.'}
-                    </p>
-                </div>
+                <h1 className="sr-only">home</h1>
                 <div className="flex flex-wrap gap-[3ch]">
                     <Button variant="primary" onClick={() => openOverlay('create-server')}>
                         create a server

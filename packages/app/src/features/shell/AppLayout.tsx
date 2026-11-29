@@ -16,8 +16,18 @@ import { PlatformSync } from './PlatformSync';
 import { StatusLine } from './StatusLine';
 import { TitleBar } from './TitleBar';
 import { useMe } from './useMe';
+import { usePortal } from './usePortal';
 import { useShortcuts } from './useShortcuts';
 import { usePushToTalk } from '#app/features/voice/usePushToTalk';
+
+function Portal() {
+    const portal = usePortal();
+    return (
+        <div key={portal} className="flex min-w-0 flex-1 animate-portal-in">
+            <Outlet />
+        </div>
+    );
+}
 
 function Shortcuts() {
     useShortcuts();
@@ -51,9 +61,7 @@ export function AppLayout() {
                     <TitleBar />
                     <div className="flex min-h-0 flex-1">
                         <NavPane />
-                        <div className="flex min-w-0 flex-1">
-                            <Outlet />
-                        </div>
+                        <Portal />
                     </div>
                     <CallBar />
                     <StatusLine />

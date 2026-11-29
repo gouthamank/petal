@@ -47,10 +47,11 @@ export default defineConfig({
             },
         },
         {
-            command: `pnpm --filter @petal/web exec vite --port ${WEB_PORT} --strictPort`,
+            // A built preview, so a running dev server for the same project does not block it.
+            command: `pnpm --filter @petal/web build && pnpm --filter @petal/web exec vite preview --port ${WEB_PORT} --strictPort`,
             url: WEB_URL,
             reuseExistingServer: false,
-            timeout: 60_000,
+            timeout: 120_000,
             env: { PETAL_BACKEND: `http://localhost:${SERVER_PORT}` },
         },
     ],

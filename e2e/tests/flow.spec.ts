@@ -5,7 +5,8 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
     const ada = await signUp(browser, 'Ada');
     const june = await signUp(browser, 'June');
 
-    await ada.page.getByRole('button', { name: /add server/ }).click();
+    await ada.page.getByRole('button', { name: /Switch server/ }).click();
+    await ada.page.getByRole('menuitem', { name: /add server/ }).click();
     await ada.page.getByText('create my own').click();
     await ada.page.getByLabel('server name').fill('Garden');
     await ada.page.getByRole('button', { name: /^\[?\s*create/ }).click();
@@ -42,12 +43,13 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
     });
 
     await test.step('voice channel call', async () => {
+        await ada.page.getByRole('link', { name: /Lounge/ }).click();
+        await expect(ada.page.getByRole('region', { name: 'Current call' })).toBeVisible();
+        await june.page.getByRole('link', { name: /Lounge/ }).click();
+        await june.page.getByRole('button', { name: /join ♪ Lounge/ }).click();
         for (const p of [ada, june]) {
-            await p.page.getByRole('link', { name: /Lounge/ }).click();
-            await p.page.getByRole('button', { name: /join ♪ Lounge/ }).click();
-        }
-        for (const p of [ada, june]) {
-            await expect(p.page.getByText('connected', { exact: false }).first()).toBeVisible();
+            const bar = p.page.getByRole('region', { name: 'Current call' });
+            await expect(bar.getByText(/2 in call/)).toBeVisible();
             await expect(p.page.getByText('Ada', { exact: false }).first()).toBeVisible();
             await expect(p.page.getByText(/June( \(you\))?$/).first()).toBeVisible();
         }

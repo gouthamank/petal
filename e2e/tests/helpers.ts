@@ -38,7 +38,7 @@ export async function signUp(browser: Browser, name: string): Promise<Person> {
     await page.getByRole('button', { name: /create account/ }).click();
     await expect(page.getByText('check your inbox')).toBeVisible();
     await page.goto(await verificationLink(email));
-    await expect(page.getByRole('heading', { name: `hi, ${name}` })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'home' })).toBeAttached();
     return { page, name };
 }
 

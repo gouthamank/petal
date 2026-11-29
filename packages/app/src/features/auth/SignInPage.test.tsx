@@ -44,7 +44,7 @@ it('redirects guests to sign-in, then home after signing in', async () => {
     const router = setup(() => ({ error: null }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
     await fillAndSubmit();
-    expect(await screen.findByText('hi, Ada')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'home' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
 });
 

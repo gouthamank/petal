@@ -8,6 +8,7 @@ const platform: Platform = {
     auth: { mode: 'bearer', store: window.petal.secureStore },
     router: 'hash',
     openExternal: (url) => window.petal.openExternal(url),
+    shakeWindow: () => window.petal.shakeWindow(),
     onDeepLink: (listener) => window.petal.onDeepLink(listener),
 };
 

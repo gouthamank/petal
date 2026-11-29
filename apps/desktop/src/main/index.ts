@@ -78,6 +78,16 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on(IPC.openExternal, (_event, url: unknown) => {
         if (isExternal(url)) void shell.openExternal(url);
     });
+    ipcMain.on(IPC.shakeWindow, (event) => {
+        const win = BrowserWindow.fromWebContents(event.sender);
+        if (!win || win.isMaximized() || win.isFullScreen()) return;
+        const [x, y] = win.getPosition() as [number, number];
+        const offsets = [-12, 10, -8, 6, -4, 2, 0];
+        offsets.forEach((dx, i) => {
+            const dy = dx === 0 ? 0 : i % 2 ? 2 : -2;
+            setTimeout(() => win.setPosition(x + dx, y + dy), i * 45);
+        });
+    });
     ipcMain.handle(IPC.secureGet, (_event, key: string) => secureGet(key));
     ipcMain.handle(IPC.secureSet, (_event, key: string, value: string) => secureSet(key, value));
     ipcMain.handle(IPC.secureDelete, (_event, key: string) => secureDelete(key));

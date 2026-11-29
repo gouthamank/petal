@@ -10,6 +10,7 @@ const osMap: Record<string, PetalBridge['os']> = {
 const bridge: PetalBridge = {
     os: osMap[process.platform] ?? 'unknown',
     openExternal: (url) => ipcRenderer.send(IPC.openExternal, url),
+    shakeWindow: () => ipcRenderer.send(IPC.shakeWindow),
     secureStore: {
         get: (key) => ipcRenderer.invoke(IPC.secureGet, key),
         set: (key, value) => ipcRenderer.invoke(IPC.secureSet, key, value),

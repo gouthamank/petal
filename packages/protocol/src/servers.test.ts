@@ -36,3 +36,15 @@ describe('permissions', () => {
         expect(outranks('admin', 'admin')).toBe(false);
     });
 });
+
+describe('mentions', () => {
+    it('extracts unique ids and renders tokens', async () => {
+        const { mentionedIds, replaceMentions } = await import('./messages');
+        const text = 'hey <@u1> and <@u-2>, also <@u1> again';
+        expect(mentionedIds(text)).toEqual(['u1', 'u-2']);
+        expect(replaceMentions(text, (id) => `@${id.toUpperCase()}`)).toBe(
+            'hey @U1 and @U-2, also @U1 again',
+        );
+        expect(mentionedIds(null)).toEqual([]);
+    });
+});

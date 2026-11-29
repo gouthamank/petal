@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import { AVATAR_MAX_BYTES, AVATAR_TYPES } from '@petal/protocol';
 import { AppError } from '../errors';
-import { extensionFor, type Storage } from '../services/storage';
+import { extensionFor, FILES_PREFIX, type Storage } from '../services/storage';
 
-export const FILES_PREFIX = '/api/files/';
+export { FILES_PREFIX };
 
 export async function storeImageUpload(request: FastifyRequest, storage: Storage, folder: string) {
     const file = await request.file({ limits: { fileSize: AVATAR_MAX_BYTES, files: 1 } });

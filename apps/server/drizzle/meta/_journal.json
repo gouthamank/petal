@@ -15,6 +15,20 @@
       "when": 1795935796869,
       "tag": "0001_servers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795940264315,
+      "tag": "0002_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795942489255,
+      "tag": "0003_mentions",
+      "breakpoints": true
     }
   ]
 }

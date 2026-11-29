@@ -1,0 +1,416 @@
+import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import {
+    can,
+    mentionedIds,
+    MESSAGE_PAGE_SIZE,
+    PENDING_UPLOAD_BYTES_MAX,
+    PENDING_UPLOADS_MAX,
+    type Attachment,
+    type ChannelRead,
+    type Message,
+    type MessagePage,
+    type Reaction,
+} from '@petal/protocol';
+import { schema, type Db } from '../db';
+import { AppError } from '../errors';
+import { FILES_PREFIX } from './storage';
+import type { ServerService } from './servers';
+import { uuidv7 } from './uuidv7';
+
+const { messages, reactions, attachments, channelReads, channels, serverMembers, user } = schema;
+
+const MAX_DISTINCT_REACTIONS = 20;
+const REPLY_SNIPPET = 140;
+
+type MessageRow = typeof messages.$inferSelect;
+type AttachmentRow = typeof attachments.$inferSelect;
+
+const toAttachment = (a: AttachmentRow): Attachment => ({
+    id: a.id,
+    name: a.name,
+    size: a.size,
+    mime: a.mime,
+    url: `${FILES_PREFIX}${a.key.split('/').map(encodeURIComponent).join('/')}`,
+});
+
+export function createMessageService(db: Db, servers: ServerService) {
+    async function channelFor(channelId: string, userId: string) {
+        const [channel] = await db.select().from(channels).where(eq(channels.id, channelId));
+        if (!channel) throw new AppError('NOT_FOUND', 'Channel not found');
+        const role = await servers.requireRole(channel.serverId, userId);
+        return { channel, role };
+    }
+
+    async function messageFor(messageId: string, userId: string) {
+        const [row] = await db.select().from(messages).where(eq(messages.id, messageId));
+        if (!row) throw new AppError('NOT_FOUND', 'Message not found');
+        const { channel, role } = await channelFor(row.channelId, userId);
+        return { row, channel, role };
+    }
+
+    async function validMentions(serverId: string, content: string | null): Promise<string[]> {
+        const ids = mentionedIds(content);
+        if (!ids.length) return [];
+        const rows = await db
+            .select({ userId: serverMembers.userId })
+            .from(serverMembers)
+            .where(and(eq(serverMembers.serverId, serverId), inArray(serverMembers.userId, ids)));
+        const members = new Set(rows.map((r) => r.userId));
+        return ids.filter((id) => members.has(id));
+    }
+
+    async function reactionsFor(messageIds: string[]): Promise<Map<string, Reaction[]>> {
+        const out = new Map<string, Reaction[]>();
+        if (!messageIds.length) return out;
+        const rows = await db
+            .select()
+            .from(reactions)
+            .where(inArray(reactions.messageId, messageIds))
+            .orderBy(reactions.createdAt);
+        for (const r of rows) {
+            const list = out.get(r.messageId) ?? [];
+            const existing = list.find((x) => x.emoji === r.emoji);
+            if (existing) existing.userIds.push(r.userId);
+            else list.push({ emoji: r.emoji, userIds: [r.userId] });
+            out.set(r.messageId, list);
+        }
+        return out;
+    }
+
+    async function hydrate(rows: MessageRow[]): Promise<Message[]> {
+        if (!rows.length) return [];
+        const ids = rows.map((r) => r.id);
+        const replyIds = [
+            ...new Set(rows.map((r) => r.replyToId).filter((id): id is string => !!id)),
+        ];
+        const replies = replyIds.length
+            ? await db.select().from(messages).where(inArray(messages.id, replyIds))
+            : [];
+        const authorIds = [
+            ...new Set(
+                [...rows, ...replies].map((r) => r.authorId).filter((id): id is string => !!id),
+            ),
+        ];
+        const authors = authorIds.length
+            ? await db
+                  .select({ id: user.id, name: user.name, image: user.image })
+                  .from(user)
+                  .where(inArray(user.id, authorIds))
+            : [];
+        const authorById = new Map(authors.map((a) => [a.id, a]));
+        const replyById = new Map(replies.map((r) => [r.id, r]));
+        const files = await db
+            .select()
+            .from(attachments)
+            .where(inArray(attachments.messageId, ids));
+        const reactionsById = await reactionsFor(ids);
+
+        return rows.map((r) => {
+            const author = r.authorId ? authorById.get(r.authorId) : undefined;
+            const reply = r.replyToId ? replyById.get(r.replyToId) : undefined;
+            const replyAuthor = reply?.authorId ? authorById.get(reply.authorId) : undefined;
+            return {
+                id: r.id,
+                channelId: r.channelId,
+                authorId: r.authorId,
+                authorName: author?.name ?? 'deleted user',
+                authorImage: author?.image ?? null,
+                content: r.deletedAt ? null : r.content,
+                mentions: r.deletedAt ? [] : r.mentions,
+                replyTo: reply
+                    ? {
+                          id: reply.id,
+                          authorId: reply.authorId,
+                          authorName: replyAuthor?.name ?? 'deleted user',
+                          content: reply.deletedAt
+                              ? null
+                              : (reply.content ?? '').slice(0, REPLY_SNIPPET),
+                      }
+                    : null,
+                attachments: r.deletedAt
+                    ? []
+                    : files.filter((f) => f.messageId === r.id).map(toAttachment),
+                reactions: r.deletedAt ? [] : (reactionsById.get(r.id) ?? []),
+                editedAt: r.editedAt?.toISOString() ?? null,
+                deletedAt: r.deletedAt?.toISOString() ?? null,
+                createdAt: r.createdAt.toISOString(),
+            };
+        });
+    }
+
+    async function one(messageId: string): Promise<Message> {
+        const [row] = await db.select().from(messages).where(eq(messages.id, messageId));
+        return (await hydrate([row!]))[0]!;
+    }
+
+    return {
+        channelFor,
+
+        async list(
+            channelId: string,
+            userId: string,
+            before?: string,
+            limit = MESSAGE_PAGE_SIZE,
+        ): Promise<MessagePage> {
+            await channelFor(channelId, userId);
+            const take = Math.min(Math.max(limit, 1), 100);
+            const rows = await db
+                .select()
+                .from(messages)
+                .where(
+                    and(
+                        eq(messages.channelId, channelId),
+                        before ? lt(messages.id, before) : undefined,
+                    ),
+                )
+                .orderBy(desc(messages.id))
+                .limit(take + 1);
+            const hasMore = rows.length > take;
+            return { messages: await hydrate(rows.slice(0, take).reverse()), hasMore };
+        },
+
+        async send(
+            userId: string,
+            input: {
+                channelId: string;
+                content: string;
+                replyToId?: string | null;
+                attachmentIds: string[];
+            },
+        ): Promise<{ message: Message; serverId: string }> {
+            const { channel } = await channelFor(input.channelId, userId);
+            if (channel.type !== 'text')
+                throw new AppError('BAD_REQUEST', 'Messages can only be sent in text channels');
+            if (input.replyToId) {
+                const [parent] = await db
+                    .select({ channelId: messages.channelId })
+                    .from(messages)
+                    .where(eq(messages.id, input.replyToId));
+                if (parent?.channelId !== channel.id)
+                    throw new AppError('BAD_REQUEST', 'Reply target not found');
+            }
+            const id = uuidv7();
+            const mentions = await validMentions(channel.serverId, input.content);
+            await db.transaction(async (tx) => {
+                if (input.attachmentIds.length) {
+                    const owned = await tx
+                        .select({ id: attachments.id })
+                        .from(attachments)
+                        .where(
+                            and(
+                                inArray(attachments.id, input.attachmentIds),
+                                eq(attachments.uploaderId, userId),
+                                eq(attachments.channelId, channel.id),
+                                isNull(attachments.messageId),
+                            ),
+                        );
+                    if (owned.length !== new Set(input.attachmentIds).size) {
+                        throw new AppError('BAD_REQUEST', 'Attachment not found');
+                    }
+                }
+                await tx.insert(messages).values({
+                    id,
+                    channelId: channel.id,
+                    authorId: userId,
+                    content: input.content || null,
+                    replyToId: input.replyToId ?? null,
+                    mentions,
+                });
+                if (input.attachmentIds.length) {
+                    await tx
+                        .update(attachments)
+                        .set({ messageId: id })
+                        .where(inArray(attachments.id, input.attachmentIds));
+                }
+                await tx
+                    .insert(channelReads)
+                    .values({ userId, channelId: channel.id, lastReadId: id })
+                    .onConflictDoUpdate({
+                        target: [channelReads.userId, channelReads.channelId],
+                        set: { lastReadId: id },
+                    });
+            });
+            return { message: await one(id), serverId: channel.serverId };
+        },
+
+        async edit(userId: string, messageId: string, content: string) {
+            const { row, channel } = await messageFor(messageId, userId);
+            if (row.authorId !== userId)
+                throw new AppError('FORBIDDEN', 'You can only edit your own messages');
+            if (row.deletedAt) throw new AppError('BAD_REQUEST', 'Message was deleted');
+            const mentions = await validMentions(channel.serverId, content);
+            await db
+                .update(messages)
+                .set({ content, mentions, editedAt: new Date() })
+                .where(eq(messages.id, messageId));
+            return { message: await one(messageId), serverId: channel.serverId };
+        },
+
+        async remove(userId: string, messageId: string) {
+            const { row, channel, role } = await messageFor(messageId, userId);
+            if (row.authorId !== userId && !can(role, 'message:manage')) {
+                throw new AppError('FORBIDDEN', 'You cannot delete this message');
+            }
+            const files = await db.transaction(async (tx) => {
+                await tx
+                    .update(messages)
+                    .set({ content: null, deletedAt: new Date() })
+                    .where(eq(messages.id, messageId));
+                await tx.delete(reactions).where(eq(reactions.messageId, messageId));
+                return tx
+                    .delete(attachments)
+                    .where(eq(attachments.messageId, messageId))
+                    .returning({ key: attachments.key });
+            });
+            return {
+                channelId: row.channelId,
+                serverId: channel.serverId,
+                fileKeys: files.map((f) => f.key),
+            };
+        },
+
+        async toggleReaction(userId: string, messageId: string, emoji: string) {
+            const { row, channel } = await messageFor(messageId, userId);
+            if (row.deletedAt) throw new AppError('BAD_REQUEST', 'Message was deleted');
+            const where = and(
+                eq(reactions.messageId, messageId),
+                eq(reactions.userId, userId),
+                eq(reactions.emoji, emoji),
+            );
+            const [existing] = await db.select().from(reactions).where(where);
+            if (existing) {
+                await db.delete(reactions).where(where);
+            } else {
+                const current = (await reactionsFor([messageId])).get(messageId) ?? [];
+                if (
+                    !current.some((r) => r.emoji === emoji) &&
+                    current.length >= MAX_DISTINCT_REACTIONS
+                ) {
+                    throw new AppError(
+                        'BAD_REQUEST',
+                        'Too many different reactions on this message',
+                    );
+                }
+                await db.insert(reactions).values({ messageId, userId, emoji });
+            }
+            const list = (await reactionsFor([messageId])).get(messageId) ?? [];
+            return { reactions: list, channelId: row.channelId, serverId: channel.serverId };
+        },
+
+        async markRead(userId: string, channelId: string, messageId: string) {
+            await channelFor(channelId, userId);
+            await db
+                .insert(channelReads)
+                .values({ userId, channelId, lastReadId: messageId })
+                .onConflictDoUpdate({
+                    target: [channelReads.userId, channelReads.channelId],
+                    set: {
+                        lastReadId: sql`greatest(${channelReads.lastReadId}, excluded.last_read_id)`,
+                    },
+                });
+        },
+
+        async reads(serverId: string, userId: string): Promise<ChannelRead[]> {
+            await servers.requireRole(serverId, userId);
+            const rows = await db
+                .select({
+                    channelId: channels.id,
+                    lastReadId: channelReads.lastReadId,
+                    lastMessageId: sql<string | null>`max(${messages.id}::text)`,
+                })
+                .from(channels)
+                .leftJoin(
+                    channelReads,
+                    and(eq(channelReads.channelId, channels.id), eq(channelReads.userId, userId)),
+                )
+                .leftJoin(messages, eq(messages.channelId, channels.id))
+                .where(and(eq(channels.serverId, serverId), eq(channels.type, 'text')))
+                .groupBy(channels.id, channelReads.lastReadId);
+            const counts = await db.execute<{ channel_id: string; count: number }>(sql`
+                select m.channel_id, count(*)::int as count
+                from ${messages} m
+                join ${channels} c on c.id = m.channel_id
+                left join ${channelReads} r on r.channel_id = m.channel_id and r.user_id = ${userId}
+                where c.server_id = ${serverId}
+                  and m.deleted_at is null
+                  and ${userId} = any(m.mentions)
+                  and m.author_id is distinct from ${userId}
+                  and (r.last_read_id is null or m.id > r.last_read_id)
+                group by m.channel_id
+            `);
+            const mentionsBy = new Map([...counts].map((c) => [c.channel_id, Number(c.count)]));
+            return rows.map((r) => ({
+                channelId: r.channelId,
+                lastReadId: r.lastReadId,
+                lastMessageId: r.lastMessageId,
+                mentionCount: mentionsBy.get(r.channelId) ?? 0,
+            }));
+        },
+
+        async checkUploadAllowed(userId: string, size?: number) {
+            const [row] = await db
+                .select({
+                    count: sql<number>`count(*)::int`,
+                    bytes: sql<string>`coalesce(sum(${attachments.size}), 0)`,
+                })
+                .from(attachments)
+                .where(and(eq(attachments.uploaderId, userId), isNull(attachments.messageId)));
+            const count = Number(row?.count ?? 0);
+            const bytes = Number(row?.bytes ?? 0);
+            if (count >= PENDING_UPLOADS_MAX) {
+                throw new AppError(
+                    'CONFLICT',
+                    'Too many unsent uploads. Send or remove some first.',
+                );
+            }
+            if (size !== undefined && bytes + size > PENDING_UPLOAD_BYTES_MAX) {
+                throw new AppError(
+                    'CONFLICT',
+                    'Unsent uploads are over 250 MB. Send or remove some first.',
+                );
+            }
+        },
+
+        async deletePendingAttachment(userId: string, attachmentId: string): Promise<string> {
+            const [row] = await db
+                .delete(attachments)
+                .where(
+                    and(
+                        eq(attachments.id, attachmentId),
+                        eq(attachments.uploaderId, userId),
+                        isNull(attachments.messageId),
+                    ),
+                )
+                .returning({ key: attachments.key });
+            if (!row) throw new AppError('NOT_FOUND', 'Upload not found');
+            return row.key;
+        },
+
+        async sweepOrphans(olderThanMs: number): Promise<string[]> {
+            const rows = await db
+                .delete(attachments)
+                .where(
+                    and(
+                        isNull(attachments.messageId),
+                        lt(attachments.createdAt, new Date(Date.now() - olderThanMs)),
+                    ),
+                )
+                .returning({ key: attachments.key });
+            return rows.map((r) => r.key);
+        },
+
+        async createAttachment(
+            userId: string,
+            channelId: string,
+            file: { key: string; name: string; size: number; mime: string },
+        ): Promise<Attachment> {
+            const [row] = await db
+                .insert(attachments)
+                .values({ uploaderId: userId, channelId, ...file })
+                .returning();
+            return toAttachment(row!);
+        },
+    };
+}
+
+export type MessageService = ReturnType<typeof createMessageService>;

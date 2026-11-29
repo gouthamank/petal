@@ -8,7 +8,9 @@ import {
     text,
     timestamp,
     uuid,
+    type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { channelTypes, memberRoles } from '@petal/protocol';
 
 const timestamps = {
@@ -141,4 +143,76 @@ export const invites = pgTable(
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     },
     (t) => [index('invites_server_idx').on(t.serverId)],
+);
+
+export const messages = pgTable(
+    'messages',
+    {
+        id: uuid('id').primaryKey(),
+        channelId: uuid('channel_id')
+            .notNull()
+            .references(() => channels.id, { onDelete: 'cascade' }),
+        authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+        content: text('content'),
+        replyToId: uuid('reply_to_id').references((): AnyPgColumn => messages.id, {
+            onDelete: 'set null',
+        }),
+        mentions: text('mentions')
+            .array()
+            .notNull()
+            .default(sql`'{}'::text[]`),
+        editedAt: timestamp('edited_at', { withTimezone: true }),
+        deletedAt: timestamp('deleted_at', { withTimezone: true }),
+        createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [index('messages_channel_id_idx').on(t.channelId, t.id)],
+);
+
+export const reactions = pgTable(
+    'reactions',
+    {
+        messageId: uuid('message_id')
+            .notNull()
+            .references(() => messages.id, { onDelete: 'cascade' }),
+        userId: text('user_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        emoji: text('emoji').notNull(),
+        createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [primaryKey({ columns: [t.messageId, t.userId, t.emoji] })],
+);
+
+export const attachments = pgTable(
+    'attachments',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        uploaderId: text('uploader_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        channelId: uuid('channel_id')
+            .notNull()
+            .references(() => channels.id, { onDelete: 'cascade' }),
+        messageId: uuid('message_id').references(() => messages.id, { onDelete: 'cascade' }),
+        key: text('key').notNull(),
+        name: text('name').notNull(),
+        size: integer('size').notNull(),
+        mime: text('mime').notNull(),
+        createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [index('attachments_message_idx').on(t.messageId)],
+);
+
+export const channelReads = pgTable(
+    'channel_reads',
+    {
+        userId: text('user_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        channelId: uuid('channel_id')
+            .notNull()
+            .references(() => channels.id, { onDelete: 'cascade' }),
+        lastReadId: uuid('last_read_id'),
+    },
+    (t) => [primaryKey({ columns: [t.userId, t.channelId] })],
 );

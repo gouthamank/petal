@@ -1,5 +1,12 @@
 import { z } from 'zod';
 import type { Ack } from './ack';
+import {
+    editMessageInput,
+    messageSchema,
+    reactionInput,
+    reactionSchema,
+    sendMessageInput,
+} from './messages';
 import { channelSchema, memberSchema, serverSchema, serverSummarySchema } from './servers';
 
 interface ClientEventDef {
@@ -12,6 +19,16 @@ export const clientEvents = {
         input: z.object({ sentAt: z.number() }),
         ack: z.object({ sentAt: z.number(), serverAt: z.number() }),
     },
+    'message:send': { input: sendMessageInput, ack: messageSchema },
+    'message:edit': { input: editMessageInput, ack: messageSchema },
+    'message:delete': { input: z.object({ messageId: z.string() }), ack: z.object({}) },
+    'reaction:toggle': { input: reactionInput, ack: z.array(reactionSchema) },
+    typing: { input: z.object({ channelId: z.string() }), ack: z.object({}) },
+    'channel:read': {
+        input: z.object({ channelId: z.string(), messageId: z.string() }),
+        ack: z.object({}),
+    },
+    nudge: { input: z.object({ channelId: z.string() }), ack: z.object({}) },
 } satisfies Record<string, ClientEventDef>;
 
 export const serverEvents = {
@@ -27,6 +44,16 @@ export const serverEvents = {
     'channels:reordered': z.object({ serverId: z.string(), channels: z.array(channelSchema) }),
     'member:upserted': z.object({ serverId: z.string(), member: memberSchema }),
     'member:removed': z.object({ serverId: z.string(), userId: z.string() }),
+    'message:created': messageSchema,
+    'message:updated': messageSchema,
+    'message:deleted': z.object({ channelId: z.string(), messageId: z.string() }),
+    'reaction:updated': z.object({
+        channelId: z.string(),
+        messageId: z.string(),
+        reactions: z.array(reactionSchema),
+    }),
+    typing: z.object({ channelId: z.string(), userId: z.string(), name: z.string() }),
+    nudge: z.object({ channelId: z.string(), userId: z.string(), name: z.string() }),
 } satisfies Record<string, z.ZodType>;
 
 export type ClientEventName = keyof typeof clientEvents;

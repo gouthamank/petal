@@ -9,8 +9,10 @@ import type { Env } from './env';
 import { AppError, httpStatus } from './errors';
 import { registerAuthRoutes } from './routes/auth';
 import { registerMeRoutes } from './routes/me';
+import { registerMessageRoutes } from './routes/messages';
 import { registerServerRoutes } from './routes/servers';
 import { createSmtpMailer, type Mailer } from './services/mailer';
+import { createMessageService } from './services/messages';
 import { createServerService } from './services/servers';
 import { createLocalStorage, type Storage } from './services/storage';
 import { createRealtime } from './socket/realtime';
@@ -22,7 +24,11 @@ export interface App {
     io: AppServer;
     auth: Auth;
     db: Db;
+    sweepOrphans(): Promise<void>;
 }
+
+const ORPHAN_UPLOAD_AGE_MS = 24 * 60 * 60 * 1000;
+const ORPHAN_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 export interface AppOverrides {
     mailer?: Mailer;
@@ -75,6 +81,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     });
     const realtime = createRealtime(io);
     const servers = createServerService(database.db);
+    const messages = createMessageService(database.db, servers);
 
     http.get('/api/health', async () => ({ ok: true, version: SERVER_VERSION }));
     registerAuthRoutes(http, auth, env);
@@ -85,12 +92,24 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         }
     });
     registerServerRoutes(http, { auth, servers, realtime, storage });
-    registerSocketHandlers(io, auth, servers);
+    registerMessageRoutes(http, { auth, messages, storage });
+    registerSocketHandlers(io, { auth, servers, messages, realtime, storage });
+
+    const sweepOrphans = async () => {
+        const keys = await messages.sweepOrphans(ORPHAN_UPLOAD_AGE_MS).catch((err: unknown) => {
+            http.log.error(err);
+            return [];
+        });
+        await Promise.all(keys.map((key) => storage.delete(key).catch(() => {})));
+    };
+    const sweeper = setInterval(() => void sweepOrphans(), ORPHAN_SWEEP_INTERVAL_MS);
+    sweeper.unref();
 
     http.addHook('onClose', async () => {
+        clearInterval(sweeper);
         await io.close();
         await database.close();
     });
 
-    return { http, io, auth, db: database.db };
+    return { http, io, auth, db: database.db, sweepOrphans };
 }

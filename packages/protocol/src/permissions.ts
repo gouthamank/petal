@@ -11,6 +11,7 @@ const allowed = {
     'member:kick': ['owner', 'admin'],
     'member:role': ['owner'],
     'member:nickname': ['owner', 'admin'],
+    'message:manage': ['owner', 'admin'],
 } as const satisfies Record<string, readonly MemberRole[]>;
 
 export type Action = keyof typeof allowed;

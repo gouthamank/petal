@@ -3,7 +3,7 @@ import { updateMeInput, type Me } from '@petal/protocol';
 import type { Auth, AuthUser } from '../auth';
 import { AppError } from '../errors';
 import { parseBody, requireUser, toWebHeaders } from '../http';
-import type { Storage } from '../services/storage';
+import { INLINE_TYPES, type Storage } from '../services/storage';
 import { deleteStoredFile, FILES_PREFIX, storeImageUpload } from './uploads';
 
 const toMe = (user: AuthUser): Me => ({
@@ -39,12 +39,19 @@ export function registerMeRoutes(
         return toMe({ ...user, image });
     });
 
-    http.get<{ Params: { '*': string } }>(`${FILES_PREFIX}*`, async (request, reply) => {
+    type FileRoute = { Params: { '*': string }; Querystring: { download?: string } };
+    http.get<FileRoute>(`${FILES_PREFIX}*`, async (request, reply) => {
         const file = await storage.get(request.params['*']).catch(() => null);
         if (!file) throw new AppError('NOT_FOUND', 'File not found');
+        const name = request.params['*'].split('/').pop()!;
         return reply
             .header('content-type', file.contentType)
             .header('content-length', file.size)
+            .header('x-content-type-options', 'nosniff')
+            .header(
+                'content-disposition',
+                `${INLINE_TYPES.has(file.contentType) && request.query.download === undefined ? 'inline' : 'attachment'}; filename="${encodeURIComponent(name)}"`,
+            )
             .header('cache-control', 'public, max-age=31536000, immutable')
             .send(file.stream);
     });

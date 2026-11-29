@@ -50,11 +50,12 @@ export async function signUpVerified(
     t: TestApp,
     email = 'ada@example.com',
     password = 'correct-horse',
+    name = 'Ada',
 ) {
     await t.app.http.inject({
         method: 'POST',
         url: '/api/auth/sign-up/email',
-        payload: { email, password, name: 'Ada' },
+        payload: { email, password, name },
     });
     const mail = t.mails.find((m) => m.to === email);
     await t.app.http.inject({ method: 'GET', url: linkIn(mail!) });
@@ -76,7 +77,7 @@ export interface TestUser {
 
 export async function createUser(t: TestApp, name: string): Promise<TestUser> {
     const email = `${name.toLowerCase()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-    const token = await signUpVerified(t, email);
+    const token = await signUpVerified(t, email, 'correct-horse', name);
     const headers = { authorization: `Bearer ${token}` };
     const me = await t.app.http.inject({ method: 'GET', url: '/api/me', headers });
     return { id: me.json().id, token, headers };

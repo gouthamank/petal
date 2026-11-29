@@ -8,8 +8,8 @@ import { AuthCard, linkClass } from './AuthLayout';
 import { OAuthButtons } from './OAuthButtons';
 
 const notices = {
-    'password-reset': 'Password updated. Sign in with your new password.',
-    'signed-out': 'You have been signed out.',
+    'password-reset': 'password updated. sign in with your new password.',
+    'signed-out': 'you have been signed out.',
 };
 
 export function SignInPage() {
@@ -31,7 +31,7 @@ export function SignInPage() {
         setPending(false);
         if (error) {
             if (error.code === 'EMAIL_NOT_VERIFIED') setUnverified(true);
-            else setError(error.message ?? 'Sign-in failed.');
+            else setError(error.message ?? 'sign-in failed.');
             return;
         }
         await refreshMe(services);
@@ -40,36 +40,36 @@ export function SignInPage() {
 
     return (
         <AuthCard
-            title="Welcome back"
-            subtitle="Sign in to continue"
+            title="sign in"
+            subtitle="welcome back"
             footer={
                 <>
-                    New to Petal?{' '}
+                    new to petal?{' '}
                     <Link to="/sign-up" className={linkClass}>
-                        Create an account
+                        create an account
                     </Link>
                 </>
             }
         >
             {search.notice && <Notice tone="success">{notices[search.notice]}</Notice>}
             {search.error && !error && (
-                <Notice tone="error">Sign-in with that provider failed.</Notice>
+                <Notice tone="error">sign-in with that provider failed.</Notice>
             )}
             {error && <Notice tone="error">{error}</Notice>}
             {unverified && (
                 <Notice tone="error">
-                    Verify your email before signing in.{' '}
+                    verify your email before signing in.{' '}
                     <Link
                         to="/verify-email"
                         search={{ email }}
                         className="underline underline-offset-4"
                     >
-                        Resend the link
+                        resend the link
                     </Link>
                 </Notice>
             )}
             <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field label="Email">
+                <Field label="email">
                     <Input
                         type="email"
                         autoComplete="email"
@@ -78,7 +78,7 @@ export function SignInPage() {
                         onChange={(e) => setEmail(e.target.value)}
                     />
                 </Field>
-                <Field label="Password">
+                <Field label="password">
                     <Input
                         type="password"
                         autoComplete="current-password"
@@ -87,14 +87,14 @@ export function SignInPage() {
                         onChange={(e) => setPassword(e.target.value)}
                     />
                 </Field>
-                <div className="-mt-1 text-right text-xs">
+                <div className="flex items-center justify-between">
                     <Link to="/forgot-password" className={linkClass}>
-                        Forgot password?
+                        forgot password?
                     </Link>
+                    <Button type="submit" variant="primary" disabled={pending}>
+                        {pending ? 'signing in…' : 'sign in'}
+                    </Button>
                 </div>
-                <Button type="submit" disabled={pending}>
-                    {pending ? 'Signing in…' : 'Sign in'}
-                </Button>
             </form>
             <OAuthButtons />
         </AuthCard>

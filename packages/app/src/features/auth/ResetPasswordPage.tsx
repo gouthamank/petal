@@ -16,16 +16,16 @@ export function ResetPasswordPage() {
 
     const footer = (
         <Link to="/sign-in" className={linkClass}>
-            Back to sign in
+            ← back to sign in
         </Link>
     );
 
     if (!token || linkError) {
         return (
-            <AuthCard title="Link expired" footer={footer}>
-                <Notice tone="error">This reset link is invalid or has expired.</Notice>
-                <Link to="/forgot-password" className={`${linkClass} text-center text-sm`}>
-                    Request a new link
+            <AuthCard title="link expired" footer={footer}>
+                <Notice tone="error">this reset link is invalid or has expired.</Notice>
+                <Link to="/forgot-password" className={linkClass}>
+                    request a new link
                 </Link>
             </AuthCard>
         );
@@ -34,7 +34,7 @@ export function ResetPasswordPage() {
     const submit = async (e: FormEvent) => {
         e.preventDefault();
         if (password !== confirm) {
-            setError('Passwords do not match.');
+            setError('passwords do not match.');
             return;
         }
         setPending(true);
@@ -42,7 +42,7 @@ export function ResetPasswordPage() {
         const result = await auth.resetPassword({ newPassword: password, token });
         setPending(false);
         if (result.error) {
-            setError(result.error.message ?? 'Could not reset the password.');
+            setError(result.error.message ?? 'could not reset the password.');
             return;
         }
         queryClient.clear();
@@ -50,10 +50,10 @@ export function ResetPasswordPage() {
     };
 
     return (
-        <AuthCard title="Choose a new password" footer={footer}>
+        <AuthCard title="choose a new password" footer={footer}>
             {error && <Notice tone="error">{error}</Notice>}
             <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field label="New password" hint="At least 8 characters">
+                <Field label="new password" hint="at least 8 characters">
                     <Input
                         type="password"
                         autoComplete="new-password"
@@ -63,7 +63,7 @@ export function ResetPasswordPage() {
                         onChange={(e) => setPassword(e.target.value)}
                     />
                 </Field>
-                <Field label="Confirm password">
+                <Field label="confirm password">
                     <Input
                         type="password"
                         autoComplete="new-password"
@@ -72,9 +72,11 @@ export function ResetPasswordPage() {
                         onChange={(e) => setConfirm(e.target.value)}
                     />
                 </Field>
-                <Button type="submit" disabled={pending}>
-                    {pending ? 'Saving…' : 'Save password'}
-                </Button>
+                <div className="flex justify-end">
+                    <Button type="submit" variant="primary" disabled={pending}>
+                        {pending ? 'saving…' : 'save password'}
+                    </Button>
+                </div>
             </form>
         </AuthCard>
     );

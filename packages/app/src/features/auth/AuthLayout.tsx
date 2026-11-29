@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react';
 import { Outlet } from '@tanstack/react-router';
-import { Card, PetalMark } from '@petal/ui';
+import { Box } from '@petal/ui';
 
 export function AuthLayout() {
     return (
-        <main className="grid min-h-screen place-items-center px-4 py-12">
-            <div className="w-full max-w-sm">
-                <div className="mb-8 flex flex-col items-center gap-2">
-                    <PetalMark size={44} />
-                    <span className="text-lg font-semibold tracking-tight">Petal</span>
+        <main className="grid min-h-screen place-items-center px-[2ch] py-12">
+            <div className="w-full max-w-[52ch] animate-rise">
+                <div className="mb-6 text-center">
+                    <span className="text-accent">✿</span> <span className="font-bold">petal</span>
                 </div>
                 <Outlet />
             </div>
@@ -29,16 +28,16 @@ export function AuthCard({
 }) {
     return (
         <>
-            <Card className="flex flex-col gap-5">
-                <div className="flex flex-col gap-1 text-center">
-                    <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-                    {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
-                </div>
+            <Box
+                title={<h1 className="font-bold text-fg">{title}</h1>}
+                className="flex flex-col gap-4"
+            >
+                {subtitle && <p className="text-dim">{subtitle}</p>}
                 {children}
-            </Card>
-            {footer && <div className="mt-5 text-center text-sm text-muted">{footer}</div>}
+            </Box>
+            {footer && <div className="mt-4 text-center text-dim">{footer}</div>}
         </>
     );
 }
 
-export const linkClass = 'font-medium text-accent hover:underline underline-offset-4';
+export const linkClass = 'text-accent underline-offset-4 hover:underline';

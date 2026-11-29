@@ -1,73 +1,67 @@
-import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Button, PetalMark } from '@petal/ui';
+import { Box, Button, Kbd } from '@petal/ui';
+import { openOverlay } from '../../lib/overlays';
 import { serversQuery } from '../../lib/queries';
 import { useServices } from '../../lib/services';
-import { CreateServerDialog, type CreateStep } from '../servers/dialogs/CreateServerDialog';
-import { ServerIcon } from '../shell/ServerIcon';
 import { useMe } from '../shell/useMe';
 
 export function HomePage() {
     const { api } = useServices();
     const me = useMe();
     const servers = useSuspenseQuery(serversQuery(api)).data;
-    const [step, setStep] = useState<CreateStep | null>(null);
 
     return (
-        <div className="mx-auto flex max-w-2xl flex-col gap-10 px-8 py-16">
-            <div className="flex flex-col items-start gap-4">
-                <PetalMark size={48} />
+        <main className="min-w-0 flex-1 overflow-y-auto">
+            <div className="mx-auto flex max-w-[72ch] animate-rise flex-col gap-6 px-[2ch] py-10">
+                <pre className="leading-tight text-accent" aria-hidden>
+                    {`  ✿  petal`}
+                </pre>
                 <div>
-                    <h1 className="text-3xl font-semibold tracking-tight">Hi, {me.name}</h1>
-                    <p className="mt-1 text-muted">
+                    <h1 className="font-bold">hi, {me.name}</h1>
+                    <p className="text-dim">
                         {servers.length
-                            ? 'Pick a server on the left, or start something new.'
-                            : 'Create a server for your people, or join one with an invite.'}
+                            ? 'pick a server on the left, or start something new.'
+                            : 'create a server for your people, or join one with an invite.'}
                     </p>
                 </div>
-                <div className="flex gap-2">
-                    <Button onClick={() => setStep('create')}>Create a server</Button>
-                    <Button variant="quiet" onClick={() => setStep('join')}>
-                        Join with an invite
+                <div className="flex flex-wrap gap-[3ch]">
+                    <Button variant="primary" onClick={() => openOverlay('create-server')}>
+                        create a server
                     </Button>
+                    <Button onClick={() => openOverlay('join-server')}>join with an invite</Button>
                 </div>
-            </div>
 
-            {servers.length > 0 && (
-                <section className="flex flex-col gap-3">
-                    <h2 className="text-xs font-semibold tracking-wide text-muted uppercase">
-                        Your servers
-                    </h2>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {servers.length > 0 && (
+                    <Box title="your servers">
                         {servers.map((s) => (
                             <Link
                                 key={s.id}
                                 to="/servers/$serverId"
                                 params={{ serverId: s.id }}
-                                className="flex items-center gap-3 rounded-xl border border-line p-3 transition hover:border-accent/50 hover:bg-bg"
+                                className="group flex gap-[1ch] px-[1ch] hover:bg-select"
                             >
-                                <ServerIcon
-                                    name={s.name}
-                                    icon={s.icon}
-                                    size={40}
-                                    className="rounded-xl bg-surface-2"
-                                />
-                                <div className="min-w-0">
-                                    <div className="truncate font-medium">{s.name}</div>
-                                    <div className="text-xs text-muted capitalize">{s.role}</div>
-                                </div>
+                                <span className="w-[1ch] text-accent opacity-0 group-hover:opacity-100">
+                                    ›
+                                </span>
+                                <span className="truncate">{s.name}</span>
+                                <span className="ml-auto text-dim">{s.role}</span>
                             </Link>
                         ))}
-                    </div>
-                </section>
-            )}
+                    </Box>
+                )}
 
-            <CreateServerDialog
-                open={step !== null}
-                initialStep={step ?? 'choose'}
-                onOpenChange={(open) => !open && setStep(null)}
-            />
-        </div>
+                <Box title="keys">
+                    <div className="grid grid-cols-[14ch_1fr] gap-x-[2ch]">
+                        <Kbd>ctrl+k</Kbd>
+                        <span className="text-dim">jump anywhere</span>
+                        <Kbd>alt+↑↓</Kbd>
+                        <span className="text-dim">move between channels</span>
+                        <Kbd>?</Kbd>
+                        <span className="text-dim">all shortcuts</span>
+                    </div>
+                </Box>
+            </div>
+        </main>
     );
 }

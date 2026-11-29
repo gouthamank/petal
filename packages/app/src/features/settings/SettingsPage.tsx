@@ -1,0 +1,186 @@
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { AVATAR_MAX_BYTES, AVATAR_TYPES, type Me } from '@petal/protocol';
+import { Avatar, Box, Button, Check, Choice, Field, Input, Notice, Spinner } from '@petal/ui';
+import { errorMessage } from '../../lib/errors';
+import { prefs, updatePrefs } from '../../lib/prefs';
+import { meQuery } from '../../lib/queries';
+import { signOut } from '../../lib/session';
+import { useServices } from '../../lib/services';
+import { flash } from '../../lib/status';
+import { useMe } from '../shell/useMe';
+
+export function SettingsPage() {
+    return (
+        <main className="min-w-0 flex-1 overflow-y-auto">
+            <div className="mx-auto flex max-w-[72ch] animate-rise flex-col gap-7 px-[2ch] py-8">
+                <h1 className="font-bold">
+                    <span className="text-accent">⚙</span> settings
+                </h1>
+                <ProfileBox />
+                <AppearanceBox />
+                <KeysBox />
+                <AccountBox />
+            </div>
+        </main>
+    );
+}
+
+function ProfileBox() {
+    const { api, queryClient } = useServices();
+    const me = useMe();
+    const fileInput = useRef<HTMLInputElement>(null);
+    const [name, setName] = useState(me.name);
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    const save = (updated: Me, text: string) => {
+        queryClient.setQueryData(meQuery(api).queryKey, updated);
+        flash(text, 'success');
+    };
+
+    const run = async (fn: () => Promise<Me>, text: string) => {
+        setBusy(true);
+        setError(null);
+        try {
+            save(await fn(), text);
+        } catch (err) {
+            setError(errorMessage(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const submitName = (e: FormEvent) => {
+        e.preventDefault();
+        void run(() => api.patch<Me>('/api/me', { name }), 'display name saved');
+    };
+
+    const uploadAvatar = (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        if (file.size > AVATAR_MAX_BYTES) {
+            setError('avatar must be 2 MB or smaller.');
+            return;
+        }
+        const form = new FormData();
+        form.append('file', file);
+        void run(() => api.post<Me>('/api/me/avatar', form), 'avatar updated');
+    };
+
+    return (
+        <Box title="profile" className="flex flex-col gap-4">
+            {error && <Notice tone="error">{error}</Notice>}
+            <div className="flex items-center gap-[2ch]">
+                <Avatar name={me.name} src={api.assetUrl(me.image)} size={48} />
+                <div className="flex flex-col">
+                    <Button onClick={() => fileInput.current?.click()} disabled={busy}>
+                        change avatar
+                    </Button>
+                    <span className="text-dim">png, jpeg, webp or gif · up to 2 MB</span>
+                </div>
+                {busy && <Spinner />}
+                <input
+                    ref={fileInput}
+                    type="file"
+                    accept={AVATAR_TYPES.join(',')}
+                    className="hidden"
+                    onChange={uploadAvatar}
+                />
+            </div>
+            <form onSubmit={submitName} className="flex items-end gap-[2ch]">
+                <div className="flex-1">
+                    <Field label="display name">
+                        <Input
+                            required
+                            maxLength={32}
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                        />
+                    </Field>
+                </div>
+                <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={busy || name.trim() === me.name}
+                    className="pb-1.5"
+                >
+                    save
+                </Button>
+            </form>
+            <Field label="email">
+                <Input value={me.email} readOnly disabled />
+            </Field>
+        </Box>
+    );
+}
+
+function AppearanceBox() {
+    const p = prefs.use();
+    return (
+        <Box title="appearance" className="flex flex-col gap-3">
+            <Field label="theme">
+                <Choice
+                    label="Theme"
+                    value={p.theme}
+                    onChange={(theme) => updatePrefs({ theme })}
+                    options={[
+                        { value: 'system', label: 'follow system' },
+                        { value: 'ink', label: 'ink' },
+                        { value: 'paper', label: 'paper' },
+                    ]}
+                />
+            </Field>
+            <Field label="density">
+                <Choice
+                    label="Density"
+                    value={p.density}
+                    onChange={(density) => updatePrefs({ density })}
+                    options={[
+                        { value: 'cozy', label: 'cozy' },
+                        { value: 'compact', label: 'compact' },
+                    ]}
+                />
+            </Field>
+            <Field label="font">
+                <Choice
+                    label="Font"
+                    value={p.font}
+                    onChange={(font) => updatePrefs({ font })}
+                    options={[
+                        { value: 'bundled', label: 'jetbrains mono' },
+                        { value: 'system', label: 'system mono' },
+                    ]}
+                />
+            </Field>
+        </Box>
+    );
+}
+
+function KeysBox() {
+    const p = prefs.use();
+    return (
+        <Box title="keys" className="flex flex-col gap-1">
+            <Check checked={p.vimKeys} onChange={(vimKeys) => updatePrefs({ vimKeys })}>
+                vim keys{' '}
+                <span className="text-dim">
+                    · j/k between channels, gg/G, NORMAL/INSERT in the status line
+                </span>
+            </Check>
+            <p className="text-dim">press ? anywhere for the full list.</p>
+        </Box>
+    );
+}
+
+function AccountBox() {
+    const services = useServices();
+    const router = useRouter();
+    return (
+        <Box title="account">
+            <Button variant="danger" onClick={() => void signOut(services, router)}>
+                sign out
+            </Button>
+        </Box>
+    );
+}

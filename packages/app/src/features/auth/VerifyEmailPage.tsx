@@ -22,40 +22,40 @@ export function VerifyEmailPage() {
 
     return (
         <AuthCard
-            title="Check your inbox"
+            title="check your inbox"
             subtitle={
                 email ? (
                     <>
-                        We sent a verification link to{' '}
-                        <span className="font-medium text-ink">{email}</span>
+                        we sent a verification link to <span className="text-fg">{email}</span>
                     </>
                 ) : (
-                    'We sent you a verification link'
+                    'we sent you a verification link'
                 )
             }
             footer={
                 <Link to="/sign-in" className={linkClass}>
-                    Back to sign in
+                    ← back to sign in
                 </Link>
             }
         >
             {platform.kind === 'desktop' && (
                 <Notice>
-                    The link opens in your browser. Once verified, come back here and sign in.
+                    the link opens in your browser. once verified, come back and sign in.
                 </Notice>
             )}
-            {status === 'sent' && <Notice tone="success">Sent. Check your inbox again.</Notice>}
+            {status === 'sent' && <Notice tone="success">sent. check your inbox again.</Notice>}
             {status === 'error' && (
-                <Notice tone="error">Could not send the email. Try again shortly.</Notice>
+                <Notice tone="error">could not send the email. try again shortly.</Notice>
             )}
             {email && (
-                <Button
-                    variant="quiet"
-                    onClick={() => void resend()}
-                    disabled={status === 'sending' || !config}
-                >
-                    {status === 'sending' ? 'Sending…' : 'Resend email'}
-                </Button>
+                <div>
+                    <Button
+                        onClick={() => void resend()}
+                        disabled={status === 'sending' || !config}
+                    >
+                        {status === 'sending' ? 'sending…' : 'resend email'}
+                    </Button>
+                </div>
             )}
         </AuthCard>
     );

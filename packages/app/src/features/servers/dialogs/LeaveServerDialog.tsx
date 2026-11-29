@@ -5,6 +5,7 @@ import { Button, Dialog, DialogFooter, Notice } from '@petal/ui';
 import { errorMessage } from '../../../lib/errors';
 import { keys } from '../../../lib/queries';
 import { useServices } from '../../../lib/services';
+import { flash } from '../../../lib/status';
 import { useServer } from '../useServer';
 
 export function LeaveServerDialog({
@@ -30,6 +31,7 @@ export function LeaveServerDialog({
             onOpenChange(false);
             await navigate({ to: '/' });
             queryClient.removeQueries({ queryKey: keys.server(server.id) });
+            flash(`left ${server.name}`);
         } catch (err) {
             setError(errorMessage(err));
             setBusy(false);
@@ -40,16 +42,16 @@ export function LeaveServerDialog({
         <Dialog
             open={open}
             onOpenChange={onOpenChange}
-            title={`Leave ${server.name}?`}
-            description="You will need a new invite to rejoin."
+            title={`leave ${server.name}?`}
+            description="you'll need a new invite to rejoin."
         >
             {error && <Notice tone="error">{error}</Notice>}
             <DialogFooter>
                 <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                    Cancel
+                    cancel
                 </Button>
                 <Button variant="danger" disabled={busy} onClick={() => void leave()}>
-                    Leave server
+                    leave server
                 </Button>
             </DialogFooter>
         </Dialog>

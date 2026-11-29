@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { Channel, ServerDetail } from '@petal/protocol';
-import { Button, Dialog, DialogFooter, Field, Input, Notice } from '@petal/ui';
+import { Box, Button, Dialog, DialogFooter, Field, Input, Notice } from '@petal/ui';
 import { sortChannels, upsertBy } from '../../../lib/channels';
 import { errorMessage } from '../../../lib/errors';
 import { keys } from '../../../lib/queries';
@@ -59,14 +59,18 @@ export function EditChannelDialog({
         });
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange} title="Edit channel">
+        <Dialog
+            open={open}
+            onOpenChange={onOpenChange}
+            title={`edit ${channel.type === 'text' ? '#' : '♪ '}${channel.name}`}
+        >
             <form onSubmit={save} className="flex flex-col gap-4">
                 {error && <Notice tone="error">{error}</Notice>}
-                <Field label="Channel name">
+                <Field label="channel name">
                     <Input required value={name} onChange={(e) => setName(e.target.value)} />
                 </Field>
                 {channel.type === 'text' && (
-                    <Field label="Topic" hint="Shown in the channel header">
+                    <Field label="topic" hint="shown in the channel header">
                         <Input
                             maxLength={256}
                             value={topic}
@@ -75,33 +79,34 @@ export function EditChannelDialog({
                     </Field>
                 )}
                 <DialogFooter>
-                    <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                        Cancel
+                    <Button variant="ghost" onClick={() => onOpenChange(false)}>
+                        cancel
                     </Button>
-                    <Button type="submit" disabled={busy}>
-                        Save
+                    <Button type="submit" variant="primary" disabled={busy}>
+                        save
                     </Button>
                 </DialogFooter>
             </form>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-danger/30 p-3">
-                <span className="text-sm">
-                    {confirmDelete ? 'Delete for everyone?' : 'Delete this channel'}
-                </span>
+            <Box
+                title={<span className="text-err">danger</span>}
+                className="flex items-center justify-between gap-[2ch]"
+            >
+                <span>{confirmDelete ? 'delete for everyone?' : 'delete this channel'}</span>
                 {confirmDelete ? (
-                    <div className="flex gap-2">
+                    <span className="flex gap-[2ch]">
                         <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-                            Keep
+                            keep
                         </Button>
                         <Button variant="danger" disabled={busy} onClick={() => void remove()}>
-                            Delete
+                            delete
                         </Button>
-                    </div>
+                    </span>
                 ) : (
-                    <Button variant="quiet" onClick={() => setConfirmDelete(true)}>
-                        Delete
+                    <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                        delete
                     </Button>
                 )}
-            </div>
+            </Box>
         </Dialog>
     );
 }

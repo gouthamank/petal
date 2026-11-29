@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Copy } from 'lucide-react';
 import type { CreateInviteInput, Invite } from '@petal/protocol';
-import { Button, Dialog, Field, Input, Notice, Select } from '@petal/ui';
+import { Button, Choice, Dialog, Field, Notice, Spinner } from '@petal/ui';
 import { errorMessage } from '../../../lib/errors';
 import { configQuery } from '../../../lib/queries';
 import { useServices } from '../../../lib/services';
+import { flash } from '../../../lib/status';
 
-const expiryOptions = [
-    { value: '1', label: '1 hour' },
-    { value: '24', label: '1 day' },
-    { value: '168', label: '7 days' },
-    { value: 'never', label: 'Never' },
-];
-const usesOptions = ['unlimited', '1', '5', '10', '25'];
+type Expiry = '1' | '24' | '168' | 'never';
+type Uses = 'unlimited' | '1' | '5' | '25';
 
 export function InviteDialog({
     open,
@@ -26,21 +21,19 @@ export function InviteDialog({
 }) {
     const { api } = useServices();
     const config = useQuery(configQuery(api)).data;
-    const [expiry, setExpiry] = useState('24');
-    const [uses, setUses] = useState('unlimited');
+    const [expiry, setExpiry] = useState<Expiry>('24');
+    const [uses, setUses] = useState<Uses>('unlimited');
     const [invite, setInvite] = useState<Invite | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [copied, setCopied] = useState(false);
 
     const generate = useCallback(
-        async (expiryValue: string, usesValue: string) => {
+        async (e: Expiry, u: Uses) => {
             setError(null);
-            setCopied(false);
+            setInvite(null);
             try {
                 const body: CreateInviteInput = {
-                    expiresInHours:
-                        expiryValue === 'never' ? null : (Number(expiryValue) as 1 | 24 | 168),
-                    maxUses: usesValue === 'unlimited' ? null : Number(usesValue),
+                    expiresInHours: e === 'never' ? null : (Number(e) as 1 | 24 | 168),
+                    maxUses: u === 'unlimited' ? null : Number(u),
                 };
                 setInvite(await api.post<Invite>(`/api/servers/${serverId}/invites`, body));
             } catch (err) {
@@ -54,7 +47,6 @@ export function InviteDialog({
         if (open) {
             setExpiry('24');
             setUses('unlimited');
-            setInvite(null);
             void generate('24', 'unlimited');
         }
     }, [open, generate]);
@@ -63,47 +55,64 @@ export function InviteDialog({
 
     const copy = async () => {
         await navigator.clipboard.writeText(link);
-        setCopied(true);
+        flash('invite link copied', 'success');
     };
 
     return (
         <Dialog
             open={open}
             onOpenChange={onOpenChange}
-            title="Invite people"
-            description="Anyone with this link can join."
+            title="invite people"
+            description="anyone with this link can join."
         >
             {error && <Notice tone="error">{error}</Notice>}
-            <div className="flex gap-2">
-                <Input readOnly value={link || 'Generating…'} onFocus={(e) => e.target.select()} />
-                <Button onClick={() => void copy()} disabled={!link} className="shrink-0">
-                    {copied ? <Check size={16} /> : <Copy size={16} />}
-                    {copied ? 'Copied' : 'Copy'}
+            <div className="flex items-center gap-[1ch] rounded-box border border-line px-[1ch] py-1">
+                {link ? (
+                    <input
+                        readOnly
+                        aria-label="Invite link"
+                        value={link}
+                        onFocus={(e) => e.target.select()}
+                        className="min-w-0 flex-1 bg-transparent text-accent outline-none"
+                    />
+                ) : (
+                    <span className="flex-1 text-dim">
+                        <Spinner /> generating…
+                    </span>
+                )}
+                <Button variant="primary" onClick={() => void copy()} disabled={!link}>
+                    copy
                 </Button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-                <Field label="Expires after">
-                    <Select value={expiry} onChange={(e) => setExpiry(e.target.value)}>
-                        {expiryOptions.map((o) => (
-                            <option key={o.value} value={o.value}>
-                                {o.label}
-                            </option>
-                        ))}
-                    </Select>
-                </Field>
-                <Field label="Max uses">
-                    <Select value={uses} onChange={(e) => setUses(e.target.value)}>
-                        {usesOptions.map((o) => (
-                            <option key={o} value={o}>
-                                {o === 'unlimited' ? 'No limit' : `${o} use${o === '1' ? '' : 's'}`}
-                            </option>
-                        ))}
-                    </Select>
-                </Field>
+            <Field label="expires after">
+                <Choice
+                    label="Expires after"
+                    value={expiry}
+                    onChange={setExpiry}
+                    options={[
+                        { value: '1', label: '1h' },
+                        { value: '24', label: '1d' },
+                        { value: '168', label: '7d' },
+                        { value: 'never', label: 'never' },
+                    ]}
+                />
+            </Field>
+            <Field label="max uses">
+                <Choice
+                    label="Max uses"
+                    value={uses}
+                    onChange={setUses}
+                    options={[
+                        { value: 'unlimited', label: 'no limit' },
+                        { value: '1', label: '1' },
+                        { value: '5', label: '5' },
+                        { value: '25', label: '25' },
+                    ]}
+                />
+            </Field>
+            <div>
+                <Button onClick={() => void generate(expiry, uses)}>generate a new link</Button>
             </div>
-            <Button variant="quiet" onClick={() => void generate(expiry, uses)}>
-                Generate a new link
-            </Button>
         </Dialog>
     );
 }

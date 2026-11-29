@@ -1,20 +1,19 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Crown, MoreHorizontal, Shield, ShieldOff, SquarePen, UserMinus } from 'lucide-react';
 import { can, outranks, type Member, type MemberRole } from '@petal/protocol';
-import { Avatar, IconButton, Menu, MenuContent, MenuItem, MenuTrigger } from '@petal/ui';
+import { Avatar, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, nameColor } from '@petal/ui';
 import { errorMessage } from '../../lib/errors';
 import { membersQuery } from '../../lib/queries';
 import { useServices } from '../../lib/services';
-import { toast } from '../../lib/toast';
+import { flash } from '../../lib/status';
 import { useMe } from '../shell/useMe';
 import { NicknameDialog } from './dialogs/NicknameDialog';
 import { useServer } from './useServer';
 
 const groups: Array<{ role: MemberRole; label: string }> = [
-    { role: 'owner', label: 'Owner' },
-    { role: 'admin', label: 'Admins' },
-    { role: 'member', label: 'Members' },
+    { role: 'owner', label: 'owner' },
+    { role: 'admin', label: 'admins' },
+    { role: 'member', label: 'members' },
 ];
 
 export function MemberList() {
@@ -28,7 +27,7 @@ export function MemberList() {
         try {
             await fn();
         } catch (err) {
-            toast(errorMessage(err), 'error');
+            flash(errorMessage(err), 'error');
         }
     };
 
@@ -37,12 +36,8 @@ export function MemberList() {
         const items = [];
         if (can(role, 'member:nickname') && outranks(role, member.role)) {
             items.push(
-                <MenuItem
-                    key="nickname"
-                    icon={<SquarePen size={15} />}
-                    onSelect={() => setRenaming(member)}
-                >
-                    Change nickname
+                <MenuItem key="nickname" icon="✎" onSelect={() => setRenaming(member)}>
+                    change nickname
                 </MenuItem>,
             );
         }
@@ -51,7 +46,7 @@ export function MemberList() {
             items.push(
                 <MenuItem
                     key="role"
-                    icon={next === 'admin' ? <Shield size={15} /> : <ShieldOff size={15} />}
+                    icon={next === 'admin' ? '↑' : '↓'}
                     onSelect={() =>
                         void act(() =>
                             api.patch(`/api/servers/${server.id}/members/${member.userId}`, {
@@ -60,7 +55,7 @@ export function MemberList() {
                         )
                     }
                 >
-                    {next === 'admin' ? 'Make admin' : 'Remove admin'}
+                    {next === 'admin' ? 'make admin' : 'remove admin'}
                 </MenuItem>,
             );
         }
@@ -69,14 +64,14 @@ export function MemberList() {
                 <MenuItem
                     key="kick"
                     tone="danger"
-                    icon={<UserMinus size={15} />}
+                    icon="✗"
                     onSelect={() =>
                         void act(() =>
                             api.delete(`/api/servers/${server.id}/members/${member.userId}`),
                         )
                     }
                 >
-                    Remove from server
+                    remove from server
                 </MenuItem>,
             );
         }
@@ -86,9 +81,9 @@ export function MemberList() {
                 <MenuTrigger asChild>
                     <IconButton
                         label={`Actions for ${member.name}`}
-                        className="opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100"
+                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
                     >
-                        <MoreHorizontal size={16} />
+                        ⋯
                     </IconButton>
                 </MenuTrigger>
                 <MenuContent align="end">{items}</MenuContent>
@@ -97,40 +92,43 @@ export function MemberList() {
     };
 
     return (
-        <aside className="hidden w-60 shrink-0 overflow-y-auto border-l border-line bg-bg px-2 py-4 lg:block">
+        <aside
+            aria-label="Members"
+            className="hidden w-[28ch] shrink-0 overflow-y-auto border-l border-line py-2 lg:block"
+        >
             {groups.map(({ role: groupRole, label }) => {
                 const list = members.filter((m) => m.role === groupRole);
                 if (!list.length) return null;
                 return (
-                    <section key={groupRole} className="mb-5">
-                        <h3 className="px-2 pb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
-                            {label} — {list.length}
+                    <section key={groupRole} className="mb-3">
+                        <h3 className="px-[1ch] text-dim">
+                            ── {label} {list.length}
                         </h3>
-                        {list.map((member) => (
-                            <div
-                                key={member.userId}
-                                className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-surface-2"
-                            >
-                                <Avatar
-                                    name={member.name}
-                                    src={api.assetUrl(member.image)}
-                                    size={30}
-                                />
-                                <span
-                                    className="flex-1 truncate text-sm"
-                                    title={member.nickname ? member.name : undefined}
+                        {list.map((member) => {
+                            const isMe = member.userId === me.id;
+                            return (
+                                <div
+                                    key={member.userId}
+                                    className="group flex animate-slide-in items-center gap-[1ch] px-[1ch] hover:bg-bg-2"
                                 >
-                                    {member.nickname ?? member.name}
-                                    {member.userId === me.id && (
-                                        <span className="text-muted"> (you)</span>
-                                    )}
-                                </span>
-                                {member.role === 'owner' && (
-                                    <Crown size={14} className="text-accent" aria-label="Owner" />
-                                )}
-                                {actions(member)}
-                            </div>
-                        ))}
+                                    <Avatar
+                                        name={member.name}
+                                        src={api.assetUrl(member.image)}
+                                        size={16}
+                                    />
+                                    <span
+                                        className={`min-w-0 flex-1 truncate ${nameColor(member.userId, isMe)}`}
+                                        title={member.nickname ? member.name : undefined}
+                                    >
+                                        {member.nickname ?? member.name}
+                                    </span>
+                                    <span className="text-dim">
+                                        {isMe ? 'you' : member.role === 'owner' ? '★' : ''}
+                                    </span>
+                                    {actions(member)}
+                                </div>
+                            );
+                        })}
                     </section>
                 );
             })}

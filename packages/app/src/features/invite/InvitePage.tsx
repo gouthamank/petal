@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { ServerSummary } from '@petal/protocol';
-import { Button, Notice } from '@petal/ui';
+import { Avatar, Button, Notice, Spinner } from '@petal/ui';
 import { AuthCard, linkClass } from '../auth/AuthLayout';
 import { upsertBy } from '../../lib/channels';
 import { errorMessage } from '../../lib/errors';
 import { invitePreviewQuery, keys, meQuery } from '../../lib/queries';
 import { useServices } from '../../lib/services';
-import { ServerIcon } from '../shell/ServerIcon';
 
 export function InvitePage() {
     const { api, queryClient } = useServices();
@@ -34,51 +33,63 @@ export function InvitePage() {
         }
     };
 
-    if (preview.isLoading) return <AuthCard title="Loading invite…">{null}</AuthCard>;
+    if (preview.isLoading) {
+        return (
+            <AuthCard title="invite">
+                <p className="text-dim">
+                    <Spinner /> loading invite…
+                </p>
+            </AuthCard>
+        );
+    }
 
     if (!preview.data) {
         return (
             <AuthCard
-                title="Invite unavailable"
+                title="invite unavailable"
                 footer={
                     <Link to="/" className={linkClass}>
-                        Go to Petal
+                        go to petal
                     </Link>
                 }
             >
-                <Notice tone="error">This invite is invalid or has expired.</Notice>
+                <Notice tone="error">this invite is invalid or has expired.</Notice>
             </AuthCard>
         );
     }
 
     const { server, memberCount } = preview.data;
     return (
-        <AuthCard
-            title={server.name}
-            subtitle={`You've been invited to join · ${memberCount} member${memberCount === 1 ? '' : 's'}`}
-        >
-            <div className="flex justify-center">
-                <ServerIcon
-                    name={server.name}
-                    icon={server.icon}
-                    size={72}
-                    className="rounded-3xl bg-surface-2"
-                />
+        <AuthCard title="you're invited">
+            <div className="flex items-center gap-[2ch]">
+                <Avatar name={server.name} src={api.assetUrl(server.icon)} size={48} />
+                <div>
+                    <div className="font-bold">{server.name}</div>
+                    <div className="text-dim">
+                        {memberCount} member{memberCount === 1 ? '' : 's'}
+                    </div>
+                </div>
             </div>
             {error && <Notice tone="error">{error}</Notice>}
-            {me ? (
-                <Button onClick={() => void accept()} disabled={busy}>
-                    {busy ? 'Joining…' : `Join ${server.name}`}
-                </Button>
-            ) : (
-                <Button
-                    onClick={() =>
-                        void navigate({ to: '/sign-in', search: { redirect: `/invite/${code}` } })
-                    }
-                >
-                    Sign in to join
-                </Button>
-            )}
+            <div className="flex justify-end">
+                {me ? (
+                    <Button variant="primary" onClick={() => void accept()} disabled={busy}>
+                        {busy ? 'joining…' : `join ${server.name}`}
+                    </Button>
+                ) : (
+                    <Button
+                        variant="primary"
+                        onClick={() =>
+                            void navigate({
+                                to: '/sign-in',
+                                search: { redirect: `/invite/${code}` },
+                            })
+                        }
+                    >
+                        sign in to join
+                    </Button>
+                )}
+            </div>
         </AuthCard>
     );
 }

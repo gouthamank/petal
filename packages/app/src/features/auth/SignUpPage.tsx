@@ -30,7 +30,7 @@ export function SignUpPage() {
         });
         setPending(false);
         if (error) {
-            setError(error.message ?? 'Could not create the account.');
+            setError(error.message ?? 'could not create the account.');
             return;
         }
         await navigate({ to: '/verify-email', search: { email } });
@@ -38,20 +38,20 @@ export function SignUpPage() {
 
     return (
         <AuthCard
-            title="Create your account"
-            subtitle="It takes a few seconds"
+            title="create an account"
+            subtitle="it takes a few seconds"
             footer={
                 <>
-                    Already have an account?{' '}
+                    already have an account?{' '}
                     <Link to="/sign-in" className={linkClass}>
-                        Sign in
+                        sign in
                     </Link>
                 </>
             }
         >
             {error && <Notice tone="error">{error}</Notice>}
             <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field label="Display name">
+                <Field label="display name">
                     <Input
                         autoComplete="nickname"
                         required
@@ -60,7 +60,7 @@ export function SignUpPage() {
                         onChange={(e) => setName(e.target.value)}
                     />
                 </Field>
-                <Field label="Email">
+                <Field label="email">
                     <Input
                         type="email"
                         autoComplete="email"
@@ -69,7 +69,7 @@ export function SignUpPage() {
                         onChange={(e) => setEmail(e.target.value)}
                     />
                 </Field>
-                <Field label="Password" hint="At least 8 characters">
+                <Field label="password" hint="at least 8 characters">
                     <Input
                         type="password"
                         autoComplete="new-password"
@@ -79,9 +79,11 @@ export function SignUpPage() {
                         onChange={(e) => setPassword(e.target.value)}
                     />
                 </Field>
-                <Button type="submit" disabled={pending || !config}>
-                    {pending ? 'Creating account…' : 'Create account'}
-                </Button>
+                <div className="flex justify-end">
+                    <Button type="submit" variant="primary" disabled={pending || !config}>
+                        {pending ? 'creating…' : 'create account'}
+                    </Button>
+                </div>
             </form>
             <OAuthButtons />
         </AuthCard>

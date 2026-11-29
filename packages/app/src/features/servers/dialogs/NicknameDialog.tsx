@@ -59,16 +59,16 @@ export function NicknameDialog({
         <Dialog
             open={open}
             onOpenChange={onOpenChange}
-            title={self ? 'Server profile' : `Nickname for ${member.name}`}
+            title={self ? 'server profile' : `nickname for ${member.name}`}
             description={
-                self ? 'Your nickname is only shown in this server.' : 'Only shown in this server.'
+                self ? 'your nickname is only shown in this server.' : 'only shown in this server.'
             }
         >
             <form onSubmit={submit} className="flex flex-col gap-4">
                 {error && <Notice tone="error">{error}</Notice>}
                 <Field
-                    label="Nickname"
-                    hint={`Leave empty to show ${self ? 'your' : 'their'} name, ${member.name}`}
+                    label="nickname"
+                    hint={`leave empty to show ${self ? 'your' : 'their'} name, ${member.name}`}
                 >
                     <Input
                         autoFocus
@@ -80,20 +80,16 @@ export function NicknameDialog({
                 </Field>
                 <DialogFooter>
                     {member.nickname && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            disabled={busy}
-                            onClick={() => void save('')}
-                        >
-                            Reset
+                        <Button variant="ghost" disabled={busy} onClick={() => void save('')}>
+                            reset
                         </Button>
                     )}
                     <Button
                         type="submit"
+                        variant="primary"
                         disabled={busy || nickname.trim() === (member.nickname ?? '')}
                     >
-                        Save
+                        save
                     </Button>
                 </DialogFooter>
             </form>

@@ -5,7 +5,7 @@ import { Button, Notice } from '@petal/ui';
 import { configQuery } from '../../lib/queries';
 import { useServices } from '../../lib/services';
 
-const labels: Record<OAuthProvider, string> = { github: 'GitHub', google: 'Google' };
+const labels: Record<OAuthProvider, string> = { github: 'github', google: 'google' };
 
 export function OAuthButtons() {
     const { api, auth, platform } = useServices();
@@ -28,23 +28,16 @@ export function OAuthButtons() {
     };
 
     return (
-        <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-3 text-xs text-muted">
-                <span className="h-px flex-1 bg-line" />
-                or
-                <span className="h-px flex-1 bg-line" />
+        <div className="flex flex-col gap-2">
+            <p className="text-center text-dim">── or ──</p>
+            <div className="flex flex-wrap justify-center gap-[3ch]">
+                {config.providers.map((provider) => (
+                    <Button key={provider} onClick={() => void start(provider)}>
+                        continue with {labels[provider]}
+                    </Button>
+                ))}
             </div>
-            {config.providers.map((provider) => (
-                <Button
-                    key={provider}
-                    variant="quiet"
-                    type="button"
-                    onClick={() => void start(provider)}
-                >
-                    Continue with {labels[provider]}
-                </Button>
-            ))}
-            {waiting && <Notice>Finish signing in in your browser, then come back here.</Notice>}
+            {waiting && <Notice>finish signing in in your browser, then come back here.</Notice>}
         </div>
     );
 }

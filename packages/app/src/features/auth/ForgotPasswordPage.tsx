@@ -25,24 +25,24 @@ export function ForgotPasswordPage() {
 
     return (
         <AuthCard
-            title="Reset your password"
-            subtitle="We'll email you a link to choose a new one"
+            title="reset your password"
+            subtitle="we'll email you a link to choose a new one"
             footer={
                 <Link to="/sign-in" className={linkClass}>
-                    Back to sign in
+                    ← back to sign in
                 </Link>
             }
         >
             {status === 'sent' ? (
                 <Notice tone="success">
-                    If an account exists for {email}, a reset link is on its way.
+                    if an account exists for {email}, a reset link is on its way.
                 </Notice>
             ) : (
                 <form onSubmit={submit} className="flex flex-col gap-4">
                     {status === 'error' && (
-                        <Notice tone="error">Could not send the email. Try again shortly.</Notice>
+                        <Notice tone="error">could not send the email. try again shortly.</Notice>
                     )}
-                    <Field label="Email">
+                    <Field label="email">
                         <Input
                             type="email"
                             autoComplete="email"
@@ -51,9 +51,15 @@ export function ForgotPasswordPage() {
                             onChange={(e) => setEmail(e.target.value)}
                         />
                     </Field>
-                    <Button type="submit" disabled={status === 'sending' || !config}>
-                        {status === 'sending' ? 'Sending…' : 'Send reset link'}
-                    </Button>
+                    <div className="flex justify-end">
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            disabled={status === 'sending' || !config}
+                        >
+                            {status === 'sending' ? 'sending…' : 'send reset link'}
+                        </Button>
+                    </div>
                 </form>
             )}
         </AuthCard>

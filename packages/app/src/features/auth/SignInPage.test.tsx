@@ -35,24 +35,24 @@ function setup(signIn: () => SignInResult) {
 
 async function fillAndSubmit() {
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Email'), 'ada@example.com');
-    await user.type(screen.getByLabelText('Password'), 'correct-horse');
-    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.type(await screen.findByLabelText('email'), 'ada@example.com');
+    await user.type(screen.getByLabelText('password'), 'correct-horse');
+    await user.click(screen.getByRole('button', { name: 'sign in' }));
 }
 
 it('redirects guests to sign-in, then home after signing in', async () => {
     const router = setup(() => ({ error: null }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/sign-in'));
     await fillAndSubmit();
-    expect(await screen.findByText('Hi, Ada')).toBeInTheDocument();
+    expect(await screen.findByText('hi, Ada')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
 });
 
 it('offers to resend verification when the email is unverified', async () => {
     setup(() => ({ error: { code: 'EMAIL_NOT_VERIFIED', message: 'Email not verified' } }));
     await fillAndSubmit();
-    expect(await screen.findByText(/Verify your email before signing in/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Resend the link' })).toHaveAttribute(
+    expect(await screen.findByText(/verify your email before signing in/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'resend the link' })).toHaveAttribute(
         'href',
         '/verify-email?email=ada%40example.com',
     );

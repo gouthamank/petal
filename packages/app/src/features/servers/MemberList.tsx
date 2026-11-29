@@ -21,6 +21,7 @@ import { flash } from '#app/lib/status';
 import { openDm } from '#app/features/dms/openDm';
 import { PresenceGlyph } from '#app/features/dms/PresenceGlyph';
 import { useMe } from '#app/features/shell/useMe';
+import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { NicknameDialog } from './dialogs/NicknameDialog';
 import { useServer } from './useServer';
 
@@ -121,9 +122,15 @@ export function MemberList() {
     };
 
     return (
-        <aside
-            aria-label="Members"
-            className="hidden w-[28ch] shrink-0 overflow-y-auto border-l border-line py-2 lg:block"
+        <ResizablePanel
+            id="members"
+            side="right"
+            label="Members"
+            defaultWidth="28ch"
+            min={180}
+            max={420}
+            className="border-l border-line"
+            bodyClassName="overflow-y-auto py-2"
         >
             {groups.map(({ role: groupRole, label }) => {
                 const list = members
@@ -182,6 +189,6 @@ export function MemberList() {
                     self={false}
                 />
             )}
-        </aside>
+        </ResizablePanel>
     );
 }

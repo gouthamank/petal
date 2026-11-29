@@ -12,6 +12,7 @@ import {
 import { signalingLog } from '#app/voice/store';
 import { dockInspector, inspectorOpen, inspectorPopped, popOutInspector } from '#app/voice/ui';
 import { time } from '#app/features/chat/format';
+import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { useCallInfo } from './useCallInfo';
 
 const SAMPLE_MS = 1000;
@@ -77,14 +78,8 @@ export function Inspector({ popped = false }: { popped?: boolean }) {
     const log = signalingLog.use();
     const { name } = useCallInfo();
 
-    return (
-        <aside
-            aria-label="WebRTC inspector"
-            className={cn(
-                'flex shrink-0 flex-col overflow-hidden',
-                popped ? 'min-w-0 flex-1' : 'w-[52ch] animate-slide-in border-l border-line',
-            )}
-        >
+    const body = (
+        <>
             <div className="flex items-center gap-[2ch] border-b border-line px-[1ch] py-1">
                 <span className="mr-auto">
                     <span className="text-accent">⌁</span> webrtc inspector
@@ -209,6 +204,30 @@ export function Inspector({ popped = false }: { popped?: boolean }) {
                     </div>
                 </Section>
             </div>
-        </aside>
+        </>
+    );
+    if (popped) {
+        return (
+            <aside
+                aria-label="WebRTC inspector"
+                className="flex min-w-0 flex-1 flex-col overflow-hidden"
+            >
+                {body}
+            </aside>
+        );
+    }
+    return (
+        <ResizablePanel
+            id="inspector"
+            side="right"
+            label="WebRTC inspector"
+            defaultWidth="52ch"
+            min={320}
+            max={900}
+            className="animate-slide-in border-l border-line"
+            bodyClassName="flex flex-col overflow-hidden"
+        >
+            {body}
+        </ResizablePanel>
     );
 }

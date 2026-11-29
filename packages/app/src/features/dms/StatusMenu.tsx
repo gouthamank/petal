@@ -68,20 +68,23 @@ export function StatusMenu() {
                     <button
                         type="button"
                         aria-label="Status and settings"
-                        className="flex items-center gap-[1ch] border-t border-line px-[1ch] py-1.5 text-left outline-none hover:bg-bg-2 focus-visible:bg-select data-[state=open]:bg-select"
+                        className="flex max-w-[40ch] items-center gap-[1ch] border-l border-line px-[1ch] text-left outline-none hover:bg-bg-2 focus-visible:bg-select data-[state=open]:bg-select"
                     >
-                        <Avatar name={me.name} src={api.assetUrl(me.image)} size={18} />
-                        <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                            <span className="truncate text-accent">{me.name}</span>
-                            <span className="truncate text-dim">
-                                <span className={tone}>{presenceGlyph[shown(me.status)]}</span>{' '}
-                                {me.statusText ??
-                                    options.find((o) => o.status === me.status)?.label}
-                            </span>
+                        <span className={tone}>{presenceGlyph[shown(me.status)]}</span>
+                        <Avatar
+                            name={me.name}
+                            src={api.assetUrl(me.image)}
+                            size={14}
+                            className="-translate-y-px"
+                        />
+                        <span className="text-accent">{me.name}</span>
+                        <span className="min-w-0 truncate text-dim">
+                            {me.statusText ?? options.find((o) => o.status === me.status)?.label}
                         </span>
+                        <span className="text-dim">▴</span>
                     </button>
                 </MenuTrigger>
-                <MenuContent align="start">
+                <MenuContent align="end">
                     {options.map((o) => (
                         <MenuItem
                             key={o.status}

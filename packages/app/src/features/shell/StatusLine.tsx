@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useRouterState } from '@tanstack/react-router';
-import { cn } from '@petal/ui';
+import { Avatar, cn } from '@petal/ui';
 import { dmTitle } from '@petal/protocol';
 import { dmsQuery } from '#app/lib/dms';
 import { prefs } from '#app/lib/prefs';
@@ -10,6 +10,7 @@ import { useRealtime } from '#app/lib/realtime';
 import { useServices } from '#app/lib/services';
 import { status } from '#app/lib/status';
 import { updateReady } from '#app/lib/updates';
+import { StatusMenu } from '#app/features/dms/StatusMenu';
 import { isTyping } from './useShortcuts';
 import { useMe } from './useMe';
 
@@ -49,6 +50,14 @@ function Location() {
     const channel = detail?.channels.find((c) => c.id === channelId);
     return (
         <>
+            {detail && (
+                <Avatar
+                    name={detail.server.name}
+                    src={api.assetUrl(detail.server.icon)}
+                    size={14}
+                    className="mr-[1ch] -translate-y-px align-middle"
+                />
+            )}
             {detail?.server.name ?? '…'}
             {channel && (
                 <>
@@ -62,7 +71,6 @@ function Location() {
 }
 
 export function StatusLine() {
-    const me = useMe();
     const { state } = useRealtime();
     const message = status.use();
     const vim = prefs.use().vimKeys;
@@ -103,25 +111,19 @@ export function StatusLine() {
                     ↑ update {update} ready · restart
                 </button>
             )}
-            <span className="border-l border-line px-[1ch]">
+            {state !== 'online' && (
                 <span
-                    className={
-                        state === 'online'
-                            ? 'text-ok'
-                            : state === 'offline'
-                              ? 'text-err'
-                              : 'text-dim'
-                    }
+                    role="status"
+                    aria-label="Connection"
+                    className={cn(
+                        'animate-fade-in border-l border-line px-[1ch]',
+                        state === 'offline' ? 'text-warn' : 'text-dim',
+                    )}
                 >
-                    {state === 'online' ? '●' : '○'}
-                </span>{' '}
-                {state === 'online'
-                    ? 'connected'
-                    : state === 'offline'
-                      ? 'reconnecting'
-                      : 'connecting'}
-            </span>
-            <span className="border-l border-line px-[1ch] text-accent">{me.name}</span>
+                    ○ {state === 'offline' ? 'reconnecting…' : 'connecting…'}
+                </span>
+            )}
+            <StatusMenu />
         </footer>
     );
 }

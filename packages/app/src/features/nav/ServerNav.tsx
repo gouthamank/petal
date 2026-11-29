@@ -17,8 +17,15 @@ import {
     verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { can, type Channel, type ChannelType, type ServerDetail } from '@petal/protocol';
 import {
+    can,
+    type Channel,
+    type ChannelType,
+    type Participant,
+    type ServerDetail,
+} from '@petal/protocol';
+import {
+    Avatar,
     cn,
     IconButton,
     Menu,
@@ -28,8 +35,10 @@ import {
     MenuTrigger,
     nameColor,
 } from '@petal/ui';
+import { joinVoice } from '#app/voice/controller';
 import { participants, voice } from '#app/voice/store';
-import { levelBars } from '#app/voice/ui';
+import { useRealtime } from '#app/lib/realtime';
+import { useSpeaking } from '#app/features/voice/useSpeaking';
 import { moveChannel } from '#app/lib/channels';
 import { errorMessage } from '#app/lib/errors';
 import { keys, membersQuery } from '#app/lib/queries';
@@ -45,6 +54,7 @@ import { ServerSettingsDialog } from '#app/features/servers/dialogs/ServerSettin
 import { useServer } from '#app/features/servers/useServer';
 import { useMe } from '#app/features/shell/useMe';
 import { activeRowClass, rowClass, SectionHead } from './NavPane';
+import { ServerSwitcher } from './ServerSwitcher';
 
 type DialogState =
     | { kind: 'invite' }
@@ -62,12 +72,9 @@ export function ServerNav() {
     const myMember = useQuery(membersQuery(api, server.id)).data?.find((m) => m.userId === me.id);
     const reads = useQuery(readsQuery(api, server.id)).data;
     const voiceHere = participants.use();
-    const speaking = voice.use().speaking;
-    const memberNames = new Map(
-        (useQuery(membersQuery(api, server.id)).data ?? []).map((m) => [
-            m.userId,
-            m.nickname ?? m.name,
-        ]),
+    const { socket } = useRealtime();
+    const memberById = new Map(
+        (useQuery(membersQuery(api, server.id)).data ?? []).map((m) => [m.userId, m]),
     );
     const { channelId: activeId } = useParams({ strict: false });
     const [dialog, setDialog] = useState<DialogState>(null);
@@ -157,6 +164,13 @@ export function ServerNav() {
         </Menu>
     );
 
+    const joinIfEmpty = (channelId: string) => {
+        const current = voice.get();
+        const inThisCall = current.channelId === channelId && current.status !== 'idle';
+        if (!socket || inThisCall || (voiceHere[channelId] ?? []).length) return;
+        void joinVoice(socket, channelId, server.id);
+    };
+
     const section = (type: ChannelType, label: string) => {
         const list = channels.filter((c) => c.type === type);
         const items = list.map((channel) => (
@@ -174,32 +188,21 @@ export function ServerNav() {
                 }
                 sortable={manage}
                 onEdit={() => setDialog({ kind: 'edit-channel', channel })}
+                onOpen={channel.type === 'voice' ? () => joinIfEmpty(channel.id) : undefined}
             >
                 {channel.type === 'voice' &&
-                    (voiceHere[channel.id] ?? []).map((p) => (
-                        <div
-                            key={p.userId}
-                            className="flex animate-slide-in items-center gap-[1ch] pr-[1ch] pl-[3ch] text-dim"
-                        >
-                            <span
-                                className={
-                                    speaking[p.userId] !== undefined && !p.muted ? 'text-ok' : ''
-                                }
-                            >
-                                {levelBars(p.muted ? undefined : speaking[p.userId])}
-                            </span>
-                            <span
-                                className={cn('truncate', nameColor(p.userId, p.userId === me.id))}
-                            >
-                                {memberNames.get(p.userId) ?? 'someone'}
-                            </span>
-                            <span className="ml-auto text-err">
-                                {p.deafened ? '⊘d' : p.muted ? '⊘' : ''}
-                            </span>
-                            {p.camera && <span>▣</span>}
-                            {p.screen && <span>⧉</span>}
-                        </div>
-                    ))}
+                    (voiceHere[channel.id] ?? []).map((p) => {
+                        const member = memberById.get(p.userId);
+                        return (
+                            <VoiceParticipant
+                                key={p.userId}
+                                participant={p}
+                                name={member ? (member.nickname ?? member.name) : 'someone'}
+                                image={member?.image ?? null}
+                                isMe={p.userId === me.id}
+                            />
+                        );
+                    })}
             </ChannelRow>
         ));
         return (
@@ -240,9 +243,7 @@ export function ServerNav() {
 
     return (
         <>
-            <SectionHead aside={serverMenu}>
-                <span className="font-bold text-fg">{server.name}</span>
-            </SectionHead>
+            <ServerSwitcher aside={serverMenu} />
             {section('text', 'text')}
             {section('voice', 'voice')}
 
@@ -283,6 +284,7 @@ function ChannelRow({
     mentions,
     sortable,
     onEdit,
+    onOpen,
     children,
 }: {
     channel: Channel;
@@ -290,6 +292,7 @@ function ChannelRow({
     mentions: number;
     sortable: boolean;
     onEdit(): void;
+    onOpen?(): void;
     children?: ReactNode;
 }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -312,6 +315,11 @@ function ChannelRow({
                     isDragging && 'bg-select text-fg outline outline-1 outline-accent',
                 )}
                 activeProps={{ className: activeRowClass }}
+                onClick={(e) => {
+                    // The capture listener cancels the click that ends a drag; modified clicks open elsewhere.
+                    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+                    onOpen?.();
+                }}
             >
                 <span className="w-[1ch] text-accent">{channel.type === 'text' ? '#' : '♪'}</span>
                 <span className={cn('flex-1 truncate', unread && 'font-bold text-fg')}>
@@ -356,6 +364,39 @@ function ChannelRow({
                 )}
             </Link>
             {children}
+        </div>
+    );
+}
+
+function VoiceParticipant({
+    participant: p,
+    name,
+    image,
+    isMe,
+}: {
+    participant: Participant;
+    name: string;
+    image: string | null;
+    isMe: boolean;
+}) {
+    const { api } = useServices();
+    const row = useRef<HTMLDivElement>(null);
+    useSpeaking(row, p.userId, { muted: p.muted, self: isMe });
+    return (
+        <div
+            ref={row}
+            className="group flex animate-slide-in items-center gap-[1ch] py-[calc(var(--row-pad)/2)] pr-[1ch] pl-[3ch] text-dim"
+        >
+            <Avatar
+                name={name}
+                src={api.assetUrl(image)}
+                size={16}
+                className="ring-ok ring-offset-1 ring-offset-bg transition-shadow duration-200 group-data-[speaking]:ring-2"
+            />
+            <span className={cn('truncate', nameColor(p.userId, isMe))}>{name}</span>
+            <span className="ml-auto text-err">{p.deafened ? '⊘d' : p.muted ? '⊘' : ''}</span>
+            {p.camera && <span>▣</span>}
+            {p.screen && <span>⧉</span>}
         </div>
     );
 }

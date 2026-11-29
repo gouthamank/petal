@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { dmTitle, type Dm } from '@petal/protocol';
 import { Avatar, Button, cn, IconButton, nameColor, Tooltip } from '@petal/ui';
 import { dmMembers, dmsQuery } from '#app/lib/dms';
+import { sidePanel, toggleSidePanel } from '#app/lib/panels';
 import { usePresence } from '#app/lib/presence';
 import { useRealtime } from '#app/lib/realtime';
 import { useServices } from '#app/lib/services';
@@ -16,6 +16,8 @@ import { ThreadPanel } from '#app/features/chat/ThreadPanel';
 import { useMe } from '#app/features/shell/useMe';
 import { Inspector } from '#app/features/voice/Inspector';
 import { VoiceStage } from '#app/features/voice/VoiceStage';
+import { ResizablePanel } from '#app/features/shell/ResizablePanel';
+import { SlidePanel } from '#app/features/shell/SlidePanel';
 import { PresenceGlyph } from './PresenceGlyph';
 
 function StatusText({ userId }: { userId: string }) {
@@ -32,9 +34,15 @@ function People({ dm }: { dm: Dm }) {
     const { api } = useServices();
     const me = useMe();
     return (
-        <aside
-            aria-label="People"
-            className="hidden w-[28ch] shrink-0 overflow-y-auto border-l border-line py-2 lg:block"
+        <ResizablePanel
+            id="members"
+            side="right"
+            label="People"
+            defaultWidth="28ch"
+            min={180}
+            max={420}
+            className="border-l border-line"
+            bodyClassName="overflow-y-auto py-2"
         >
             <h3 className="px-[1ch] text-dim">── people {dm.participants.length}</h3>
             {dm.participants.map((p) => (
@@ -54,7 +62,7 @@ function People({ dm }: { dm: Dm }) {
                     <PresenceGlyph userId={p.userId} />
                 </div>
             ))}
-        </aside>
+        </ResizablePanel>
     );
 }
 
@@ -71,7 +79,7 @@ export function DmPage() {
     const v = voice.use();
     const here = participants.use()[channelId] ?? [];
     const inspecting = inspectorOpen.use();
-    const [showPeople, setShowPeople] = useState(true);
+    const showPeople = sidePanel.use();
 
     if (!dm)
         return (
@@ -120,7 +128,7 @@ export function DmPage() {
                             <Tooltip content={showPeople ? 'hide people' : 'show people'}>
                                 <IconButton
                                     label="Toggle people"
-                                    onClick={() => setShowPeople((s) => !s)}
+                                    onClick={toggleSidePanel}
                                     className={cn(showPeople && 'text-fg')}
                                 >
                                     people
@@ -146,7 +154,7 @@ export function DmPage() {
                             .join(', ')}
                     </div>
                 )}
-                <div key={dm.id} className="flex min-h-0 flex-1 animate-fade-in flex-col">
+                <div key={dm.id} className="flex min-h-0 flex-1 animate-view-in flex-col">
                     <ChatView
                         target={target}
                         readId={dm.lastReadId}
@@ -159,7 +167,11 @@ export function DmPage() {
             ) : thread ? (
                 <ThreadPanel target={target} rootId={thread} onClose={() => setThread()} />
             ) : (
-                dm.kind === 'group' && showPeople && <People dm={dm} />
+                dm.kind === 'group' && (
+                    <SlidePanel open={showPeople}>
+                        <People dm={dm} />
+                    </SlidePanel>
+                )
             )}
         </div>
     );

@@ -1,0 +1,115 @@
+import {
+    useRef,
+    type CSSProperties,
+    type KeyboardEvent,
+    type PointerEvent,
+    type ReactNode,
+} from 'react';
+import { cn } from '@petal/ui';
+import { panelWidths, setPanelWidth, type PanelId } from '#app/lib/panels';
+
+const STEP = 16;
+// Leave the main column at least this share of the window.
+const MAX_SHARE = 0.55;
+
+export interface ResizablePanelProps {
+    id: PanelId;
+    side: 'left' | 'right';
+    defaultWidth: string;
+    min: number;
+    max: number;
+    as?: 'aside' | 'nav' | 'div';
+    label: string;
+    className?: string;
+    bodyClassName?: string;
+    children: ReactNode;
+}
+
+export function ResizablePanel({
+    id,
+    side,
+    defaultWidth,
+    min,
+    max,
+    as: Tag = 'aside',
+    label,
+    className,
+    bodyClassName,
+    children,
+}: ResizablePanelProps) {
+    const stored = panelWidths.use()[id];
+    const panel = useRef<HTMLElement>(null);
+    const clamp = (w: number) =>
+        Math.round(Math.min(Math.max(w, min), Math.min(max, window.innerWidth * MAX_SHARE)));
+    const current = () => panel.current?.getBoundingClientRect().width ?? min;
+
+    const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const startX = e.clientX;
+        const startWidth = current();
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'col-resize';
+        const move = (ev: globalThis.PointerEvent) => {
+            const dx = ev.clientX - startX;
+            setPanelWidth(id, clamp(side === 'left' ? startWidth + dx : startWidth - dx));
+        };
+        const up = () => {
+            document.body.style.userSelect = '';
+            document.body.style.cursor = '';
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
+        };
+        // On the window, not the handle: the edge moves away from the pointer while dragging.
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+        const grow = side === 'left' ? 'ArrowRight' : 'ArrowLeft';
+        const shrink = side === 'left' ? 'ArrowLeft' : 'ArrowRight';
+        if (e.key !== grow && e.key !== shrink && e.key !== 'Home' && e.key !== 'End') return;
+        e.preventDefault();
+        if (e.key === 'Home') return setPanelWidth(id, min);
+        if (e.key === 'End') return setPanelWidth(id, clamp(max));
+        setPanelWidth(id, clamp(current() + (e.key === grow ? STEP : -STEP)));
+    };
+
+    const style: CSSProperties = { width: stored ? clamp(stored) : defaultWidth };
+
+    return (
+        <Tag
+            ref={panel as never}
+            aria-label={label}
+            style={style}
+            className={cn('relative flex shrink-0 flex-col', className)}
+        >
+            <div className={cn('min-h-0 flex-1', bodyClassName)}>{children}</div>
+            <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={`Resize ${label.toLowerCase()}`}
+                aria-valuemin={min}
+                aria-valuemax={max}
+                aria-valuenow={stored}
+                tabIndex={0}
+                onPointerDown={onPointerDown}
+                onKeyDown={onKeyDown}
+                onDoubleClick={() => setPanelWidth(id, undefined)}
+                className={cn(
+                    'group/handle absolute inset-y-0 z-10 w-[7px] cursor-col-resize outline-none',
+                    side === 'left' ? 'right-0' : 'left-0',
+                )}
+            >
+                <span
+                    className={cn(
+                        'absolute inset-y-0 w-px bg-transparent transition-colors group-hover/handle:bg-accent group-focus-visible/handle:bg-accent group-active/handle:bg-accent',
+                        side === 'left' ? '-right-px' : '-left-px',
+                    )}
+                />
+            </div>
+        </Tag>
+    );
+}

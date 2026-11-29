@@ -3,6 +3,7 @@ import { IconButton } from '@petal/ui';
 import { threadQuery } from '#app/lib/messages';
 import { useServices } from '#app/lib/services';
 import type { ChatTarget } from '#app/lib/target';
+import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { Composer } from './Composer';
 import { ImageViewer } from './ImageViewer';
 import { MessageList } from './MessageList';
@@ -22,9 +23,15 @@ export function ThreadPanel({
     const { data } = useQuery(threadQuery(api, rootId));
 
     return (
-        <aside
-            aria-label="Thread"
-            className="flex w-[56ch] max-w-[45%] shrink-0 animate-slide-in flex-col border-l border-line"
+        <ResizablePanel
+            id="thread"
+            side="right"
+            label="Thread"
+            defaultWidth="min(56ch, 45%)"
+            min={300}
+            max={900}
+            className="animate-slide-in border-l border-line"
+            bodyClassName="flex flex-col"
         >
             <div className="flex items-center justify-between border-b border-line px-[1ch] py-1.5">
                 <span>
@@ -73,6 +80,6 @@ export function ThreadPanel({
                     registerFileDrop={() => {}}
                 />
             )}
-        </aside>
+        </ResizablePanel>
     );
 }

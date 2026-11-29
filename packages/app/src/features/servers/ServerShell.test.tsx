@@ -70,6 +70,48 @@ it('opens the first text channel with channels and members', async () => {
     expect(screen.queryByRole('button', { name: 'Create text channel' })).not.toBeInTheDocument();
 });
 
+it('shows the active server in the switcher and switches from its menu', async () => {
+    const router = setup('member');
+    await screen.findByRole('heading', { name: 'general' });
+    const switcher = screen.getByRole('button', { name: 'Switch server, current: Garden' });
+    expect(screen.queryByText(/── Garden/)).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(switcher);
+    expect(await screen.findByRole('menuitem', { name: /Garden/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /add server/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: /home/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(
+        await screen.findByRole('button', { name: 'Switch server, current: home' }),
+    ).toBeInTheDocument();
+});
+
+it('toggles the member list from the header and shows the count', async () => {
+    setup('member');
+    await screen.findByRole('heading', { name: 'general' });
+    const toggle = await screen.findByRole('button', { name: 'Toggle member list' });
+    await waitFor(() => expect(toggle).toHaveTextContent('members 2'));
+    expect(screen.getByRole('complementary', { name: 'Members' })).toBeInTheDocument();
+    await userEvent.setup().click(toggle);
+    expect(screen.queryByRole('complementary', { name: 'Members' })).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.setup().click(toggle);
+    expect(screen.getByRole('complementary', { name: 'Members' })).toBeInTheDocument();
+});
+
+it('shows the connection in the status line only while it is down', async () => {
+    setup('member');
+    await screen.findByRole('heading', { name: 'general' });
+    const socket = sockets.at(-1)!;
+    act(() => socket.fire('hello', { serverVersion: 'test' }));
+    expect(screen.queryByRole('status', { name: 'Connection' })).not.toBeInTheDocument();
+    act(() => socket.fire('disconnect'));
+    expect(screen.getByRole('status', { name: 'Connection' })).toHaveTextContent('reconnecting');
+    act(() => socket.fire('hello', { serverVersion: 'test' }));
+    expect(screen.queryByRole('status', { name: 'Connection' })).not.toBeInTheDocument();
+});
+
 it('shows channel management to admins', async () => {
     setup('admin');
     expect(await screen.findByRole('button', { name: 'Create text channel' })).toBeInTheDocument();

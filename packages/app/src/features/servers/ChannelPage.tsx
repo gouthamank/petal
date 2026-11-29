@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { cn, IconButton, Tooltip } from '@petal/ui';
 import { membersQuery } from '#app/lib/queries';
+import { sidePanel, toggleSidePanel } from '#app/lib/panels';
 import { readsQuery } from '#app/lib/reads';
 import { useServices } from '#app/lib/services';
 import type { ChatTarget } from '#app/lib/target';
@@ -12,6 +12,7 @@ import { ChatView } from '#app/features/chat/ChatView';
 import { ThreadPanel } from '#app/features/chat/ThreadPanel';
 import { Inspector } from '#app/features/voice/Inspector';
 import { VoiceStage } from '#app/features/voice/VoiceStage';
+import { SlidePanel } from '#app/features/shell/SlidePanel';
 import { MemberList } from './MemberList';
 import { useServer } from './useServer';
 
@@ -26,7 +27,7 @@ export function ChannelPage() {
     const channel = channels.find((c) => c.id === channelId);
     const members = useQuery(membersQuery(api, server.id)).data;
     const reads = useQuery(readsQuery(api, server.id)).data;
-    const [showMembers, setShowMembers] = useState(true);
+    const showMembers = sidePanel.use();
     const inspecting = inspectorOpen.use();
     const v = voice.use();
 
@@ -55,15 +56,16 @@ export function ChannelPage() {
                         <Tooltip content={showMembers ? 'hide members' : 'show members'}>
                             <IconButton
                                 label="Toggle member list"
-                                onClick={() => setShowMembers((v) => !v)}
+                                aria-pressed={showMembers}
+                                onClick={toggleSidePanel}
                                 className={cn(showMembers && 'text-fg')}
                             >
-                                members
+                                members{members ? ` ${members.length}` : ''}
                             </IconButton>
                         </Tooltip>
                     </div>
                 </header>
-                <div key={channel.id} className="flex min-h-0 flex-1 animate-fade-in flex-col">
+                <div key={channel.id} className="flex min-h-0 flex-1 animate-view-in flex-col">
                     {channel.type === 'text' ? (
                         <ChatView
                             target={target}
@@ -80,7 +82,9 @@ export function ChannelPage() {
             ) : thread && channel.type === 'text' ? (
                 <ThreadPanel target={target} rootId={thread} onClose={() => setThread()} />
             ) : (
-                showMembers && <MemberList />
+                <SlidePanel open={showMembers}>
+                    <MemberList />
+                </SlidePanel>
             )}
         </div>
     );

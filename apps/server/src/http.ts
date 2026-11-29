@@ -1,4 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import type { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth, AuthUser } from './auth';
 import { AppError } from './errors';
@@ -26,4 +27,10 @@ export async function requireUser(auth: Auth, request: FastifyRequest): Promise<
     const session = await auth.api.getSession({ headers: toWebHeaders(request.headers) });
     if (!session) throw new AppError('UNAUTHORIZED', 'Sign in required');
     return session.user;
+}
+
+export function parseBody<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
+    const parsed = schema.safeParse(body ?? {});
+    if (!parsed.success) throw new AppError('BAD_REQUEST', parsed.error.issues[0]!.message);
+    return parsed.data;
 }

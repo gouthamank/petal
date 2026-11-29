@@ -43,3 +43,27 @@ describe('server', () => {
         socket.close();
     });
 });
+
+describe('json bodies', () => {
+    it('treats an empty JSON body as no body and rejects malformed JSON', async () => {
+        const empty = await t.app.http.inject({
+            method: 'POST',
+            url: '/api/servers',
+            headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+            payload: '',
+        });
+        expect(empty.statusCode).toBe(400);
+        expect(empty.json().error.message).not.toMatch(/empty/i);
+
+        const malformed = await t.app.http.inject({
+            method: 'POST',
+            url: '/api/servers',
+            headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+            payload: '{nope',
+        });
+        expect(malformed.json().error).toEqual({
+            code: 'BAD_REQUEST',
+            message: 'Invalid JSON body',
+        });
+    });
+});

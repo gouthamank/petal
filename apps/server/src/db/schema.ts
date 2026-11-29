@@ -1,4 +1,15 @@
-import { boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+    boolean,
+    index,
+    integer,
+    pgEnum,
+    pgTable,
+    primaryKey,
+    text,
+    timestamp,
+    uuid,
+} from 'drizzle-orm/pg-core';
+import { channelTypes, memberRoles } from '@petal/protocol';
 
 const timestamps = {
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -64,4 +75,70 @@ export const verification = pgTable(
         ...timestamps,
     },
     (t) => [index('verification_identifier_idx').on(t.identifier)],
+);
+
+export const memberRole = pgEnum('member_role', memberRoles);
+export const channelType = pgEnum('channel_type', channelTypes);
+
+export const servers = pgTable('servers', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    icon: text('icon'),
+    ownerId: text('owner_id')
+        .notNull()
+        .references(() => user.id, { onDelete: 'cascade' }),
+    ...timestamps,
+});
+
+export const serverMembers = pgTable(
+    'server_members',
+    {
+        serverId: uuid('server_id')
+            .notNull()
+            .references(() => servers.id, { onDelete: 'cascade' }),
+        userId: text('user_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        role: memberRole('role').notNull().default('member'),
+        nickname: text('nickname'),
+        joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+        primaryKey({ columns: [t.serverId, t.userId] }),
+        index('server_members_user_idx').on(t.userId),
+    ],
+);
+
+export const channels = pgTable(
+    'channels',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        serverId: uuid('server_id')
+            .notNull()
+            .references(() => servers.id, { onDelete: 'cascade' }),
+        type: channelType('type').notNull(),
+        name: text('name').notNull(),
+        topic: text('topic'),
+        position: integer('position').notNull(),
+        ...timestamps,
+    },
+    (t) => [index('channels_server_idx').on(t.serverId)],
+);
+
+export const invites = pgTable(
+    'invites',
+    {
+        code: text('code').primaryKey(),
+        serverId: uuid('server_id')
+            .notNull()
+            .references(() => servers.id, { onDelete: 'cascade' }),
+        creatorId: text('creator_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        maxUses: integer('max_uses'),
+        uses: integer('uses').notNull().default(0),
+        expiresAt: timestamp('expires_at', { withTimezone: true }),
+        createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [index('invites_server_idx').on(t.serverId)],
 );

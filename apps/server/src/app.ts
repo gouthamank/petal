@@ -9,8 +9,11 @@ import type { Env } from './env';
 import { AppError, httpStatus } from './errors';
 import { registerAuthRoutes } from './routes/auth';
 import { registerMeRoutes } from './routes/me';
+import { registerServerRoutes } from './routes/servers';
 import { createSmtpMailer, type Mailer } from './services/mailer';
+import { createServerService } from './services/servers';
 import { createLocalStorage, type Storage } from './services/storage';
+import { createRealtime } from './socket/realtime';
 import { registerSocketHandlers, SERVER_VERSION } from './socket';
 import type { AppServer } from './socket/register';
 
@@ -42,6 +45,15 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         exposedHeaders: ['set-auth-token'],
     });
     await http.register(multipart);
+    http.removeContentTypeParser('application/json');
+    http.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+        if (body === '') return done(null, undefined);
+        try {
+            done(null, JSON.parse(body as string));
+        } catch {
+            done(new AppError('BAD_REQUEST', 'Invalid JSON body'), undefined);
+        }
+    });
 
     http.setErrorHandler((err, request, reply) => {
         const body = (code: ApiErrorBody['error']['code'], message: string): ApiErrorBody => ({
@@ -58,14 +70,22 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         return reply.status(500).send(body('INTERNAL', 'Internal error'));
     });
 
-    http.get('/api/health', async () => ({ ok: true, version: SERVER_VERSION }));
-    registerAuthRoutes(http, auth, env);
-    registerMeRoutes(http, auth, storage);
-
     const io: AppServer = new Server(http.server, {
         cors: { origin: env.CORS_ORIGINS, credentials: true },
     });
-    registerSocketHandlers(io, auth);
+    const realtime = createRealtime(io);
+    const servers = createServerService(database.db);
+
+    http.get('/api/health', async () => ({ ok: true, version: SERVER_VERSION }));
+    registerAuthRoutes(http, auth, env);
+    registerMeRoutes(http, auth, storage, async (userId) => {
+        for (const serverId of await servers.serverIdsFor(userId)) {
+            const member = await servers.getMember(serverId, userId);
+            realtime.toServer(serverId).emit('member:upserted', { serverId, member });
+        }
+    });
+    registerServerRoutes(http, { auth, servers, realtime, storage });
+    registerSocketHandlers(io, auth, servers);
 
     http.addHook('onClose', async () => {
         await io.close();

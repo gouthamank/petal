@@ -67,3 +67,30 @@ export async function signUpVerified(
     if (typeof token !== 'string') throw new Error(`Sign-in failed: ${res.statusCode} ${res.body}`);
     return token;
 }
+
+export interface TestUser {
+    id: string;
+    token: string;
+    headers: { authorization: string };
+}
+
+export async function createUser(t: TestApp, name: string): Promise<TestUser> {
+    const email = `${name.toLowerCase()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    const token = await signUpVerified(t, email);
+    const headers = { authorization: `Bearer ${token}` };
+    const me = await t.app.http.inject({ method: 'GET', url: '/api/me', headers });
+    return { id: me.json().id, token, headers };
+}
+
+export async function openSocket(t: TestApp, token: string) {
+    const { io } = await import('socket.io-client');
+    const socket = io(t.url, { transports: ['websocket'], auth: { token }, reconnection: false });
+    await new Promise((resolve, reject) => {
+        socket.once('hello', resolve);
+        socket.once('connect_error', reject);
+    });
+    const events: Array<[string, unknown]> = [];
+    socket.onAny((event: string, payload: unknown) => events.push([event, payload]));
+    const next = (event: string) => new Promise<unknown>((resolve) => socket.once(event, resolve));
+    return { socket, events, next };
+}

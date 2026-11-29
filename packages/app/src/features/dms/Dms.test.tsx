@@ -97,6 +97,9 @@ it('opens a 1:1 conversation with status, chat and dm-only commands', async () =
     setup('/dm/d1');
     expect(await screen.findByRole('heading', { name: 'June' })).toBeInTheDocument();
     expect(await screen.findByText('hey ada')).toBeInTheDocument();
+    expect(
+        screen.getByText('── this is the start of your conversation with June ──'),
+    ).toBeInTheDocument();
     act(() =>
         sockets.at(-1)!.fire('presence:snapshot', {
             entries: [{ userId: 'u2', status: 'online', text: 'gardening' }],
@@ -117,6 +120,9 @@ it('opens a 1:1 conversation with status, chat and dm-only commands', async () =
 it('moves a conversation up and flashes when a message arrives elsewhere', async () => {
     setup('/dm/d2');
     await screen.findByRole('heading', { name: 'plot' });
+    expect(
+        await screen.findByText('── this is the start of plot · with June, Bo ──'),
+    ).toBeInTheDocument();
     act(() =>
         sockets.at(-1)!.fire(
             'message:created',

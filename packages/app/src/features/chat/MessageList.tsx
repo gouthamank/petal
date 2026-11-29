@@ -13,6 +13,16 @@ import { MessageLine, type LineActions } from './MessageLine';
 
 const NEAR_BOTTOM_PX = 120;
 
+function startOf(target: ChatTarget, meId: string): string {
+    if (target.glyph === '#') return `this is the start of ${targetLabel(target)}`;
+    const others = target.members.filter((m) => m.userId !== meId).map((m) => m.name);
+    if (target.glyph === '@') return `this is the start of your conversation with ${target.name}`;
+    const names = others.join(', ');
+    return names === target.name
+        ? `this is the start of your group with ${names}`
+        : `this is the start of ${target.name} · with ${names}`;
+}
+
 export function MessageList({
     target,
     scope,
@@ -137,9 +147,7 @@ export function MessageList({
                     </p>
                 </div>
             ) : (
-                <p className="py-2 text-center text-dim">
-                    ── this is the start of {targetLabel(target)} ──
-                </p>
+                <p className="py-2 text-center text-dim">── {startOf(target, meId)} ──</p>
             )}
             {timeline.map((item) => {
                 switch (item.kind) {

@@ -15,3 +15,14 @@ it('follows the OS when the theme is system', () => {
     updatePrefs({ theme: 'system' });
     expect(document.documentElement.dataset.theme).toBeUndefined();
 });
+
+it('moves an old compact choice to dense but keeps a new one', async () => {
+    localStorage.setItem('petal.prefs', JSON.stringify({ density: 'compact' }));
+    vi.resetModules();
+    expect((await import('./prefs')).prefs.get().density).toBe('dense');
+
+    localStorage.setItem('petal.prefs', JSON.stringify({ density: 'compact', v: 2 }));
+    vi.resetModules();
+    expect((await import('./prefs')).prefs.get().density).toBe('compact');
+    localStorage.removeItem('petal.prefs');
+});

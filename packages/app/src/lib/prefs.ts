@@ -1,8 +1,11 @@
 import { createStore } from './store';
 
+export type MessageLayout = 'inline' | 'grouped' | 'boxed' | 'tree';
+
 export interface Prefs {
     theme: 'system' | 'ink' | 'paper';
-    density: 'cozy' | 'compact';
+    density: 'cozy' | 'compact' | 'dense';
+    messageLayout: MessageLayout;
     font: 'bundled' | 'system';
     vimKeys: boolean;
     micId: string | null;
@@ -18,6 +21,7 @@ const KEY = 'petal.prefs';
 const defaults: Prefs = {
     theme: 'system',
     density: 'cozy',
+    messageLayout: 'tree',
     font: 'bundled',
     vimKeys: false,
     micId: null,
@@ -29,12 +33,17 @@ const defaults: Prefs = {
     pttKey: 'Backquote',
 };
 
+// v2 added a roomier cozy; the old compact is now called dense.
+const VERSION = 2;
+
 function load(): Prefs {
     try {
-        return {
-            ...defaults,
-            ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>),
+        const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs> & {
+            v?: number;
         };
+        if ((stored.v ?? 1) < 2 && stored.density === 'compact') stored.density = 'dense';
+        delete stored.v;
+        return { ...defaults, ...stored };
     } catch {
         return defaults;
     }
@@ -55,7 +64,7 @@ export function updatePrefs(patch: Partial<Prefs>) {
     prefs.set(next);
     applyPrefs(next);
     try {
-        localStorage.setItem(KEY, JSON.stringify(next));
+        localStorage.setItem(KEY, JSON.stringify({ ...next, v: VERSION }));
     } catch {
         // Private mode or blocked storage: keep the in-memory value for this session.
     }

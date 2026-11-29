@@ -159,9 +159,12 @@ export const inviteRoute = createRoute({
     component: InvitePage,
 });
 
-const settingsRoute = createRoute({
+export const settingsTabs = ['profile', 'appearance', 'voice', 'notifications', 'keys'] as const;
+
+export const settingsRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/settings',
+    validateSearch: z.object({ tab: z.enum(settingsTabs).optional() }),
     component: SettingsPage,
 });
 

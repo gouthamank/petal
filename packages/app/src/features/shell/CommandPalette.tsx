@@ -46,12 +46,20 @@ export function CommandPalette() {
                 where: 'petal',
                 run: go(() => void navigate({ to: '/' })),
             },
-            {
-                key: 'settings',
-                label: '⚙ settings',
-                where: 'petal',
-                run: go(() => void navigate({ to: '/settings' })),
-            },
+            ...(
+                [
+                    ['profile', 'profile'],
+                    ['appearance', 'appearance and message layout'],
+                    ['voice', 'voice and video'],
+                    ['notifications', 'notifications'],
+                    ['keys', 'keys'],
+                ] as const
+            ).map(([tab, label]) => ({
+                key: `settings:${tab}`,
+                label: `⚙ ${label}`,
+                where: 'settings',
+                run: go(() => void navigate({ to: '/settings', search: { tab } })),
+            })),
             {
                 key: 'create',
                 label: '+ create a server',

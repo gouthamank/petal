@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { useRouter } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { AVATAR_MAX_BYTES, AVATAR_TYPES, type Me } from '@petal/protocol';
 import {
     Avatar,
@@ -7,6 +7,7 @@ import {
     Button,
     Check,
     Choice,
+    cn,
     Field,
     Input,
     Notice,
@@ -24,20 +25,92 @@ import { signOut } from '#app/lib/session';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
+import { activeRowClass, rowClass } from '#app/features/nav/NavPane';
+import { settingsRoute, settingsTabs } from '#app/router';
+import { MessageLayoutPicker } from './MessageLayoutPicker';
+
+type SettingsTab = (typeof settingsTabs)[number];
+
+const tabs: Array<{ value: SettingsTab; label: string; glyph: string }> = [
+    { value: 'profile', label: 'profile', glyph: '@' },
+    { value: 'appearance', label: 'appearance', glyph: '◐' },
+    { value: 'voice', label: 'voice & video', glyph: '♪' },
+    { value: 'notifications', label: 'notifications', glyph: '!' },
+    { value: 'keys', label: 'keys', glyph: '⌨' },
+];
+
+function TabContent({ tab }: { tab: SettingsTab }) {
+    switch (tab) {
+        case 'profile':
+            return (
+                <>
+                    <ProfileBox />
+                    <AccountBox />
+                </>
+            );
+        case 'appearance':
+            return (
+                <>
+                    <AppearanceBox />
+                    <Box title="messages" className="flex flex-col gap-3">
+                        <p className="text-dim">
+                            how conversations are laid out in channels and DMs.
+                        </p>
+                        <MessageLayoutPicker />
+                    </Box>
+                </>
+            );
+        case 'voice':
+            return <DevicesBox />;
+        case 'notifications':
+            return <NotificationsBox />;
+        case 'keys':
+            return <KeysBox />;
+    }
+}
 
 export function SettingsPage() {
+    const { tab = 'profile' } = settingsRoute.useSearch();
+    const navigate = useNavigate({ from: '/settings' });
+
     return (
-        <main className="min-w-0 flex-1 overflow-y-auto">
-            <div className="mx-auto flex max-w-[72ch] animate-rise flex-col gap-7 px-[2ch] py-8">
-                <h1 className="font-bold">
+        <main className="flex min-w-0 flex-1 overflow-hidden">
+            <div className="w-[24ch] shrink-0 border-r border-line py-3">
+                <h1 className="px-[1ch] pb-3 font-bold">
                     <span className="text-accent">⚙</span> settings
                 </h1>
-                <ProfileBox />
-                <AppearanceBox />
-                <DevicesBox />
-                <NotificationsBox />
-                <KeysBox />
-                <AccountBox />
+                <div role="tablist" aria-orientation="vertical" aria-label="Settings sections">
+                    {tabs.map((t) => (
+                        <button
+                            key={t.value}
+                            type="button"
+                            role="tab"
+                            id={`settings-tab-${t.value}`}
+                            aria-selected={t.value === tab}
+                            aria-controls="settings-panel"
+                            onClick={() =>
+                                void navigate({ search: { tab: t.value }, replace: true })
+                            }
+                            className={cn(rowClass, 'w-full', t.value === tab && activeRowClass)}
+                        >
+                            <span className="w-[1ch] text-accent">{t.glyph}</span>
+                            {t.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+            <div
+                role="tabpanel"
+                id="settings-panel"
+                aria-labelledby={`settings-tab-${tab}`}
+                className="min-w-0 flex-1 overflow-y-auto"
+            >
+                <div
+                    key={tab}
+                    className="mx-auto flex max-w-[84ch] animate-view-in flex-col gap-7 px-[3ch] py-8"
+                >
+                    <TabContent tab={tab} />
+                </div>
             </div>
         </main>
     );
@@ -136,7 +209,7 @@ function ProfileBox() {
 function AppearanceBox() {
     const p = prefs.use();
     return (
-        <Box title="appearance" className="flex flex-col gap-3">
+        <Box title="look" className="flex flex-col gap-3">
             <Field label="theme">
                 <Choice
                     label="Theme"
@@ -157,6 +230,7 @@ function AppearanceBox() {
                     options={[
                         { value: 'cozy', label: 'cozy' },
                         { value: 'compact', label: 'compact' },
+                        { value: 'dense', label: 'dense' },
                     ]}
                 />
             </Field>

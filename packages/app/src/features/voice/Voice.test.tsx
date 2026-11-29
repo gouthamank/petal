@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { vi } from 'vitest';
@@ -54,6 +54,7 @@ function setup() {
         'GET /api/servers/s1': { server, role: 'member', channels: [general, lounge] },
         'GET /api/servers/s1/members': [member('u1', 'Ada'), member('olive', 'Olive')],
         'GET /api/servers/s1/reads': [],
+        'GET /api/channels/c1/messages?limit=50': { messages: [], hasMore: false },
     });
     const services = createServices(platform, { api, auth: fakeAuth() });
     const router = createAppRouter(
@@ -61,6 +62,7 @@ function setup() {
         createMemoryHistory({ initialEntries: ['/servers/s1/c2'] }),
     );
     render(<Root services={services} router={router} />);
+    return router;
 }
 
 beforeEach(() => {
@@ -92,8 +94,24 @@ it('offers to join and shows who is already in the channel, live', async () => {
 it('shows the call bar while connected and wires its controls', async () => {
     setup();
     await screen.findByRole('button', { name: 'join ♪ Lounge' });
-    act(() => patchVoice({ status: 'connected', channelId: 'c2', serverId: 's1' }));
-    expect(await screen.findByText('♪ Lounge')).toBeInTheDocument();
+    act(() => {
+        patchVoice({
+            status: 'connected',
+            channelId: 'c2',
+            serverId: 's1',
+            since: Date.now() - 65_000,
+        });
+        participants.set({
+            c2: [
+                { userId: 'u1', muted: false, deafened: false, camera: false, screen: false },
+                { userId: 'u2', muted: false, deafened: false, camera: false, screen: false },
+            ],
+        });
+    });
+    const bar = await screen.findByRole('region', { name: 'Current call' });
+    expect(within(bar).getByText('♪ Lounge')).toBeInTheDocument();
+    expect(within(bar).getByText('1:05')).toBeInTheDocument();
+    expect(within(bar).getByText(/2 in call/)).toBeInTheDocument();
     const mute = screen.getByRole('button', { name: 'mute' });
     expect(mute).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+M');
     await userEvent.click(mute);
@@ -104,4 +122,50 @@ it('shows the call bar while connected and wires its controls', async () => {
     expect(controller.toggleScreen).toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'leave' }));
     expect(controller.leaveVoice).toHaveBeenCalled();
+});
+
+it('opens the call channel from the call bar', async () => {
+    const router = setup();
+    await screen.findByRole('button', { name: 'join ♪ Lounge' });
+    await act(() =>
+        router.navigate({
+            to: '/servers/$serverId/$channelId',
+            params: { serverId: 's1', channelId: 'c1' },
+        }),
+    );
+    act(() =>
+        patchVoice({ status: 'connected', channelId: 'c2', serverId: 's1', since: Date.now() }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Lounge' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
+});
+
+it('joins an empty voice channel straight from the nav, but not a busy one', async () => {
+    const router = setup();
+    await screen.findByRole('button', { name: 'join ♪ Lounge' });
+    await act(() =>
+        router.navigate({
+            to: '/servers/$serverId/$channelId',
+            params: { serverId: 's1', channelId: 'c1' },
+        }),
+    );
+    const nav = screen.getByRole('navigation', { name: 'Navigation' });
+    await userEvent.click(within(nav).getByRole('link', { name: /Lounge/ }));
+    expect(controller.joinVoice).toHaveBeenCalledWith(expect.anything(), 'c2', 's1');
+
+    vi.mocked(controller.joinVoice).mockClear();
+    await act(() =>
+        router.navigate({
+            to: '/servers/$serverId/$channelId',
+            params: { serverId: 's1', channelId: 'c1' },
+        }),
+    );
+    act(() =>
+        participants.set({
+            c2: [{ userId: 'olive', muted: false, deafened: false, camera: false, screen: false }],
+        }),
+    );
+    await userEvent.click(within(nav).getByRole('link', { name: /Lounge/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
+    expect(controller.joinVoice).not.toHaveBeenCalled();
 });

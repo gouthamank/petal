@@ -5,7 +5,6 @@ import { FakeSocket } from '#app/test/fakes';
 import type { PetalSocket } from '#app/lib/socket';
 import { VoiceSession } from './session';
 import { idleVoice, signalingLog, voice } from './store';
-import { levelBars } from './ui';
 
 const track = (kind: 'audio' | 'video', id = `${kind}-1`) =>
     ({
@@ -129,8 +128,6 @@ it('consumes producers announced later and cleans up on leave', async () => {
     expect(session.send?.closed).toBe(true);
 });
 
-it('maps tile width to simulcast layers and volume to level bars', () => {
+it('maps tile width to simulcast layers', () => {
     expect([200, 480, 1280].map(layerForWidth)).toEqual([0, 1, 2]);
-    expect(levelBars(undefined)).toBe('▁▁▁');
-    expect(levelBars(-20)).toBe('▇▆▅');
 });

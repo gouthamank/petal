@@ -125,7 +125,7 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
                             mirror={isMe}
                             muted={isMe ? v.muted : p.muted}
                             deafened={isMe ? v.deafened : p.deafened}
-                            volume={v.speaking[p.userId]}
+                            image={members.find((m) => m.userId === p.userId)?.image}
                             isMe={isMe}
                         />
                     );

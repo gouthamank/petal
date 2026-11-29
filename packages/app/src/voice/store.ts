@@ -15,6 +15,7 @@ export interface VoiceState {
     channelId: string | null;
     serverId: string | null;
     error: string | null;
+    since: number | null;
     muted: boolean;
     deafened: boolean;
     local: Partial<Record<MediaSource, MediaStreamTrack>>;
@@ -27,6 +28,7 @@ export const idleVoice: VoiceState = {
     channelId: null,
     serverId: null,
     error: null,
+    since: null,
     muted: false,
     deafened: false,
     local: {},

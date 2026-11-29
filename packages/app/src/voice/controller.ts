@@ -68,12 +68,13 @@ export function voiceDisconnected() {
 }
 
 export async function voiceReconnected(socket: PetalSocket) {
-    const { status, channelId, serverId, muted, deafened } = voice.get();
+    const { status, channelId, serverId, muted, deafened, since } = voice.get();
     if (status !== 'reconnecting' || !channelId) return;
     const old = session;
     session = null;
     await old?.leave(false);
     await joinVoice(socket, channelId, serverId);
+    if (session && since) patchVoice({ since });
     if (session && (muted || deafened)) {
         await run(() => session!.setDeafened(deafened));
         await run(() => session!.setMuted(muted));

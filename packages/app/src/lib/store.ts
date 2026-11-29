@@ -9,6 +9,10 @@ export function createStore<T>(initial: T) {
             value = next;
             listeners.forEach((l) => l());
         },
+        subscribe(listener: () => void): () => void {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
         use(): T {
             return useSyncExternalStore(
                 (l) => {

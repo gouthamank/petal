@@ -147,7 +147,7 @@ export class VoiceSession {
 
         this.send = await this.createTransport('send');
         this.recv = await this.createTransport('recv');
-        patchVoice({ status: 'connected' });
+        patchVoice({ status: 'connected', since: Date.now() });
         await Promise.all(ack.producers.map((p) => this.consume(p)));
         try {
             await this.startMic();

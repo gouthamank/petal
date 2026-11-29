@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { cn, nameColor } from '@petal/ui';
+import { Avatar, cn, nameColor } from '@petal/ui';
+import { useServices } from '#app/lib/services';
 import { preferWidth } from '#app/voice/controller';
-import { levelBars } from '#app/voice/ui';
+import { useSpeaking } from './useSpeaking';
 
 export interface TileProps {
     userId: string;
@@ -12,7 +13,7 @@ export interface TileProps {
     screen?: boolean;
     muted?: boolean;
     deafened?: boolean;
-    volume?: number;
+    image?: string | null;
     isMe?: boolean;
     large?: boolean;
 }
@@ -26,13 +27,14 @@ export function VideoTile({
     screen,
     muted,
     deafened,
-    volume,
+    image,
     isMe,
     large,
 }: TileProps) {
+    const { api } = useServices();
     const video = useRef<HTMLVideoElement>(null);
     const box = useRef<HTMLDivElement>(null);
-    const speaking = volume !== undefined && !muted;
+    useSpeaking(box, userId, { muted: muted || screen, self: isMe });
 
     useEffect(() => {
         const el = video.current;
@@ -55,9 +57,9 @@ export function VideoTile({
         <div
             ref={box}
             className={cn(
-                'relative flex animate-rise flex-col overflow-hidden rounded-box border bg-bg-2 transition-colors',
+                'group relative flex animate-rise flex-col overflow-hidden rounded-box border border-line bg-bg-2 transition-colors duration-200',
                 large ? 'min-h-[40vh]' : 'aspect-video',
-                speaking ? 'border-ok' : 'border-line',
+                track && 'data-[speaking]:border-ok',
             )}
         >
             {track ? (
@@ -73,17 +75,16 @@ export function VideoTile({
                     )}
                 />
             ) : (
-                <div className="flex flex-1 flex-col items-center justify-center gap-1">
-                    <span className={cn('text-2xl font-bold', nameColor(userId, isMe))}>
-                        {[...name][0]?.toUpperCase()}
-                    </span>
-                    <span className="text-ok">
-                        {speaking ? (
-                            levelBars(volume, 5)
-                        ) : (
-                            <span className="text-dim">{levelBars(undefined, 5)}</span>
+                <div className="flex flex-1 items-center justify-center">
+                    <Avatar
+                        name={name}
+                        src={api.assetUrl(image ?? null)}
+                        size={64}
+                        className={cn(
+                            'text-2xl font-bold ring-ok ring-offset-4 ring-offset-bg-2 transition-shadow duration-200 group-data-[speaking]:ring-2',
+                            !image && nameColor(userId, isMe),
                         )}
-                    </span>
+                    />
                 </div>
             )}
             <div className="absolute inset-x-0 bottom-0 flex items-center gap-[1ch] bg-bg/80 px-[1ch]">

@@ -306,6 +306,29 @@ export function createServerService(db: Db) {
             return getMember(serverId, targetId);
         },
 
+        async setNickname(
+            serverId: string,
+            actorId: string,
+            targetId: string,
+            nickname: string | null,
+        ): Promise<Member> {
+            const actor = await requireRole(serverId, actorId);
+            if (actorId !== targetId) {
+                const target = await roleOf(serverId, targetId);
+                if (!target) throw new AppError('NOT_FOUND', 'Member not found');
+                if (!can(actor, 'member:nickname') || !outranks(actor, target)) {
+                    throw new AppError('FORBIDDEN', "You cannot change this member's nickname");
+                }
+            }
+            await db
+                .update(serverMembers)
+                .set({ nickname })
+                .where(
+                    and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, targetId)),
+                );
+            return getMember(serverId, targetId);
+        },
+
         async kick(serverId: string, actorId: string, targetId: string): Promise<void> {
             const actor = await requireRole(serverId, actorId, 'member:kick');
             const target = await roleOf(serverId, targetId);

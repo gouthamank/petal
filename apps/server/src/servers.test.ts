@@ -251,3 +251,56 @@ describe('realtime', () => {
         ownerSocket.socket.close();
     });
 });
+
+describe('nicknames', () => {
+    it('lets members set their own and higher roles set lower ones', async () => {
+        const { owner, member, server } = await serverWithMember();
+        const self = await call<Member>(member, 'PATCH', `/api/servers/${server.id}/members/me`, {
+            nickname: '  Sprout ',
+        });
+        expect(self.body).toMatchObject({ userId: member.id, nickname: 'Sprout' });
+
+        const denied = await call(
+            member,
+            'PATCH',
+            `/api/servers/${server.id}/members/${owner.id}`,
+            {
+                nickname: 'Boss',
+            },
+        );
+        expect(denied.status).toBe(403);
+
+        const byOwner = await call<Member>(
+            owner,
+            'PATCH',
+            `/api/servers/${server.id}/members/${member.id}`,
+            {
+                nickname: 'Seedling',
+            },
+        );
+        expect(byOwner.body.nickname).toBe('Seedling');
+
+        const cleared = await call<Member>(
+            member,
+            'PATCH',
+            `/api/servers/${server.id}/members/me`,
+            {
+                nickname: '',
+            },
+        );
+        expect(cleared.body.nickname).toBeNull();
+
+        expect(
+            (await call(member, 'PATCH', `/api/servers/${server.id}/members/me`, {})).status,
+        ).toBe(400);
+    });
+
+    it('broadcasts nickname changes', async () => {
+        const { owner, member, server } = await serverWithMember();
+        const ownerSocket = await openSocket(t, owner.token);
+        const seen = ownerSocket.next('member:upserted');
+        await call(member, 'PATCH', `/api/servers/${server.id}/members/me`, { nickname: 'Sprout' });
+        expect(await seen).toMatchObject({ serverId: server.id, member: { nickname: 'Sprout' } });
+        ownerSocket.socket.close();
+    });
+});

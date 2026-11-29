@@ -109,7 +109,21 @@ export const createInviteInput = z.object({
 });
 export type CreateInviteInput = z.input<typeof createInviteInput>;
 
-export const updateMemberInput = z.object({ role: z.enum(['admin', 'member']) });
+export const updateMemberInput = z
+    .object({
+        role: z.enum(['admin', 'member']).optional(),
+        nickname: z
+            .string()
+            .trim()
+            .max(32)
+            .nullable()
+            .optional()
+            .transform((n) => (n === '' ? null : n)),
+    })
+    .refine((m) => m.role !== undefined || m.nickname !== undefined, {
+        message: 'Nothing to update',
+    });
+export type UpdateMemberInput = z.input<typeof updateMemberInput>;
 
 export function parseInviteCode(input: string): string | null {
     const trimmed = input.trim();

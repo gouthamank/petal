@@ -149,14 +149,14 @@ export function registerServerRoutes(
 
     http.patch<MemberParams>('/api/servers/:serverId/members/:userId', async (request) => {
         const me = await user(request);
-        const { serverId, userId } = request.params;
-        const member = await servers.setRole(
-            serverId,
-            me.id,
-            userId,
-            parseBody(updateMemberInput, request.body).role,
-        );
-        realtime.toServer(serverId).emit('member:upserted', { serverId, member });
+        const { serverId } = request.params;
+        const userId = request.params.userId === 'me' ? me.id : request.params.userId;
+        const input = parseBody(updateMemberInput, request.body);
+        let member = input.role ? await servers.setRole(serverId, me.id, userId, input.role) : null;
+        if (input.nickname !== undefined) {
+            member = await servers.setNickname(serverId, me.id, userId, input.nickname);
+        }
+        realtime.toServer(serverId).emit('member:upserted', { serverId, member: member! });
         return member;
     });
 

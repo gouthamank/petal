@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Crown, MoreHorizontal, Shield, ShieldOff, UserMinus } from 'lucide-react';
+import { Crown, MoreHorizontal, Shield, ShieldOff, SquarePen, UserMinus } from 'lucide-react';
 import { can, outranks, type Member, type MemberRole } from '@petal/protocol';
 import { Avatar, IconButton, Menu, MenuContent, MenuItem, MenuTrigger } from '@petal/ui';
 import { errorMessage } from '../../lib/errors';
@@ -7,6 +8,7 @@ import { membersQuery } from '../../lib/queries';
 import { useServices } from '../../lib/services';
 import { toast } from '../../lib/toast';
 import { useMe } from '../shell/useMe';
+import { NicknameDialog } from './dialogs/NicknameDialog';
 import { useServer } from './useServer';
 
 const groups: Array<{ role: MemberRole; label: string }> = [
@@ -20,6 +22,7 @@ export function MemberList() {
     const { server, role } = useServer();
     const me = useMe();
     const { data: members = [] } = useQuery(membersQuery(api, server.id));
+    const [renaming, setRenaming] = useState<Member | null>(null);
 
     const act = async (fn: () => Promise<unknown>) => {
         try {
@@ -32,6 +35,17 @@ export function MemberList() {
     const actions = (member: Member) => {
         if (member.userId === me.id) return null;
         const items = [];
+        if (can(role, 'member:nickname') && outranks(role, member.role)) {
+            items.push(
+                <MenuItem
+                    key="nickname"
+                    icon={<SquarePen size={15} />}
+                    onSelect={() => setRenaming(member)}
+                >
+                    Change nickname
+                </MenuItem>,
+            );
+        }
         if (can(role, 'member:role') && member.role !== 'owner') {
             const next = member.role === 'admin' ? 'member' : 'admin';
             items.push(
@@ -102,7 +116,10 @@ export function MemberList() {
                                     src={api.assetUrl(member.image)}
                                     size={30}
                                 />
-                                <span className="flex-1 truncate text-sm">
+                                <span
+                                    className="flex-1 truncate text-sm"
+                                    title={member.nickname ? member.name : undefined}
+                                >
                                     {member.nickname ?? member.name}
                                     {member.userId === me.id && (
                                         <span className="text-muted"> (you)</span>
@@ -117,6 +134,15 @@ export function MemberList() {
                     </section>
                 );
             })}
+            {renaming && (
+                <NicknameDialog
+                    open
+                    onOpenChange={(open) => !open && setRenaming(null)}
+                    serverId={server.id}
+                    member={renaming}
+                    self={false}
+                />
+            )}
         </aside>
     );
 }

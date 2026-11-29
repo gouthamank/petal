@@ -101,3 +101,16 @@ it('leaves the server view when the user is removed', async () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(await screen.findByText('You were removed from Garden')).toBeInTheDocument();
 });
+
+it('shows nicknames with the real name as a hint', async () => {
+    const router = setup('member');
+    await screen.findByRole('heading', { name: 'general' });
+    act(() =>
+        sockets.at(-1)!.fire('member:upserted', {
+            serverId: 's1',
+            member: { ...member('owner', 'Olive', 'owner'), nickname: 'Gardener' },
+        }),
+    );
+    expect(await screen.findByText('Gardener')).toHaveAttribute('title', 'Olive');
+    expect(router.state.location.pathname).toBe('/servers/s1/c1');
+});

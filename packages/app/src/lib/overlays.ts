@@ -1,0 +1,7 @@
+import { createStore } from './store';
+
+export type Overlay = 'palette' | 'keys' | 'create-server' | 'join-server' | null;
+
+export const overlay = createStore<Overlay>(null);
+export const openOverlay = (o: Overlay) => overlay.set(o);
+export const closeOverlay = () => overlay.set(null);

@@ -17,42 +17,22 @@ import {
     verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import {
-    ChevronDown,
-    Hash,
-    LogOut,
-    Plus,
-    Settings,
-    SquarePen,
-    Trash2,
-    UserPlus,
-    Volume2,
-} from 'lucide-react';
 import { can, type Channel, type ChannelType, type ServerDetail } from '@petal/protocol';
-import {
-    cn,
-    IconButton,
-    Menu,
-    MenuContent,
-    MenuItem,
-    MenuSeparator,
-    MenuTrigger,
-    Tooltip,
-} from '@petal/ui';
+import { cn, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@petal/ui';
 import { moveChannel } from '../../lib/channels';
 import { errorMessage } from '../../lib/errors';
 import { keys, membersQuery } from '../../lib/queries';
 import { useServices } from '../../lib/services';
-import { toast } from '../../lib/toast';
-import { Sidebar } from '../shell/Sidebar';
+import { flash } from '../../lib/status';
+import { CreateChannelDialog } from '../servers/dialogs/CreateChannelDialog';
+import { EditChannelDialog } from '../servers/dialogs/EditChannelDialog';
+import { InviteDialog } from '../servers/dialogs/InviteDialog';
+import { LeaveServerDialog } from '../servers/dialogs/LeaveServerDialog';
+import { NicknameDialog } from '../servers/dialogs/NicknameDialog';
+import { ServerSettingsDialog } from '../servers/dialogs/ServerSettingsDialog';
+import { useServer } from '../servers/useServer';
 import { useMe } from '../shell/useMe';
-import { CreateChannelDialog } from './dialogs/CreateChannelDialog';
-import { EditChannelDialog } from './dialogs/EditChannelDialog';
-import { InviteDialog } from './dialogs/InviteDialog';
-import { LeaveServerDialog } from './dialogs/LeaveServerDialog';
-import { NicknameDialog } from './dialogs/NicknameDialog';
-import { ServerSettingsDialog } from './dialogs/ServerSettingsDialog';
-import { useServer } from './useServer';
+import { activeRowClass, rowClass, SectionHead } from './NavPane';
 
 type DialogState =
     | { kind: 'invite' }
@@ -63,7 +43,7 @@ type DialogState =
     | { kind: 'edit-channel'; channel: Channel }
     | null;
 
-export function ServerSidebar() {
+export function ServerNav() {
     const { api, queryClient } = useServices();
     const { server, role, channels } = useServer();
     const me = useMe();
@@ -105,61 +85,50 @@ export function ServerSidebar() {
             });
         } catch (err) {
             queryClient.setQueryData(key, previous);
-            toast(errorMessage(err), 'error');
+            flash(errorMessage(err), 'error');
         }
     };
 
-    const header = (
+    const serverMenu = (
         <Menu>
-            <MenuTrigger className="flex h-full w-full items-center justify-between px-4 text-sm font-semibold outline-none hover:bg-surface-2 data-[state=open]:bg-surface-2">
-                <span className="truncate">{server.name}</span>
-                <ChevronDown size={16} className="shrink-0 text-muted" />
+            <MenuTrigger asChild>
+                <IconButton label="Server menu">⋯</IconButton>
             </MenuTrigger>
-            <MenuContent className="w-56">
-                <MenuItem
-                    icon={<UserPlus size={15} />}
-                    onSelect={() => setDialog({ kind: 'invite' })}
-                >
-                    Invite people
+            <MenuContent align="end">
+                <MenuItem icon="+" onSelect={() => setDialog({ kind: 'invite' })}>
+                    invite people
                 </MenuItem>
-                <MenuItem
-                    icon={<SquarePen size={15} />}
-                    onSelect={() => setDialog({ kind: 'profile' })}
-                >
-                    Edit server profile
+                <MenuItem icon="✎" onSelect={() => setDialog({ kind: 'profile' })}>
+                    edit server profile
                 </MenuItem>
                 {can(role, 'server:manage') && (
                     <MenuItem
-                        icon={<Settings size={15} />}
+                        icon="⚙"
                         onSelect={() => setDialog({ kind: 'settings', tab: 'general' })}
                     >
-                        Server settings
+                        server settings
                     </MenuItem>
                 )}
                 {manage && (
                     <MenuItem
-                        icon={<Plus size={15} />}
+                        icon="#"
                         onSelect={() => setDialog({ kind: 'create-channel', type: 'text' })}
                     >
-                        Create channel
+                        create channel
                     </MenuItem>
                 )}
                 <MenuSeparator />
                 {role === 'owner' ? (
                     <MenuItem
                         tone="danger"
-                        icon={<Trash2 size={15} />}
+                        icon="✗"
                         onSelect={() => setDialog({ kind: 'settings', tab: 'danger' })}
                     >
-                        Delete server
+                        delete server
                     </MenuItem>
                 ) : (
-                    <MenuItem
-                        tone="danger"
-                        icon={<LogOut size={15} />}
-                        onSelect={() => setDialog({ kind: 'leave' })}
-                    >
-                        Leave server
+                    <MenuItem tone="danger" icon="←" onSelect={() => setDialog({ kind: 'leave' })}>
+                        leave server
                     </MenuItem>
                 )}
             </MenuContent>
@@ -169,7 +138,7 @@ export function ServerSidebar() {
     const section = (type: ChannelType, label: string) => {
         const list = channels.filter((c) => c.type === type);
         const items = list.map((channel) => (
-            <ChannelLink
+            <ChannelRow
                 key={channel.id}
                 channel={channel}
                 sortable={manage}
@@ -177,23 +146,21 @@ export function ServerSidebar() {
             />
         ));
         return (
-            <div className="mb-4">
-                <div className="group flex items-center justify-between px-2 pb-1">
-                    <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                        {label}
-                    </span>
-                    {manage && (
-                        <Tooltip content={`Create ${type} channel`}>
+            <>
+                <SectionHead
+                    aside={
+                        manage && (
                             <IconButton
                                 label={`Create ${type} channel`}
-                                className="h-5 w-5"
                                 onClick={() => setDialog({ kind: 'create-channel', type })}
                             >
-                                <Plus size={14} />
+                                +
                             </IconButton>
-                        </Tooltip>
-                    )}
-                </div>
+                        )
+                    }
+                >
+                    {label}
+                </SectionHead>
                 {manage ? (
                     <DndContext
                         sensors={sensors}
@@ -204,20 +171,23 @@ export function ServerSidebar() {
                             items={list.map((c) => c.id)}
                             strategy={verticalListSortingStrategy}
                         >
-                            <div className="flex flex-col gap-0.5">{items}</div>
+                            {items}
                         </SortableContext>
                     </DndContext>
                 ) : (
-                    <div className="flex flex-col gap-0.5">{items}</div>
+                    items
                 )}
-            </div>
+            </>
         );
     };
 
     return (
-        <Sidebar header={header}>
-            {section('text', 'Text channels')}
-            {section('voice', 'Voice channels')}
+        <>
+            <SectionHead aside={serverMenu}>
+                <span className="font-bold text-fg">{server.name}</span>
+            </SectionHead>
+            {section('text', 'text')}
+            {section('voice', 'voice')}
 
             <InviteDialog
                 open={dialog?.kind === 'invite'}
@@ -246,11 +216,11 @@ export function ServerSidebar() {
             {dialog?.kind === 'edit-channel' && (
                 <EditChannelDialog open onOpenChange={close} channel={dialog.channel} />
             )}
-        </Sidebar>
+        </>
     );
 }
 
-function ChannelLink({
+function ChannelRow({
     channel,
     sortable,
     onEdit,
@@ -263,12 +233,11 @@ function ChannelLink({
         id: channel.id,
         disabled: !sortable,
     });
-    const Icon = channel.type === 'text' ? Hash : Volume2;
     return (
         <div
             ref={setNodeRef}
             style={{ transform: CSS.Translate.toString(transform), transition }}
-            className={cn('relative', isDragging && 'z-10 opacity-80')}
+            className={cn('relative', isDragging && 'z-10')}
             {...(sortable ? { ...attributes, ...listeners } : {})}
             aria-roledescription={sortable ? 'sortable channel' : undefined}
         >
@@ -276,12 +245,12 @@ function ChannelLink({
                 to="/servers/$serverId/$channelId"
                 params={{ serverId: channel.serverId, channelId: channel.id }}
                 className={cn(
-                    'group flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:bg-surface-2 hover:text-ink',
-                    isDragging && 'bg-surface-2 shadow-md',
+                    rowClass,
+                    isDragging && 'bg-select text-fg outline outline-1 outline-accent',
                 )}
-                activeProps={{ className: 'bg-surface-2 !text-ink font-medium' }}
+                activeProps={{ className: activeRowClass }}
             >
-                <Icon size={16} className="shrink-0 opacity-70" />
+                <span className="w-[1ch] text-accent">{channel.type === 'text' ? '#' : '♪'}</span>
                 <span className="flex-1 truncate">{channel.name}</span>
                 {sortable && (
                     <span
@@ -301,9 +270,9 @@ function ChannelLink({
                                 onEdit();
                             }
                         }}
-                        className="rounded p-0.5 opacity-0 group-hover:opacity-100 hover:text-ink focus:opacity-100"
+                        className="px-[0.5ch] text-dim opacity-0 group-hover:opacity-100 hover:text-fg focus:opacity-100"
                     >
-                        <Settings size={14} />
+                        ⚙
                     </span>
                 )}
             </Link>

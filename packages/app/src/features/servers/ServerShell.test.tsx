@@ -1,9 +1,11 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { vi } from 'vitest';
+import { afterEach, describe, vi } from 'vitest';
 import type { Channel, Member, MemberRole, ServerDetail } from '@petal/protocol';
 import { Root } from '../../Root';
 import { createAppRouter } from '../../router';
+import { updatePrefs } from '../../lib/prefs';
 import { createServices } from '../../lib/services';
 import { ada, fakeApi, fakeAuth, platform, sockets } from '../../test/fakes';
 
@@ -90,7 +92,7 @@ it('applies realtime channel and member events to the cache', async () => {
         socket.fire('member:upserted', { serverId: 's1', member: member('u1', 'Ada', 'admin') }),
     );
     expect(await screen.findByRole('button', { name: 'Create text channel' })).toBeInTheDocument();
-    const admins = screen.getByText(/Admins/).closest('section')!;
+    const admins = screen.getByText(/admins/).closest('section')!;
     expect(within(admins).getByText('Ada')).toBeInTheDocument();
 });
 
@@ -99,7 +101,7 @@ it('leaves the server view when the user is removed', async () => {
     await screen.findByRole('heading', { name: 'general' });
     act(() => sockets.at(-1)!.fire('server:removed', { serverId: 's1', reason: 'kicked' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-    expect(await screen.findByText('You were removed from Garden')).toBeInTheDocument();
+    expect(await screen.findByText('you were removed from Garden')).toBeInTheDocument();
 });
 
 it('shows nicknames with the real name as a hint', async () => {
@@ -113,4 +115,33 @@ it('shows nicknames with the real name as a hint', async () => {
     );
     expect(await screen.findByText('Gardener')).toHaveAttribute('title', 'Olive');
     expect(router.state.location.pathname).toBe('/servers/s1/c1');
+});
+
+describe('keyboard', () => {
+    afterEach(() => updatePrefs({ vimKeys: false }));
+
+    it('jumps to a channel from the ctrl+k palette', async () => {
+        const router = setup('member');
+        await screen.findByRole('heading', { name: 'general' });
+        const user = userEvent.setup();
+        await user.keyboard('{Control>}k{/Control}');
+        await user.type(await screen.findByRole('textbox', { name: 'Jump to' }), 'lounge{Enter}');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
+    });
+
+    it('moves between channels with alt+arrows', async () => {
+        const router = setup('member');
+        await screen.findByRole('heading', { name: 'general' });
+        await userEvent.setup().keyboard('{Alt>}{ArrowDown}{/Alt}');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
+    });
+
+    it('supports j/k and shows the mode when vim keys are on', async () => {
+        updatePrefs({ vimKeys: true });
+        const router = setup('member');
+        await screen.findByRole('heading', { name: 'general' });
+        expect(screen.getByText('NORMAL')).toBeInTheDocument();
+        await userEvent.setup().keyboard('j');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
+    });
 });

@@ -1,22 +1,56 @@
 import { Outlet } from '@tanstack/react-router';
 import { TooltipProvider } from '@petal/ui';
+import { closeOverlay, overlay } from '../../lib/overlays';
 import { RealtimeProvider } from '../../lib/realtime';
-import { ServerRail } from './ServerRail';
-import { Toaster } from './Toaster';
+import { useServices } from '../../lib/services';
+import { NavPane } from '../nav/NavPane';
+import { CreateServerDialog } from '../servers/dialogs/CreateServerDialog';
+import { CommandPalette } from './CommandPalette';
+import { KeysHelp } from './KeysHelp';
+import { StatusLine } from './StatusLine';
 import { useMe } from './useMe';
+import { useShortcuts } from './useShortcuts';
+
+function Shortcuts() {
+    useShortcuts();
+    return null;
+}
+
+function ServerDialogs() {
+    const current = overlay.use();
+    return (
+        <CreateServerDialog
+            open={current === 'create-server' || current === 'join-server'}
+            initialStep={current === 'join-server' ? 'join' : 'choose'}
+            onOpenChange={(open) => !open && closeOverlay()}
+        />
+    );
+}
 
 export function AppLayout() {
     const me = useMe();
+    const { platform } = useServices();
     return (
         <RealtimeProvider meId={me.id}>
             <TooltipProvider>
-                <div className="flex h-screen overflow-hidden">
-                    <ServerRail />
-                    <div className="flex min-w-0 flex-1">
-                        <Outlet />
+                <div className="flex h-screen flex-col overflow-hidden">
+                    {platform.kind === 'desktop' && platform.os === 'mac' && (
+                        <div className="h-7 shrink-0 border-b border-line text-center leading-7 text-dim">
+                            <span className="text-accent">✿</span> petal
+                        </div>
+                    )}
+                    <div className="flex min-h-0 flex-1">
+                        <NavPane />
+                        <div className="flex min-w-0 flex-1">
+                            <Outlet />
+                        </div>
                     </div>
+                    <StatusLine />
                 </div>
-                <Toaster />
+                <Shortcuts />
+                <CommandPalette />
+                <KeysHelp />
+                <ServerDialogs />
             </TooltipProvider>
         </RealtimeProvider>
     );

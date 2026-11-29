@@ -3,8 +3,13 @@ import { useParams } from '@tanstack/react-router';
 import { serverQuery } from '../../lib/queries';
 import { useServices } from '../../lib/services';
 
+export function useServerId(): string {
+    const { serverId } = useParams({ strict: false });
+    if (!serverId) throw new Error('useServer used outside a server route');
+    return serverId;
+}
+
 export function useServer() {
     const { api } = useServices();
-    const { serverId } = useParams({ from: '/app/servers/$serverId' });
-    return useSuspenseQuery(serverQuery(api, serverId)).data;
+    return useSuspenseQuery(serverQuery(api, useServerId())).data;
 }

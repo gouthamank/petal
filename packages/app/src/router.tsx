@@ -15,13 +15,12 @@ import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
 import { SignInPage } from './features/auth/SignInPage';
 import { SignUpPage } from './features/auth/SignUpPage';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
-import { HomeLayout } from './features/home/HomeLayout';
 import { HomePage } from './features/home/HomePage';
 import { InvitePage } from './features/invite/InvitePage';
 import { ChannelPage } from './features/servers/ChannelPage';
 import { ServerIndexPage } from './features/servers/ServerIndexPage';
 import { ServerLayout } from './features/servers/ServerLayout';
-import { ProfilePage } from './features/settings/ProfilePage';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { AppLayout } from './features/shell/AppLayout';
 import { meQuery, serverQuery, serversQuery } from './lib/queries';
 import type { Services } from './lib/services';
@@ -99,14 +98,8 @@ export const appRoute = createRoute({
     loader: ({ context }) => context.queryClient.ensureQueryData(serversQuery(context.api)),
 });
 
-const homeLayoutRoute = createRoute({
-    getParentRoute: () => appRoute,
-    id: 'home',
-    component: HomeLayout,
-});
-
 const homeRoute = createRoute({
-    getParentRoute: () => homeLayoutRoute,
+    getParentRoute: () => appRoute,
     path: '/',
     component: HomePage,
 });
@@ -150,17 +143,18 @@ export const inviteRoute = createRoute({
     component: InvitePage,
 });
 
-const profileRoute = createRoute({
-    getParentRoute: () => homeLayoutRoute,
-    path: '/settings/profile',
-    component: ProfilePage,
+const settingsRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: '/settings',
+    component: SettingsPage,
 });
 
 const routeTree = rootRoute.addChildren([
     guestRoute.addChildren([signInRoute, signUpRoute, verifyEmailRoute, forgotPasswordRoute]),
     publicRoute.addChildren([resetPasswordRoute, inviteRoute]),
     appRoute.addChildren([
-        homeLayoutRoute.addChildren([homeRoute, profileRoute]),
+        homeRoute,
+        settingsRoute,
         serverRoute.addChildren([serverIndexRoute, channelRoute]),
     ]),
 ]);

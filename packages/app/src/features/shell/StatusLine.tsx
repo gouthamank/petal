@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useParams, useRouterState } from '@tanstack/react-router';
+import { cn } from '@petal/ui';
+import { prefs } from '../../lib/prefs';
+import { serverQuery } from '../../lib/queries';
+import { useRealtime } from '../../lib/realtime';
+import { useServices } from '../../lib/services';
+import { status } from '../../lib/status';
+import { isTyping } from './useShortcuts';
+import { useMe } from './useMe';
+
+function useInsertMode() {
+    const [insert, setInsert] = useState(() => isTyping(document.activeElement));
+    useEffect(() => {
+        const update = () => setInsert(isTyping(document.activeElement));
+        const later = () => setTimeout(update, 0);
+        window.addEventListener('focusin', update);
+        window.addEventListener('focusout', later);
+        return () => {
+            window.removeEventListener('focusin', update);
+            window.removeEventListener('focusout', later);
+        };
+    }, []);
+    return insert;
+}
+
+function Location() {
+    const { api } = useServices();
+    const { serverId, channelId } = useParams({ strict: false });
+    const path = useRouterState({ select: (s) => s.location.pathname });
+    const detail = useQuery({ ...serverQuery(api, serverId ?? ''), enabled: !!serverId }).data;
+    if (!serverId) return <>{path.startsWith('/settings') ? 'settings' : 'home'}</>;
+    const channel = detail?.channels.find((c) => c.id === channelId);
+    return (
+        <>
+            {detail?.server.name ?? '…'}
+            {channel && (
+                <>
+                    {' '}
+                    <span className="text-dim">›</span> {channel.type === 'text' ? '#' : '♪ '}
+                    {channel.name}
+                </>
+            )}
+        </>
+    );
+}
+
+export function StatusLine() {
+    const me = useMe();
+    const { state } = useRealtime();
+    const message = status.use();
+    const vim = prefs.use().vimKeys;
+    const insert = useInsertMode();
+
+    return (
+        <footer
+            className="flex shrink-0 overflow-hidden border-t border-line whitespace-nowrap"
+            aria-label="Status"
+        >
+            {vim && (
+                <span className="bg-accent px-[1ch] font-bold text-accent-ink">
+                    {insert ? 'INSERT' : 'NORMAL'}
+                </span>
+            )}
+            <span className="border-r border-line px-[1ch]">
+                <Location />
+            </span>
+            <span
+                role="status"
+                className={cn(
+                    'min-w-0 flex-1 truncate px-[1ch]',
+                    !message && 'text-dim',
+                    message?.tone === 'error' && 'text-err',
+                    message?.tone === 'success' && 'text-ok',
+                )}
+            >
+                {message?.text ?? 'ready'}
+            </span>
+            <span className="border-l border-line px-[1ch]">
+                <span
+                    className={
+                        state === 'online'
+                            ? 'text-ok'
+                            : state === 'offline'
+                              ? 'text-err'
+                              : 'text-dim'
+                    }
+                >
+                    {state === 'online' ? '●' : '○'}
+                </span>{' '}
+                {state === 'online'
+                    ? 'connected'
+                    : state === 'offline'
+                      ? 'reconnecting'
+                      : 'connecting'}
+            </span>
+            <span className="border-l border-line px-[1ch] text-accent">{me.name}</span>
+        </footer>
+    );
+}

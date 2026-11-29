@@ -1,0 +1,161 @@
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import type { ServerDetail, ServerSummary } from '@petal/protocol';
+import { cn, Dialog } from '@petal/ui';
+import { closeOverlay, openOverlay, overlay } from '../../lib/overlays';
+import { serversQuery } from '../../lib/queries';
+import { useServices } from '../../lib/services';
+
+interface Entry {
+    key: string;
+    label: string;
+    where: string;
+    run(): void;
+}
+
+export function CommandPalette() {
+    const { api, queryClient } = useServices();
+    const navigate = useNavigate();
+    const open = overlay.use() === 'palette';
+    const servers = useQuery(serversQuery(api)).data ?? [];
+    const [query, setQuery] = useState('');
+    const [sel, setSel] = useState(0);
+
+    useEffect(() => {
+        if (open) {
+            setQuery('');
+            setSel(0);
+        }
+    }, [open]);
+
+    const entries = useMemo<Entry[]>(() => {
+        if (!open) return [];
+        const go = (fn: () => void) => () => {
+            closeOverlay();
+            fn();
+        };
+        const list: Entry[] = [
+            {
+                key: 'home',
+                label: '~ home',
+                where: 'petal',
+                run: go(() => void navigate({ to: '/' })),
+            },
+            {
+                key: 'settings',
+                label: '⚙ settings',
+                where: 'petal',
+                run: go(() => void navigate({ to: '/settings' })),
+            },
+            {
+                key: 'create',
+                label: '+ create a server',
+                where: 'action',
+                run: () => openOverlay('create-server'),
+            },
+            {
+                key: 'join',
+                label: '+ join with an invite',
+                where: 'action',
+                run: () => openOverlay('join-server'),
+            },
+        ];
+        for (const s of servers as ServerSummary[]) {
+            list.push({
+                key: `s:${s.id}`,
+                label: s.name,
+                where: 'server',
+                run: go(
+                    () => void navigate({ to: '/servers/$serverId', params: { serverId: s.id } }),
+                ),
+            });
+            const detail = queryClient.getQueryData<ServerDetail>(['server', s.id]);
+            for (const c of detail?.channels ?? []) {
+                list.push({
+                    key: `c:${c.id}`,
+                    label: `${c.type === 'text' ? '#' : '♪ '}${c.name}`,
+                    where: s.name,
+                    run: go(
+                        () =>
+                            void navigate({
+                                to: '/servers/$serverId/$channelId',
+                                params: { serverId: s.id, channelId: c.id },
+                            }),
+                    ),
+                });
+            }
+        }
+        return list;
+    }, [open, servers, queryClient, navigate]);
+
+    const q = query.trim().toLowerCase();
+    const matches = q
+        ? entries.filter((e) =>
+              `${e.label} ${e.where}`
+                  .toLowerCase()
+                  .replace(/[#♪~⚙+]/g, '')
+                  .includes(q),
+          )
+        : entries;
+    const current = Math.min(sel, Math.max(0, matches.length - 1));
+
+    const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (matches.length)
+                setSel(
+                    (current + (e.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length,
+                );
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            matches[current]?.run();
+        }
+    };
+
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(o) => !o && closeOverlay()}
+            title="jump to"
+            className="top-[30%]"
+        >
+            <div className="flex gap-[1ch] rounded-box border border-line px-[1ch] py-1 focus-within:border-accent">
+                <span className="font-bold text-accent">›</span>
+                <input
+                    autoFocus
+                    aria-label="Jump to"
+                    value={query}
+                    onChange={(e) => {
+                        setQuery(e.target.value);
+                        setSel(0);
+                    }}
+                    onKeyDown={onKey}
+                    placeholder="server, channel or setting"
+                    className="flex-1 bg-transparent caret-accent outline-none placeholder:text-dim"
+                />
+            </div>
+            <ul role="listbox" aria-label="Results" className="max-h-[40vh] overflow-y-auto">
+                {matches.map((e, i) => (
+                    <li
+                        key={e.key}
+                        role="option"
+                        aria-selected={i === current}
+                        onMouseEnter={() => setSel(i)}
+                        onClick={() => e.run()}
+                        className={cn(
+                            'flex cursor-default gap-[1ch] px-[1ch]',
+                            i === current && 'bg-select',
+                        )}
+                    >
+                        <span className="w-[1ch] text-accent">{i === current ? '›' : ''}</span>
+                        <span className="truncate">{e.label}</span>
+                        <span className="ml-auto shrink-0 text-dim">{e.where}</span>
+                    </li>
+                ))}
+                {!matches.length && <li className="px-[1ch] text-dim">no matches</li>}
+            </ul>
+            <p className="text-dim">↑↓ choose · enter open · esc close</p>
+        </Dialog>
+    );
+}

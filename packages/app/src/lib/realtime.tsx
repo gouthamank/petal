@@ -5,7 +5,7 @@ import { sortChannels, upsertBy } from './channels';
 import { keys } from './queries';
 import { useServices } from './services';
 import { createSocket, type PetalSocket } from './socket';
-import { toast } from './toast';
+import { flash } from './status';
 
 export type ConnectionState = 'connecting' | 'online' | 'offline';
 
@@ -17,9 +17,9 @@ interface RealtimeValue {
 const RealtimeContext = createContext<RealtimeValue>({ socket: null, state: 'connecting' });
 
 const removalText = {
-    left: 'You left',
-    kicked: 'You were removed from',
-    deleted: 'The server was deleted:',
+    left: 'you left',
+    kicked: 'you were removed from',
+    deleted: 'server deleted:',
 };
 
 export function RealtimeProvider({ meId, children }: { meId: string; children: ReactNode }) {
@@ -66,7 +66,7 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             qc.removeQueries({ queryKey: keys.members(serverId) });
             if (params().serverId === serverId) {
                 void router.navigate({ to: '/' });
-                if (reason !== 'left' && name) toast(`${removalText[reason]} ${name}`);
+                if (reason !== 'left' && name) flash(`${removalText[reason]} ${name}`, 'error');
             }
         });
 

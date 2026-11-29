@@ -8,6 +8,19 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: petal
+          POSTGRES_PASSWORD: petal
+          POSTGRES_DB: petal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U petal"
+          --health-interval 2s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

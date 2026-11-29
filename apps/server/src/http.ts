@@ -1,0 +1,29 @@
+import type { IncomingHttpHeaders } from 'node:http';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Auth, AuthUser } from './auth';
+import { AppError } from './errors';
+
+export function toWebHeaders(source: IncomingHttpHeaders): Headers {
+    const headers = new Headers();
+    for (const [key, value] of Object.entries(source)) {
+        if (value === undefined) continue;
+        for (const v of Array.isArray(value) ? value : [value]) headers.append(key, v);
+    }
+    return headers;
+}
+
+export async function sendWebResponse(reply: FastifyReply, response: Response): Promise<void> {
+    reply.status(response.status);
+    response.headers.forEach((value, key) => {
+        if (key !== 'set-cookie') reply.header(key, value);
+    });
+    const cookies = response.headers.getSetCookie();
+    if (cookies.length) reply.header('set-cookie', cookies);
+    reply.send(response.body ? Buffer.from(await response.arrayBuffer()) : null);
+}
+
+export async function requireUser(auth: Auth, request: FastifyRequest): Promise<AuthUser> {
+    const session = await auth.api.getSession({ headers: toWebHeaders(request.headers) });
+    if (!session) throw new AppError('UNAUTHORIZED', 'Sign in required');
+    return session.user;
+}

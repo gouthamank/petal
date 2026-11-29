@@ -1,0 +1,69 @@
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { sql } from 'drizzle-orm';
+import { buildApp, type App } from '../src/app';
+import { loadEnv } from '../src/env';
+import type { Mail } from '../src/services/mailer';
+import { TEST_DATABASE_URL } from './global-setup';
+
+export interface TestApp {
+    app: App;
+    mails: Mail[];
+    url: string;
+    close(): Promise<void>;
+    reset(): Promise<void>;
+}
+
+export async function createTestApp(): Promise<TestApp> {
+    const mails: Mail[] = [];
+    const env = loadEnv({
+        NODE_ENV: 'test',
+        DATABASE_URL: TEST_DATABASE_URL,
+        BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret!!',
+        STORAGE_DIR: await mkdtemp(join(tmpdir(), 'petal-storage-')),
+    });
+    const app = await buildApp(env, { mailer: { send: async (m) => void mails.push(m) } });
+    await app.http.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = app.http.server.address() as AddressInfo;
+    return {
+        app,
+        mails,
+        url: `http://127.0.0.1:${port}`,
+        close: () => app.http.close(),
+        async reset() {
+            mails.length = 0;
+            await app.db.execute(sql`TRUNCATE "user", "verification" CASCADE`);
+        },
+    };
+}
+
+export const linkIn = (mail: Mail) => {
+    const match = mail.text.match(/https?:\/\/\S+/);
+    if (!match) throw new Error(`No link in mail: ${mail.text}`);
+    const url = new URL(match[0]);
+    return url.pathname + url.search;
+};
+
+export async function signUpVerified(
+    t: TestApp,
+    email = 'ada@example.com',
+    password = 'correct-horse',
+) {
+    await t.app.http.inject({
+        method: 'POST',
+        url: '/api/auth/sign-up/email',
+        payload: { email, password, name: 'Ada' },
+    });
+    const mail = t.mails.find((m) => m.to === email);
+    await t.app.http.inject({ method: 'GET', url: linkIn(mail!) });
+    const res = await t.app.http.inject({
+        method: 'POST',
+        url: '/api/auth/sign-in/email',
+        payload: { email, password },
+    });
+    const token = res.headers['set-auth-token'];
+    if (typeof token !== 'string') throw new Error(`Sign-in failed: ${res.statusCode} ${res.body}`);
+    return token;
+}

@@ -1,4 +1,4 @@
-import type { Socket } from 'socket.io';
+import type { Server, Socket } from 'socket.io';
 import {
     ackErr,
     ackOk,
@@ -11,7 +11,12 @@ import {
 import type { z } from 'zod';
 import { AppError } from '../errors';
 
-export type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
+export interface SocketData {
+    user: { id: string; name: string };
+}
+
+export type AppServer = Server<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
+export type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
 
 type ParsedInput<E extends ClientEventName> = z.output<(typeof clientEvents)[E]['input']>;
 

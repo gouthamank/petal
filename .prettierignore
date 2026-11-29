@@ -11,3 +11,4 @@ DEPLOY.md
 GHCR.md
 .claude
 docker-compose.yml
+apps/server/drizzle

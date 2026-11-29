@@ -1,29 +1,76 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
 import { Server } from 'socket.io';
-import type { ClientToServerEvents, ServerToClientEvents } from '@petal/protocol';
+import type { ApiErrorBody } from '@petal/protocol';
+import { createAuth, type Auth } from './auth';
+import { createDb, type Db } from './db';
 import type { Env } from './env';
+import { AppError, httpStatus } from './errors';
+import { registerAuthRoutes } from './routes/auth';
+import { registerMeRoutes } from './routes/me';
+import { createSmtpMailer, type Mailer } from './services/mailer';
+import { createLocalStorage, type Storage } from './services/storage';
 import { registerSocketHandlers, SERVER_VERSION } from './socket';
+import type { AppServer } from './socket/register';
 
 export interface App {
     http: FastifyInstance;
-    io: Server<ClientToServerEvents, ServerToClientEvents>;
+    io: AppServer;
+    auth: Auth;
+    db: Db;
 }
 
-export async function buildApp(env: Env): Promise<App> {
-    const http = Fastify({ logger: process.env.NODE_ENV !== 'test' });
-    await http.register(cors, { origin: env.CORS_ORIGINS, credentials: true });
+export interface AppOverrides {
+    mailer?: Mailer;
+    storage?: Storage;
+}
+
+export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<App> {
+    const database = createDb(env.DATABASE_URL);
+    await database.migrate();
+
+    const mailer = overrides.mailer ?? createSmtpMailer(env.SMTP_URL, env.MAIL_FROM);
+    const storage = overrides.storage ?? createLocalStorage(env.STORAGE_DIR);
+    const auth = createAuth(env, database.db, mailer);
+
+    const http = Fastify({ logger: env.NODE_ENV !== 'test' });
+    await http.register(cors, {
+        origin: env.CORS_ORIGINS,
+        credentials: true,
+        methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+        exposedHeaders: ['set-auth-token'],
+    });
+    await http.register(multipart);
+
+    http.setErrorHandler((err, request, reply) => {
+        const body = (code: ApiErrorBody['error']['code'], message: string): ApiErrorBody => ({
+            error: { code, message },
+        });
+        if (err instanceof AppError) {
+            return reply.status(httpStatus[err.code]).send(body(err.code, err.message));
+        }
+        const status = (err as { statusCode?: number }).statusCode;
+        if (status && status < 500) {
+            return reply.status(status).send(body('BAD_REQUEST', (err as Error).message));
+        }
+        request.log.error(err);
+        return reply.status(500).send(body('INTERNAL', 'Internal error'));
+    });
 
     http.get('/api/health', async () => ({ ok: true, version: SERVER_VERSION }));
+    registerAuthRoutes(http, auth, env);
+    registerMeRoutes(http, auth, storage);
 
-    const io = new Server<ClientToServerEvents, ServerToClientEvents>(http.server, {
+    const io: AppServer = new Server(http.server, {
         cors: { origin: env.CORS_ORIGINS, credentials: true },
     });
-    registerSocketHandlers(io);
+    registerSocketHandlers(io, auth);
 
     http.addHook('onClose', async () => {
         await io.close();
+        await database.close();
     });
 
-    return { http, io };
+    return { http, io, auth, db: database.db };
 }

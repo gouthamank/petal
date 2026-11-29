@@ -1,38 +1,45 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
-import type { AddressInfo } from 'node:net';
 import type { ClientToServerEvents, ServerToClientEvents } from '@petal/protocol';
-import { buildApp, type App } from './app';
-import { loadEnv } from './env';
+import { createTestApp, signUpVerified, type TestApp } from '../test/helpers';
 
-let app: App;
-let client: Socket<ServerToClientEvents, ClientToServerEvents>;
+type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+let t: TestApp;
+let token: string;
 
 beforeAll(async () => {
-    app = await buildApp(loadEnv({}));
-    await app.http.listen({ port: 0, host: '127.0.0.1' });
-    const { port } = app.http.server.address() as AddressInfo;
-    client = connect(`http://127.0.0.1:${port}`, { transports: ['websocket'] });
+    t = await createTestApp();
+    await t.reset();
+    token = await signUpVerified(t);
 });
+afterAll(() => t.close());
 
-afterAll(async () => {
-    client.close();
-    await app.http.close();
-});
+const open = (auth: Record<string, string> = {}): ClientSocket =>
+    connect(t.url, { transports: ['websocket'], auth, reconnection: false });
 
 describe('server', () => {
     it('serves health', async () => {
-        const res = await app.http.inject({ method: 'GET', url: '/api/health' });
+        const res = await t.app.http.inject({ method: 'GET', url: '/api/health' });
         expect(res.json()).toMatchObject({ ok: true });
     });
 
-    it('answers ping with an ok ack', async () => {
-        const res = await client.emitWithAck('ping', { sentAt: 42 });
-        expect(res.ok && res.data.sentAt).toBe(42);
+    it('rejects sockets without a session', async () => {
+        const socket = open();
+        const err = await new Promise<Error>((resolve) => socket.on('connect_error', resolve));
+        expect(err.message).toBe('UNAUTHORIZED');
+        socket.close();
     });
 
-    it('rejects invalid payloads with BAD_REQUEST', async () => {
-        const res = await client.emitWithAck('ping', { sentAt: 'nope' } as never);
-        expect(res.ok ? null : res.error.code).toBe('BAD_REQUEST');
+    it('accepts bearer sockets and validates payloads', async () => {
+        const socket = open({ token });
+        await new Promise((resolve) => socket.on('hello', resolve));
+
+        const ok = await socket.emitWithAck('ping', { sentAt: 42 });
+        expect(ok.ok && ok.data.sentAt).toBe(42);
+
+        const bad = await socket.emitWithAck('ping', { sentAt: 'nope' } as never);
+        expect(bad.ok ? null : bad.error.code).toBe('BAD_REQUEST');
+        socket.close();
     });
 });

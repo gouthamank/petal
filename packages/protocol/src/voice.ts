@@ -43,8 +43,16 @@ export const consumerOptionsSchema = z.object({
 });
 export type ConsumerOptionsDto = z.infer<typeof consumerOptionsSchema>;
 
+export const iceServerSchema = z.object({
+    urls: z.array(z.string()),
+    username: z.string(),
+    credential: z.string(),
+});
+export type IceServer = z.infer<typeof iceServerSchema>;
+
 export const joinVoiceAck = z.object({
     channelId: z.string(),
+    iceServers: z.array(iceServerSchema),
     routerRtpCapabilities: opaque,
     producers: z.array(remoteProducerSchema),
     participants: z.array(participantSchema),

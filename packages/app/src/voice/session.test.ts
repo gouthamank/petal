@@ -28,6 +28,7 @@ function setup() {
     socket.acks = {
         'voice:join': () => ({
             channelId: 'v1',
+            iceServers: [],
             routerRtpCapabilities: fakeParameters.generateRouterRtpCapabilities(),
             producers: [
                 {

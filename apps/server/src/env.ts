@@ -26,12 +26,34 @@ const envSchema = z.object({
     DESKTOP_SCHEME: z.string().default('petal'),
     SMTP_URL: z.string().default('smtp://localhost:1025'),
     MAIL_FROM: z.string().default('Petal <no-reply@petal.local>'),
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    S3_BUCKET: optional,
+    S3_REGION: z.string().default('us-east-1'),
+    S3_ENDPOINT: optional,
+    S3_ACCESS_KEY_ID: optional,
+    S3_SECRET_ACCESS_KEY: optional,
+    S3_FORCE_PATH_STYLE: z
+        .enum(['true', 'false'])
+        .default('false')
+        .transform((v) => v === 'true'),
+    S3_PREFIX: z.string().default(''),
     STORAGE_DIR: z
         .string()
         .default('./storage')
         .transform((p) => resolve(p)),
     RTC_ANNOUNCED_IP: z.string().default('127.0.0.1'),
     RTC_PORT: z.coerce.number().int().default(40000),
+    TURN_URLS: z
+        .string()
+        .default('')
+        .transform((s) =>
+            s
+                .split(',')
+                .map((u) => u.trim())
+                .filter(Boolean),
+        ),
+    TURN_SECRET: optional,
+    TURN_TTL: z.coerce.number().int().min(60).default(86_400),
     RTC_WORKERS: z.coerce.number().int().min(1).default(Math.min(availableParallelism(), 4)),
     GITHUB_CLIENT_ID: optional,
     GITHUB_CLIENT_SECRET: optional,
@@ -41,6 +63,11 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+const refined = envSchema.refine((e) => e.STORAGE_DRIVER !== 's3' || !!e.S3_BUCKET, {
+    message: 'S3_BUCKET is required when STORAGE_DRIVER=s3',
+    path: ['S3_BUCKET'],
+});
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-    return envSchema.parse(source);
+    return refined.parse(source);
 }

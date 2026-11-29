@@ -18,10 +18,11 @@ import { createDmService } from './services/dms';
 import { createMessageService } from './services/messages';
 import { createPresenceService } from './services/presence';
 import { createServerService } from './services/servers';
-import { createLocalStorage, type Storage } from './services/storage';
+import { createLocalStorage, createS3Storage, type Storage } from './services/storage';
 import { createRealtime } from './socket/realtime';
 import { registerSocketHandlers, SERVER_VERSION } from './socket';
 import { createVoiceService, type VoiceService } from './voice/service';
+import { turnCredentials } from './voice/turn';
 import { createWorkerPool } from './voice/workers';
 import type { AppServer } from './socket/register';
 
@@ -47,7 +48,19 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     await database.migrate();
 
     const mailer = overrides.mailer ?? createSmtpMailer(env.SMTP_URL, env.MAIL_FROM);
-    const storage = overrides.storage ?? createLocalStorage(env.STORAGE_DIR);
+    const storage =
+        overrides.storage ??
+        (env.STORAGE_DRIVER === 's3'
+            ? createS3Storage({
+                  bucket: env.S3_BUCKET!,
+                  region: env.S3_REGION,
+                  endpoint: env.S3_ENDPOINT,
+                  accessKeyId: env.S3_ACCESS_KEY_ID,
+                  secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+                  forcePathStyle: env.S3_FORCE_PATH_STYLE,
+                  prefix: env.S3_PREFIX,
+              })
+            : createLocalStorage(env.STORAGE_DIR));
     const auth = createAuth(env, database.db, mailer);
 
     const http = Fastify({ logger: env.NODE_ENV !== 'test' });
@@ -107,6 +120,11 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     });
     const voice = createVoiceService({
         pool,
+        iceServers: (userId) =>
+            turnCredentials(
+                { urls: env.TURN_URLS, secret: env.TURN_SECRET, ttl: env.TURN_TTL },
+                userId,
+            ),
         servers,
         io,
         realtime,

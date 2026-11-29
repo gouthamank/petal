@@ -17,6 +17,7 @@
         "db:studio": "drizzle-kit studio"
     },
     "dependencies": {
+        "@aws-sdk/client-s3": "^3.1179.0",
         "@fastify/cors": "^11.4.3",
         "@fastify/multipart": "^10.1.9",
         "@petal/protocol": "workspace:*",

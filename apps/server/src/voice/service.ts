@@ -1,5 +1,5 @@
 import type { types } from 'mediasoup';
-import type { JoinVoiceAck } from '@petal/protocol';
+import type { IceServer, JoinVoiceAck } from '@petal/protocol';
 import { AppError } from '#server/errors';
 import type { ServerService } from '#server/services/servers';
 import { rooms, type Realtime } from '#server/socket/realtime';
@@ -24,6 +24,7 @@ export function createVoiceService(deps: {
     io: AppServer;
     realtime: Realtime;
     channelInfo(channelId: string): Promise<ChannelInfo | null>;
+    iceServers(userId: string): IceServer[];
 }) {
     const { pool, servers, io, realtime } = deps;
     const roomsById = new Map<string, Promise<VoiceRoom>>();
@@ -118,6 +119,7 @@ export function createVoiceService(deps: {
             broadcast(room);
             return {
                 channelId,
+                iceServers: deps.iceServers(userId),
                 routerRtpCapabilities: room.rtpCapabilities as unknown as Record<string, unknown>,
                 producers: room.producersExcept(userId),
                 participants: room.participants(),

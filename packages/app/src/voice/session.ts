@@ -50,6 +50,7 @@ interface ConsumerEntry {
 
 export class VoiceSession {
     device?: Device;
+    private iceServers: RTCIceServer[] = [];
     send?: types.Transport;
     recv?: types.Transport;
     readonly producers = new Map<MediaSource, types.Producer>();
@@ -109,6 +110,7 @@ export class VoiceSession {
     async join(channelId: string, serverId: string | null) {
         patchVoice({ ...idleVoice, status: 'joining', channelId, serverId });
         const ack = await this.request('voice:join', { channelId });
+        this.iceServers = ack.iceServers;
         this.device = await (this.opts.createDevice ?? (() => Device.factory()))();
         await this.device.load({
             routerRtpCapabilities: ack.routerRtpCapabilities as unknown as types.RtpCapabilities,
@@ -159,8 +161,14 @@ export class VoiceSession {
         const opts = await this.request('voice:transport:create', { direction });
         const transport =
             direction === 'send'
-                ? this.device!.createSendTransport(opts as unknown as types.TransportOptions)
-                : this.device!.createRecvTransport(opts as unknown as types.TransportOptions);
+                ? this.device!.createSendTransport({
+                      ...(opts as unknown as types.TransportOptions),
+                      iceServers: this.iceServers,
+                  })
+                : this.device!.createRecvTransport({
+                      ...(opts as unknown as types.TransportOptions),
+                      iceServers: this.iceServers,
+                  });
         transport.on('connect', ({ dtlsParameters }, done, fail) => {
             this.request('voice:transport:connect', {
                 transportId: transport.id,

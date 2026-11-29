@@ -1,4 +1,4 @@
-import { Button, cn, Spinner } from '@petal/ui';
+import { Button, cn, Spinner, Tooltip } from '@petal/ui';
 import {
     leaveVoice,
     toggleCamera,
@@ -12,6 +12,7 @@ import { useServices } from '#app/lib/services';
 import { inspectorOpen, inspectorPopped, toggleInspector } from '#app/voice/ui';
 import { DevicesMenu } from './DevicesMenu';
 import { prefs } from '#app/lib/prefs';
+import { callShortcuts, shortcutLabel, type CallAction } from './shortcuts';
 import { useCallInfo } from './useCallInfo';
 import { keyLabel } from './usePushToTalk';
 
@@ -27,17 +28,20 @@ export function CallBar() {
     const toggle = (
         on: boolean,
         label: string,
-        key: string,
+        action: CallAction,
         onClick: () => void,
         danger = false,
     ) => (
-        <Button
-            variant={on ? (danger ? 'danger' : 'primary') : 'default'}
-            onClick={onClick}
-            aria-pressed={on}
-        >
-            <span className="opacity-70">{key}</span>&nbsp;{label}
-        </Button>
+        <Tooltip content={`${label} · ${shortcutLabel(action)}`}>
+            <Button
+                variant={on ? (danger ? 'danger' : 'primary') : 'default'}
+                onClick={onClick}
+                aria-pressed={on}
+                aria-keyshortcuts={`Control+Shift+${callShortcuts[action].toUpperCase()}`}
+            >
+                {label}
+            </Button>
+        </Tooltip>
     );
 
     return (
@@ -71,18 +75,24 @@ export function CallBar() {
                         {v.muted ? `hold ${keyLabel(pttKey)} to talk` : '● talking'}
                     </span>
                 ) : (
-                    toggle(v.muted, v.muted ? 'unmute' : 'mute', 'm', () => void toggleMute(), true)
+                    toggle(
+                        v.muted,
+                        v.muted ? 'unmute' : 'mute',
+                        'mute',
+                        () => void toggleMute(),
+                        true,
+                    )
                 )}
                 {toggle(
                     v.deafened,
                     v.deafened ? 'undeafen' : 'deafen',
-                    'd',
+                    'deafen',
                     () => void toggleDeafen(),
                     true,
                 )}
-                {toggle(!!v.local.camera, 'camera', 'v', () => void toggleCamera())}
-                {toggle(!!v.local.screen, 'screen', 's', () => void toggleScreen())}
-                {toggle(inspecting, 'inspect', 'i', toggleInspector)}
+                {toggle(!!v.local.camera, 'camera', 'camera', () => void toggleCamera())}
+                {toggle(!!v.local.screen, 'screen', 'screen', () => void toggleScreen())}
+                {toggle(inspecting, 'inspect', 'inspect', toggleInspector)}
                 <DevicesMenu />
                 <Button variant="danger" onClick={() => void leaveVoice()}>
                     leave

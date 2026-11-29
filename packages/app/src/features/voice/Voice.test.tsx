@@ -14,6 +14,8 @@ vi.mock('#app/voice/controller', async (orig) => ({
     ...(await orig<typeof import('#app/voice/controller')>()),
     joinVoice: vi.fn(),
     toggleMute: vi.fn(),
+    toggleCamera: vi.fn(),
+    toggleScreen: vi.fn(),
     leaveVoice: vi.fn(),
 }));
 
@@ -92,8 +94,14 @@ it('shows the call bar while connected and wires its controls', async () => {
     await screen.findByRole('button', { name: 'join ♪ Lounge' });
     act(() => patchVoice({ status: 'connected', channelId: 'c2', serverId: 's1' }));
     expect(await screen.findByText('♪ Lounge')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /mute/ }));
+    const mute = screen.getByRole('button', { name: 'mute' });
+    expect(mute).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+M');
+    await userEvent.click(mute);
     expect(controller.toggleMute).toHaveBeenCalled();
+    await userEvent.keyboard('{Control>}{Shift>}E{/Shift}{/Control}');
+    expect(controller.toggleCamera).toHaveBeenCalled();
+    await userEvent.keyboard('{Control>}{Shift>}S{/Shift}{/Control}');
+    expect(controller.toggleScreen).toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'leave' }));
     expect(controller.leaveVoice).toHaveBeenCalled();
 });

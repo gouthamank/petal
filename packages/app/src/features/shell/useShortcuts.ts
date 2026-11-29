@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { openOverlay, overlay } from '#app/lib/overlays';
 import { prefs } from '#app/lib/prefs';
-import { toggleDeafen, toggleMute } from '#app/voice/controller';
+import { actionForKey, type CallAction } from '#app/features/voice/shortcuts';
+import { toggleCamera, toggleDeafen, toggleMute, toggleScreen } from '#app/voice/controller';
 import { toggleInspector } from '#app/voice/ui';
 import { useChannelNav } from './useChannelNav';
 
@@ -11,6 +12,21 @@ export const isTyping = (el: Element | null) =>
         el.tagName === 'TEXTAREA' ||
         el.tagName === 'SELECT' ||
         (el as HTMLElement).isContentEditable);
+
+function runCallAction(action: CallAction) {
+    switch (action) {
+        case 'mute':
+            return toggleMute();
+        case 'deafen':
+            return toggleDeafen();
+        case 'camera':
+            return toggleCamera();
+        case 'screen':
+            return toggleScreen();
+        case 'inspect':
+            return toggleInspector();
+    }
+}
 
 export function useShortcuts() {
     const step = useChannelNav();
@@ -25,18 +41,10 @@ export function useShortcuts() {
                 return;
             }
             if (mod && e.shiftKey) {
-                const key = e.key.toLowerCase();
-                const action =
-                    key === 'm'
-                        ? toggleMute
-                        : key === 'd'
-                          ? toggleDeafen
-                          : key === 'i'
-                            ? toggleInspector
-                            : null;
+                const action = actionForKey(e.key.toLowerCase());
                 if (action) {
                     e.preventDefault();
-                    void action();
+                    void runCallAction(action);
                     return;
                 }
             }

@@ -1,13 +1,16 @@
 import { Dialog, Kbd } from '@petal/ui';
 import { closeOverlay, overlay } from '#app/lib/overlays';
 import { prefs } from '#app/lib/prefs';
+import { shortcutLabel } from '#app/features/voice/shortcuts';
 
 const base: Array<[string, string]> = [
     ['ctrl+k', 'jump to a server, channel or setting'],
     ['alt+↑ / alt+↓', 'previous / next channel'],
-    ['ctrl+shift+m', 'mute / unmute in a call'],
-    ['ctrl+shift+d', 'deafen / undeafen'],
-    ['ctrl+shift+i', 'webrtc inspector'],
+    [shortcutLabel('mute'), 'mute / unmute in a call'],
+    [shortcutLabel('deafen'), 'deafen / undeafen'],
+    [shortcutLabel('camera'), 'camera on / off'],
+    [shortcutLabel('screen'), 'share screen / stop'],
+    [shortcutLabel('inspect'), 'webrtc inspector'],
     ['?', 'this help'],
     ['esc', 'close dialogs and menus'],
 ];

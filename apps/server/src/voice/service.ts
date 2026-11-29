@@ -7,6 +7,12 @@ import type { AppServer } from '../socket/register';
 import { VoiceRoom } from './room';
 import type { WorkerPool } from './workers';
 
+interface ChannelInfo {
+    serverId: string | null;
+    type: 'text' | 'voice' | 'dm';
+    participantIds: string[];
+}
+
 interface Session {
     channelId: string;
     socketId: string;
@@ -17,19 +23,23 @@ export function createVoiceService(deps: {
     servers: ServerService;
     io: AppServer;
     realtime: Realtime;
-    channelInfo(channelId: string): Promise<{ serverId: string; type: 'text' | 'voice' } | null>;
+    channelInfo(channelId: string): Promise<ChannelInfo | null>;
 }) {
     const { pool, servers, io, realtime } = deps;
     const roomsById = new Map<string, Promise<VoiceRoom>>();
     const sessions = new Map<string, Session>();
+    const audiences = new Map<string, string[]>();
+
+    const audienceOf = (info: ChannelInfo) =>
+        info.serverId ? [rooms.server(info.serverId)] : info.participantIds.map(rooms.user);
 
     const broadcast = (room: VoiceRoom) =>
-        realtime.toServer(room.serverId).emit('voice:participants', {
+        realtime.to(audiences.get(room.channelId) ?? []).emit('voice:participants', {
             channelId: room.channelId,
             participants: room.participants(),
         });
 
-    function getRoom(channelId: string, serverId: string): Promise<VoiceRoom> {
+    function getRoom(channelId: string, serverId: string | null): Promise<VoiceRoom> {
         let room = roomsById.get(channelId);
         if (!room) {
             room = VoiceRoom.create(channelId, serverId, pool.next(), {
@@ -71,6 +81,7 @@ export function createVoiceService(deps: {
         broadcast(room);
         if (room.empty) {
             roomsById.delete(room.channelId);
+            audiences.delete(room.channelId);
             room.close();
         }
     }
@@ -79,17 +90,28 @@ export function createVoiceService(deps: {
         current,
         leave,
 
-        async join(userId: string, socketId: string, channelId: string): Promise<JoinVoiceAck> {
+        async join(
+            userId: string,
+            socketId: string,
+            channelId: string,
+        ): Promise<JoinVoiceAck & { ring: string[] }> {
             const info = await deps.channelInfo(channelId);
             if (!info) throw new AppError('NOT_FOUND', 'Channel not found');
-            await servers.requireRole(info.serverId, userId);
-            if (info.type !== 'voice')
+            if (info.serverId) await servers.requireRole(info.serverId, userId);
+            else if (!info.participantIds.includes(userId))
+                throw new AppError('NOT_FOUND', 'Channel not found');
+            if (info.type === 'text')
                 throw new AppError('BAD_REQUEST', 'That is not a voice channel');
 
             const existing = sessions.get(userId);
             if (existing) await leave(userId, existing.socketId !== socketId ? 'moved' : undefined);
 
             const room = await getRoom(channelId, info.serverId);
+            const ring =
+                info.type === 'dm' && room.empty
+                    ? info.participantIds.filter((id) => id !== userId)
+                    : [];
+            audiences.set(channelId, audienceOf(info));
             room.addPeer(userId, socketId);
             sessions.set(userId, { channelId, socketId });
             await io.in(socketId).socketsJoin(rooms.voice(channelId));
@@ -99,6 +121,7 @@ export function createVoiceService(deps: {
                 routerRtpCapabilities: room.rtpCapabilities as unknown as Record<string, unknown>,
                 producers: room.producersExcept(userId),
                 participants: room.participants(),
+                ring,
             };
         },
 
@@ -147,15 +170,15 @@ export function createVoiceService(deps: {
             }
         },
 
-        async snapshot(serverIds: string[]) {
-            const wanted = new Set(serverIds);
+        async snapshot(serverIds: string[], dmChannelIds: string[]) {
+            const wanted = new Set([...serverIds, ...dmChannelIds]);
             const out: Array<{
                 channelId: string;
                 participants: ReturnType<VoiceRoom['participants']>;
             }> = [];
             for (const pending of roomsById.values()) {
                 const room = await pending.catch(() => null);
-                if (room && wanted.has(room.serverId)) {
+                if (room && wanted.has(room.serverId ?? room.channelId)) {
                     out.push({ channelId: room.channelId, participants: room.participants() });
                 }
             }
@@ -182,6 +205,20 @@ export function createVoiceService(deps: {
                         await leave(userId, 'channel-deleted');
                 }
             }
+        },
+
+        async decline(userId: string, channelId: string) {
+            const info = await deps.channelInfo(channelId);
+            if (info?.type !== 'dm' || !info.participantIds.includes(userId))
+                throw new AppError('NOT_FOUND', 'Channel not found');
+            realtime
+                .to(info.participantIds.map(rooms.user))
+                .emit('call:declined', { channelId, userId });
+        },
+
+        async dmLeft(channelId: string, userId: string) {
+            const session = sessions.get(userId);
+            if (session?.channelId === channelId) await leave(userId, 'removed');
         },
 
         activeRooms: () => roomsById.size,

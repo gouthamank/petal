@@ -35,7 +35,7 @@ export async function createTestApp(): Promise<TestApp> {
         close: () => app.http.close(),
         async reset() {
             mails.length = 0;
-            await app.db.execute(sql`TRUNCATE "user", "verification" CASCADE`);
+            await app.db.execute(sql`TRUNCATE "user", "verification", "channels" CASCADE`);
         },
     };
 }

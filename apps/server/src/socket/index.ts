@@ -1,6 +1,8 @@
 import type { Auth } from '../auth';
 import { toWebHeaders } from '../http';
+import type { DmService } from '../services/dms';
 import type { MessageService } from '../services/messages';
+import type { PresenceService } from '../services/presence';
 import type { ServerService } from '../services/servers';
 import type { Storage } from '../services/storage';
 import type { VoiceService } from '../voice/service';
@@ -16,13 +18,15 @@ export interface SocketDeps {
     auth: Auth;
     servers: ServerService;
     messages: MessageService;
+    dms: DmService;
+    presence: PresenceService;
     realtime: Realtime;
     storage: Storage;
     voice: VoiceService;
 }
 
 export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
-    const { auth, servers } = deps;
+    const { auth, servers, dms, presence } = deps;
     const nudges = new Map<string, number>();
     io.use(async (socket, next) => {
         const headers = toWebHeaders(socket.handshake.headers);
@@ -37,13 +41,25 @@ export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
     io.on('connection', async (socket) => {
         handle(socket, 'ping', ({ sentAt }) => ({ sentAt, serverAt: Date.now() }));
         registerChatHandlers(socket, { ...deps, nudges });
-        registerVoiceHandlers(socket, deps.voice);
+        registerVoiceHandlers(socket, deps);
 
         const { id } = socket.data.user;
-        const serverIds = await servers.serverIdsFor(id);
+        handle(socket, 'presence:set', (input) => presence.set(id, input));
+        handle(socket, 'presence:idle', async ({ idle }) => {
+            await presence.setIdle(id, socket.id, idle);
+            return {};
+        });
+        socket.on('disconnect', () => void presence.disconnect(id, socket.id));
+
+        const [serverIds, dmIds] = await Promise.all([
+            servers.serverIdsFor(id),
+            dms.channelIdsFor(id),
+        ]);
         await socket.join([rooms.user(id), ...serverIds.map(rooms.server)]);
+        await presence.connect(id, socket.id);
         socket.emit('hello', { serverVersion: SERVER_VERSION });
-        for (const state of await deps.voice.snapshot(serverIds))
+        socket.emit('presence:snapshot', { entries: await presence.snapshotFor(id) });
+        for (const state of await deps.voice.snapshot(serverIds, dmIds))
             socket.emit('voice:participants', state);
     });
 }

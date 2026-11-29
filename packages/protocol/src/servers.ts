@@ -5,6 +5,7 @@ export type MemberRole = (typeof memberRoles)[number];
 
 export const channelTypes = ['text', 'voice'] as const;
 export type ChannelType = (typeof channelTypes)[number];
+export const channelKinds = ['text', 'voice', 'dm'] as const;
 
 export const serverSchema = z.object({
     id: z.string(),

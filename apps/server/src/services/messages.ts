@@ -13,6 +13,8 @@ import {
 } from '@petal/protocol';
 import { schema, type Db } from '../db';
 import { AppError } from '../errors';
+import { rooms } from '../socket/realtime';
+import type { DmService } from './dms';
 import { FILES_PREFIX } from './storage';
 import type { ServerService } from './servers';
 import { uuidv7 } from './uuidv7';
@@ -33,24 +35,36 @@ const toAttachment = (a: AttachmentRow): Attachment => ({
     url: `${FILES_PREFIX}${a.key.split('/').map(encodeURIComponent).join('/')}`,
 });
 
-export function createMessageService(db: Db, servers: ServerService) {
+export function createMessageService(db: Db, servers: ServerService, dms: DmService) {
     async function channelFor(channelId: string, userId: string) {
         const [channel] = await db.select().from(channels).where(eq(channels.id, channelId));
         if (!channel) throw new AppError('NOT_FOUND', 'Channel not found');
-        const role = await servers.requireRole(channel.serverId, userId);
-        return { channel, role };
+        if (channel.type === 'dm') {
+            const { participantIds } = await dms.requireParticipant(channelId, userId);
+            return {
+                channel,
+                role: null,
+                participantIds,
+                audience: participantIds.map(rooms.user),
+            };
+        }
+        const role = await servers.requireRole(channel.serverId!, userId);
+        return { channel, role, participantIds: null, audience: [rooms.server(channel.serverId!)] };
     }
+
+    type Access = Awaited<ReturnType<typeof channelFor>>;
 
     async function messageFor(messageId: string, userId: string) {
         const [row] = await db.select().from(messages).where(eq(messages.id, messageId));
         if (!row) throw new AppError('NOT_FOUND', 'Message not found');
-        const { channel, role } = await channelFor(row.channelId, userId);
-        return { row, channel, role };
+        return { row, ...(await channelFor(row.channelId, userId)) };
     }
 
-    async function validMentions(serverId: string, content: string | null): Promise<string[]> {
+    async function validMentions(access: Access, content: string | null): Promise<string[]> {
         const ids = mentionedIds(content);
         if (!ids.length) return [];
+        if (access.participantIds) return ids.filter((id) => access.participantIds.includes(id));
+        const serverId = access.channel.serverId!;
         const rows = await db
             .select({ userId: serverMembers.userId })
             .from(serverMembers)
@@ -177,9 +191,10 @@ export function createMessageService(db: Db, servers: ServerService) {
                 replyToId?: string | null;
                 attachmentIds: string[];
             },
-        ): Promise<{ message: Message; serverId: string }> {
-            const { channel } = await channelFor(input.channelId, userId);
-            if (channel.type !== 'text')
+        ): Promise<{ message: Message; audience: string[]; revealed: string[] }> {
+            const access = await channelFor(input.channelId, userId);
+            const { channel } = access;
+            if (channel.type === 'voice')
                 throw new AppError('BAD_REQUEST', 'Messages can only be sent in text channels');
             if (input.replyToId) {
                 const [parent] = await db
@@ -190,7 +205,7 @@ export function createMessageService(db: Db, servers: ServerService) {
                     throw new AppError('BAD_REQUEST', 'Reply target not found');
             }
             const id = uuidv7();
-            const mentions = await validMentions(channel.serverId, input.content);
+            const mentions = await validMentions(access, input.content);
             await db.transaction(async (tx) => {
                 if (input.attachmentIds.length) {
                     const owned = await tx
@@ -230,25 +245,26 @@ export function createMessageService(db: Db, servers: ServerService) {
                         set: { lastReadId: id },
                     });
             });
-            return { message: await one(id), serverId: channel.serverId };
+            const revealed = channel.type === 'dm' ? await dms.reveal(channel.id) : [];
+            return { message: await one(id), audience: access.audience, revealed };
         },
 
         async edit(userId: string, messageId: string, content: string) {
-            const { row, channel } = await messageFor(messageId, userId);
+            const { row, ...access } = await messageFor(messageId, userId);
             if (row.authorId !== userId)
                 throw new AppError('FORBIDDEN', 'You can only edit your own messages');
             if (row.deletedAt) throw new AppError('BAD_REQUEST', 'Message was deleted');
-            const mentions = await validMentions(channel.serverId, content);
+            const mentions = await validMentions(access, content);
             await db
                 .update(messages)
                 .set({ content, mentions, editedAt: new Date() })
                 .where(eq(messages.id, messageId));
-            return { message: await one(messageId), serverId: channel.serverId };
+            return { message: await one(messageId), audience: access.audience };
         },
 
         async remove(userId: string, messageId: string) {
-            const { row, channel, role } = await messageFor(messageId, userId);
-            if (row.authorId !== userId && !can(role, 'message:manage')) {
+            const { row, role, audience } = await messageFor(messageId, userId);
+            if (row.authorId !== userId && !(role && can(role, 'message:manage'))) {
                 throw new AppError('FORBIDDEN', 'You cannot delete this message');
             }
             const files = await db.transaction(async (tx) => {
@@ -264,13 +280,13 @@ export function createMessageService(db: Db, servers: ServerService) {
             });
             return {
                 channelId: row.channelId,
-                serverId: channel.serverId,
+                audience,
                 fileKeys: files.map((f) => f.key),
             };
         },
 
         async toggleReaction(userId: string, messageId: string, emoji: string) {
-            const { row, channel } = await messageFor(messageId, userId);
+            const { row, audience } = await messageFor(messageId, userId);
             if (row.deletedAt) throw new AppError('BAD_REQUEST', 'Message was deleted');
             const where = and(
                 eq(reactions.messageId, messageId),
@@ -294,7 +310,7 @@ export function createMessageService(db: Db, servers: ServerService) {
                 await db.insert(reactions).values({ messageId, userId, emoji });
             }
             const list = (await reactionsFor([messageId])).get(messageId) ?? [];
-            return { reactions: list, channelId: row.channelId, serverId: channel.serverId };
+            return { reactions: list, channelId: row.channelId, audience };
         },
 
         async markRead(userId: string, channelId: string, messageId: string) {

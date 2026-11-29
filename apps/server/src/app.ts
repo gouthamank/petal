@@ -9,11 +9,14 @@ import { createDb, schema, type Db } from './db';
 import type { Env } from './env';
 import { AppError, httpStatus } from './errors';
 import { registerAuthRoutes } from './routes/auth';
+import { registerDmRoutes } from './routes/dms';
 import { registerMeRoutes } from './routes/me';
 import { registerMessageRoutes } from './routes/messages';
 import { registerServerRoutes } from './routes/servers';
 import { createSmtpMailer, type Mailer } from './services/mailer';
+import { createDmService } from './services/dms';
 import { createMessageService } from './services/messages';
+import { createPresenceService } from './services/presence';
 import { createServerService } from './services/servers';
 import { createLocalStorage, type Storage } from './services/storage';
 import { createRealtime } from './socket/realtime';
@@ -85,7 +88,9 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     });
     const realtime = createRealtime(io);
     const servers = createServerService(database.db);
-    const messages = createMessageService(database.db, servers);
+    const dms = createDmService(database.db);
+    const messages = createMessageService(database.db, servers, dms);
+    const presence = createPresenceService({ db: database.db, io, servers, dms });
     const pool = await createWorkerPool({
         count: env.RTC_WORKERS,
         announcedIp: env.RTC_ANNOUNCED_IP,
@@ -105,21 +110,39 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
                 .select({ serverId: schema.channels.serverId, type: schema.channels.type })
                 .from(schema.channels)
                 .where(eq(schema.channels.id, channelId));
-            return row ?? null;
+            if (!row) return null;
+            const participantIds = row.type === 'dm' ? await dms.participantIds(channelId) : [];
+            return { ...row, participantIds };
         },
     });
 
     http.get('/api/health', async () => ({ ok: true, version: SERVER_VERSION }));
     registerAuthRoutes(http, auth, env);
-    registerMeRoutes(http, auth, storage, async (userId) => {
+    registerMeRoutes(http, auth, storage, presence, async (userId) => {
         for (const serverId of await servers.serverIdsFor(userId)) {
             const member = await servers.getMember(serverId, userId);
             realtime.toServer(serverId).emit('member:upserted', { serverId, member });
         }
+        for (const channelId of await dms.channelIdsFor(userId)) {
+            for (const id of await dms.participantIds(channelId)) {
+                const dm = await dms.getFor(id, channelId).catch(() => null);
+                if (dm) realtime.toUser(id).emit('dm:upserted', dm);
+            }
+        }
     });
     registerServerRoutes(http, { auth, servers, realtime, storage, voice });
     registerMessageRoutes(http, { auth, messages, storage });
-    registerSocketHandlers(io, { auth, servers, messages, realtime, storage, voice });
+    registerDmRoutes(http, { auth, dms, realtime, voice });
+    registerSocketHandlers(io, {
+        auth,
+        servers,
+        messages,
+        dms,
+        presence,
+        realtime,
+        storage,
+        voice,
+    });
 
     const sweepOrphans = async () => {
         const keys = await messages.sweepOrphans(ORPHAN_UPLOAD_AGE_MS).catch((err: unknown) => {

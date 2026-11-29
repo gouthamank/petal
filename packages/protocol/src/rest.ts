@@ -7,6 +7,8 @@ export const meSchema = z.object({
     email: z.string(),
     image: z.string().nullable(),
     emailVerified: z.boolean(),
+    status: z.enum(['online', 'idle', 'dnd', 'invisible']),
+    statusText: z.string().nullable(),
 });
 export type Me = z.infer<typeof meSchema>;
 

@@ -11,7 +11,7 @@ import {
     type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { channelTypes, memberRoles } from '@petal/protocol';
+import { channelKinds, memberRoles, selectableStatuses } from '@petal/protocol';
 
 const timestamps = {
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -27,6 +27,8 @@ export const user = pgTable('user', {
     email: text('email').notNull().unique(),
     emailVerified: boolean('email_verified').notNull().default(false),
     image: text('image'),
+    status: text('status', { enum: selectableStatuses }).notNull().default('online'),
+    statusText: text('status_text'),
     ...timestamps,
 });
 
@@ -80,7 +82,7 @@ export const verification = pgTable(
 );
 
 export const memberRole = pgEnum('member_role', memberRoles);
-export const channelType = pgEnum('channel_type', channelTypes);
+export const channelType = pgEnum('channel_type', channelKinds);
 
 export const servers = pgTable('servers', {
     id: uuid('id').primaryKey().defaultRandom(),
@@ -115,16 +117,33 @@ export const channels = pgTable(
     'channels',
     {
         id: uuid('id').primaryKey().defaultRandom(),
-        serverId: uuid('server_id')
-            .notNull()
-            .references(() => servers.id, { onDelete: 'cascade' }),
+        serverId: uuid('server_id').references(() => servers.id, { onDelete: 'cascade' }),
         type: channelType('type').notNull(),
         name: text('name').notNull(),
         topic: text('topic'),
         position: integer('position').notNull(),
+        dmKey: text('dm_key').unique(),
         ...timestamps,
     },
     (t) => [index('channels_server_idx').on(t.serverId)],
+);
+
+export const dmParticipants = pgTable(
+    'dm_participants',
+    {
+        channelId: uuid('channel_id')
+            .notNull()
+            .references(() => channels.id, { onDelete: 'cascade' }),
+        userId: text('user_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        hidden: boolean('hidden').notNull().default(false),
+        joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+        primaryKey({ columns: [t.channelId, t.userId] }),
+        index('dm_participants_user_idx').on(t.userId),
+    ],
 );
 
 export const invites = pgTable(

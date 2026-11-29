@@ -3,23 +3,30 @@ import { updateMeInput, type Me } from '@petal/protocol';
 import type { Auth, AuthUser } from '../auth';
 import { AppError } from '../errors';
 import { parseBody, requireUser, toWebHeaders } from '../http';
+import type { PresenceService } from '../services/presence';
 import { INLINE_TYPES, type Storage } from '../services/storage';
 import { deleteStoredFile, FILES_PREFIX, storeImageUpload } from './uploads';
-
-const toMe = (user: AuthUser): Me => ({
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    image: user.image ?? null,
-    emailVerified: user.emailVerified,
-});
 
 export function registerMeRoutes(
     http: FastifyInstance,
     auth: Auth,
     storage: Storage,
+    presence: PresenceService,
     onProfileChanged: (userId: string) => Promise<void>,
 ): void {
+    const toMe = async (user: AuthUser): Promise<Me> => {
+        const { status, text } = await presence.chosenFor(user.id);
+        return {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            image: user.image ?? null,
+            emailVerified: user.emailVerified,
+            status,
+            statusText: text,
+        };
+    };
+
     http.get('/api/me', async (request) => toMe(await requireUser(auth, request)));
 
     http.patch('/api/me', async (request) => {

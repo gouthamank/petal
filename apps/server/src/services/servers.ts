@@ -32,7 +32,10 @@ function inviteCode(length = 8): string {
 }
 
 type ServerRow = typeof servers.$inferSelect;
-type ChannelRow = typeof channels.$inferSelect;
+type ChannelRow = typeof channels.$inferSelect & { serverId: string; type: ChannelType };
+
+const isServerChannel = (c: typeof channels.$inferSelect): c is ChannelRow =>
+    c.serverId !== null && c.type !== 'dm';
 
 const toServer = (s: ServerRow): Server => ({
     id: s.id,
@@ -41,10 +44,11 @@ const toServer = (s: ServerRow): Server => ({
     ownerId: s.ownerId,
 });
 
-const toChannel = (c: ChannelRow): Channel => ({
+// Only called for rows scoped to a server, never DMs.
+const toChannel = (c: typeof channels.$inferSelect): Channel => ({
     id: c.id,
-    serverId: c.serverId,
-    type: c.type,
+    serverId: c.serverId!,
+    type: c.type as ChannelType,
     name: c.name,
     topic: c.topic,
     position: c.position,
@@ -106,7 +110,7 @@ export function createServerService(db: Db) {
 
     async function getChannelRow(channelId: string): Promise<ChannelRow> {
         const [row] = await db.select().from(channels).where(eq(channels.id, channelId));
-        if (!row) throw new AppError('NOT_FOUND', 'Channel not found');
+        if (!row || !isServerChannel(row)) throw new AppError('NOT_FOUND', 'Channel not found');
         return row;
     }
 

@@ -1,12 +1,29 @@
 import type { types } from 'mediasoup';
 import type { VoiceService } from '../voice/service';
+import type { Realtime } from './realtime';
 import { handle, type AppSocket } from './register';
 
-export function registerVoiceHandlers(socket: AppSocket, voice: VoiceService) {
+export function registerVoiceHandlers(
+    socket: AppSocket,
+    { voice, realtime }: { voice: VoiceService; realtime: Realtime },
+) {
     const me = () => socket.data.user.id;
     const room = () => voice.current(me(), socket.id);
 
-    handle(socket, 'voice:join', ({ channelId }) => voice.join(me(), socket.id, channelId));
+    handle(socket, 'voice:join', async ({ channelId }) => {
+        const { ring, ...ack } = await voice.join(me(), socket.id, channelId);
+        if (ring.length) {
+            realtime
+                .toUsers(ring)
+                .emit('call:ring', { channelId, userId: me(), name: socket.data.user.name });
+        }
+        return ack;
+    });
+
+    handle(socket, 'call:decline', async ({ channelId }) => {
+        await voice.decline(me(), channelId);
+        return {};
+    });
 
     handle(socket, 'voice:leave', async () => {
         await voice.leaveIfSocket(me(), socket.id);

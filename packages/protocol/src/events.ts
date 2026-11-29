@@ -8,6 +8,7 @@ import {
     sendMessageInput,
 } from './messages';
 import { channelSchema, memberSchema, serverSchema, serverSummarySchema } from './servers';
+import { dmSchema, presenceSchema, selectableStatuses, setPresenceInput } from './social';
 import {
     consumerOptionsSchema,
     joinVoiceAck,
@@ -82,6 +83,12 @@ export const clientEvents = {
         ack: z.object({}),
     },
     'voice:stats': { input: z.object({}), ack: z.array(transportStatsSchema) },
+    'presence:set': {
+        input: setPresenceInput,
+        ack: z.object({ status: z.enum(selectableStatuses), text: z.string().nullable() }),
+    },
+    'presence:idle': { input: z.object({ idle: z.boolean() }), ack: z.object({}) },
+    'call:decline': { input: z.object({ channelId: z.string() }), ack: z.object({}) },
 } satisfies Record<string, ClientEventDef>;
 
 export const serverEvents = {
@@ -120,6 +127,12 @@ export const serverEvents = {
         speakers: z.array(z.object({ userId: z.string(), volume: z.number() })),
     }),
     'voice:ended': z.object({ reason: z.enum(['moved', 'removed', 'channel-deleted']) }),
+    presence: presenceSchema,
+    'presence:snapshot': z.object({ entries: z.array(presenceSchema) }),
+    'dm:upserted': dmSchema,
+    'dm:removed': z.object({ channelId: z.string() }),
+    'call:ring': z.object({ channelId: z.string(), userId: z.string(), name: z.string() }),
+    'call:declined': z.object({ channelId: z.string(), userId: z.string() }),
 } satisfies Record<string, z.ZodType>;
 
 export type ClientEventName = keyof typeof clientEvents;

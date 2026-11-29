@@ -39,7 +39,7 @@ export class VoiceRoom {
 
     private constructor(
         readonly channelId: string,
-        readonly serverId: string,
+        readonly serverId: string | null,
         private readonly router: types.Router,
         private readonly webRtcServer: types.WebRtcServer,
         private readonly levels: types.AudioLevelObserver,
@@ -56,7 +56,12 @@ export class VoiceRoom {
         levels.on('silence', () => events.speakers([]));
     }
 
-    static async create(channelId: string, serverId: string, slot: WorkerSlot, events: RoomEvents) {
+    static async create(
+        channelId: string,
+        serverId: string | null,
+        slot: WorkerSlot,
+        events: RoomEvents,
+    ) {
         const router = await slot.worker.createRouter({ mediaCodecs });
         const levels = await router.createAudioLevelObserver({
             maxEntries: 10,

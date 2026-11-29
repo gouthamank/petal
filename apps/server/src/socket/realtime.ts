@@ -8,7 +8,9 @@ export const rooms = {
 
 export function createRealtime(io: AppServer) {
     return {
+        to: (audience: string[]) => io.to(audience),
         toUser: (userId: string) => io.to(rooms.user(userId)),
+        toUsers: (userIds: string[]) => io.to(userIds.map(rooms.user)),
         toServer: (serverId: string) => io.to(rooms.server(serverId)),
         subscribe: (userId: string, serverId: string) =>
             io.in(rooms.user(userId)).socketsJoin(rooms.server(serverId)),

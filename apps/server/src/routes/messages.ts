@@ -28,7 +28,7 @@ export function registerMessageRoutes(http: FastifyInstance, { auth, messages, s
     http.post<ChannelParams>('/api/channels/:channelId/attachments', async (request, reply) => {
         const user = await requireUser(auth, request);
         const { channel } = await messages.channelFor(request.params.channelId, user.id);
-        if (channel.type !== 'text')
+        if (channel.type === 'voice')
             throw new AppError('BAD_REQUEST', 'Files can only be shared in text channels');
         await messages.checkUploadAllowed(user.id);
         const file = await request.file({ limits: { fileSize: ATTACHMENT_MAX_BYTES, files: 1 } });

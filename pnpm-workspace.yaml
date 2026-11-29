@@ -4,5 +4,6 @@ packages:
 
 allowBuilds:
   esbuild: true
+  mediasoup: true
   # Squirrel helper; we ship NSIS.
   electron-winstaller: false

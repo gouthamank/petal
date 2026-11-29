@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
@@ -29,6 +30,9 @@ const envSchema = z.object({
         .string()
         .default('./storage')
         .transform((p) => resolve(p)),
+    RTC_ANNOUNCED_IP: z.string().default('127.0.0.1'),
+    RTC_PORT: z.coerce.number().int().default(40000),
+    RTC_WORKERS: z.coerce.number().int().min(1).default(Math.min(availableParallelism(), 4)),
     GITHUB_CLIENT_ID: optional,
     GITHUB_CLIENT_SECRET: optional,
     GOOGLE_CLIENT_ID: optional,

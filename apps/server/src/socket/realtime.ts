@@ -3,6 +3,7 @@ import type { AppServer } from './register';
 export const rooms = {
     user: (id: string) => `user:${id}`,
     server: (id: string) => `server:${id}`,
+    voice: (channelId: string) => `voice:${channelId}`,
 };
 
 export function createRealtime(io: AppServer) {

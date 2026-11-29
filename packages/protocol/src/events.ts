@@ -8,6 +8,15 @@ import {
     sendMessageInput,
 } from './messages';
 import { channelSchema, memberSchema, serverSchema, serverSummarySchema } from './servers';
+import {
+    consumerOptionsSchema,
+    joinVoiceAck,
+    mediaSources,
+    participantSchema,
+    remoteProducerSchema,
+    transportOptionsSchema,
+    transportStatsSchema,
+} from './voice';
 
 interface ClientEventDef {
     input: z.ZodType;
@@ -29,6 +38,50 @@ export const clientEvents = {
         ack: z.object({}),
     },
     nudge: { input: z.object({ channelId: z.string() }), ack: z.object({}) },
+    'voice:join': { input: z.object({ channelId: z.string() }), ack: joinVoiceAck },
+    'voice:leave': { input: z.object({}), ack: z.object({}) },
+    'voice:transport:create': {
+        input: z.object({ direction: z.enum(['send', 'recv']) }),
+        ack: transportOptionsSchema,
+    },
+    'voice:transport:connect': {
+        input: z.object({
+            transportId: z.string(),
+            dtlsParameters: z.record(z.string(), z.unknown()),
+        }),
+        ack: z.object({}),
+    },
+    'voice:produce': {
+        input: z.object({
+            transportId: z.string(),
+            kind: z.enum(['audio', 'video']),
+            rtpParameters: z.record(z.string(), z.unknown()),
+            source: z.enum(mediaSources),
+        }),
+        ack: z.object({ producerId: z.string() }),
+    },
+    'voice:producer:close': { input: z.object({ producerId: z.string() }), ack: z.object({}) },
+    'voice:producer:pause': {
+        input: z.object({ producerId: z.string(), paused: z.boolean() }),
+        ack: z.object({}),
+    },
+    'voice:consume': {
+        input: z.object({
+            producerId: z.string(),
+            rtpCapabilities: z.record(z.string(), z.unknown()),
+        }),
+        ack: consumerOptionsSchema,
+    },
+    'voice:consumer:resume': { input: z.object({ consumerId: z.string() }), ack: z.object({}) },
+    'voice:consumer:layers': {
+        input: z.object({ consumerId: z.string(), spatialLayer: z.number().int().min(0).max(2) }),
+        ack: z.object({}),
+    },
+    'voice:state': {
+        input: z.object({ muted: z.boolean(), deafened: z.boolean() }),
+        ack: z.object({}),
+    },
+    'voice:stats': { input: z.object({}), ack: z.array(transportStatsSchema) },
 } satisfies Record<string, ClientEventDef>;
 
 export const serverEvents = {
@@ -54,6 +107,19 @@ export const serverEvents = {
     }),
     typing: z.object({ channelId: z.string(), userId: z.string(), name: z.string() }),
     nudge: z.object({ channelId: z.string(), userId: z.string(), name: z.string() }),
+    'voice:participants': z.object({
+        channelId: z.string(),
+        participants: z.array(participantSchema),
+    }),
+    'voice:producer:new': remoteProducerSchema,
+    'voice:producer:closed': z.object({ producerId: z.string() }),
+    'voice:producer:paused': z.object({ producerId: z.string(), paused: z.boolean() }),
+    'voice:consumer:closed': z.object({ consumerId: z.string() }),
+    'voice:speakers': z.object({
+        channelId: z.string(),
+        speakers: z.array(z.object({ userId: z.string(), volume: z.number() })),
+    }),
+    'voice:ended': z.object({ reason: z.enum(['moved', 'removed', 'channel-deleted']) }),
 } satisfies Record<string, z.ZodType>;
 
 export type ClientEventName = keyof typeof clientEvents;

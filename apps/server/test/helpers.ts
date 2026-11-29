@@ -23,6 +23,7 @@ export async function createTestApp(): Promise<TestApp> {
         DATABASE_URL: TEST_DATABASE_URL,
         BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret!!',
         STORAGE_DIR: await mkdtemp(join(tmpdir(), 'petal-storage-')),
+        RTC_WORKERS: '1',
     });
     const app = await buildApp(env, { mailer: { send: async (m) => void mails.push(m) } });
     await app.http.listen({ port: 0, host: '127.0.0.1' });

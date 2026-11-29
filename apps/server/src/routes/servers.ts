@@ -15,6 +15,7 @@ import { parseBody, requireUser } from '../http';
 import type { ServerService } from '../services/servers';
 import type { Storage } from '../services/storage';
 import type { Realtime } from '../socket/realtime';
+import type { VoiceService } from '../voice/service';
 import { deleteStoredFile, storeImageUpload } from './uploads';
 
 interface Deps {
@@ -22,6 +23,7 @@ interface Deps {
     servers: ServerService;
     realtime: Realtime;
     storage: Storage;
+    voice: VoiceService;
 }
 
 type ServerParams = { Params: { serverId: string } };
@@ -31,7 +33,7 @@ type InviteParams = { Params: { code: string } };
 
 export function registerServerRoutes(
     http: FastifyInstance,
-    { auth, servers, realtime, storage }: Deps,
+    { auth, servers, realtime, storage, voice }: Deps,
 ) {
     const user = (request: Parameters<typeof requireUser>[1]) => requireUser(auth, request);
 
@@ -82,6 +84,7 @@ export function registerServerRoutes(
         realtime
             .toServer(server.id)
             .emit('server:removed', { serverId: server.id, reason: 'deleted' });
+        await voice.closeServer(server.id);
         realtime.closeServer(server.id);
         return reply.status(204).send();
     });
@@ -90,6 +93,7 @@ export function registerServerRoutes(
         const me = await user(request);
         const { serverId } = request.params;
         await servers.leave(serverId, me.id);
+        await voice.removeMember(serverId, me.id);
         await realtime.unsubscribe(me.id, serverId);
         realtime.toServer(serverId).emit('member:removed', { serverId, userId: me.id });
         realtime.toUser(me.id).emit('server:removed', { serverId, reason: 'left' });
@@ -137,6 +141,7 @@ export function registerServerRoutes(
     http.delete<ChannelParams>('/api/channels/:channelId', async (request, reply) => {
         const me = await user(request);
         const channel = await servers.deleteChannel(request.params.channelId, me.id);
+        await voice.closeChannel(channel.id);
         realtime
             .toServer(channel.serverId)
             .emit('channel:deleted', { serverId: channel.serverId, channelId: channel.id });
@@ -164,6 +169,7 @@ export function registerServerRoutes(
         const me = await user(request);
         const { serverId, userId } = request.params;
         await servers.kick(serverId, me.id, userId);
+        await voice.removeMember(serverId, userId);
         await realtime.unsubscribe(userId, serverId);
         realtime.toServer(serverId).emit('member:removed', { serverId, userId });
         realtime.toUser(userId).emit('server:removed', { serverId, reason: 'kicked' });

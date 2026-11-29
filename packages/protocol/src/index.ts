@@ -4,3 +4,4 @@ export * from './messages';
 export * from './permissions';
 export * from './rest';
 export * from './servers';
+export * from './voice';

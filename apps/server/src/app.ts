@@ -1,10 +1,11 @@
+import { eq } from 'drizzle-orm';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import { Server } from 'socket.io';
 import type { ApiErrorBody } from '@petal/protocol';
 import { createAuth, type Auth } from './auth';
-import { createDb, type Db } from './db';
+import { createDb, schema, type Db } from './db';
 import type { Env } from './env';
 import { AppError, httpStatus } from './errors';
 import { registerAuthRoutes } from './routes/auth';
@@ -17,6 +18,8 @@ import { createServerService } from './services/servers';
 import { createLocalStorage, type Storage } from './services/storage';
 import { createRealtime } from './socket/realtime';
 import { registerSocketHandlers, SERVER_VERSION } from './socket';
+import { createVoiceService, type VoiceService } from './voice/service';
+import { createWorkerPool } from './voice/workers';
 import type { AppServer } from './socket/register';
 
 export interface App {
@@ -24,6 +27,7 @@ export interface App {
     io: AppServer;
     auth: Auth;
     db: Db;
+    voice: VoiceService;
     sweepOrphans(): Promise<void>;
 }
 
@@ -82,6 +86,28 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     const realtime = createRealtime(io);
     const servers = createServerService(database.db);
     const messages = createMessageService(database.db, servers);
+    const pool = await createWorkerPool({
+        count: env.RTC_WORKERS,
+        announcedIp: env.RTC_ANNOUNCED_IP,
+        portBase: env.NODE_ENV === 'test' ? undefined : env.RTC_PORT,
+        onDied: () => {
+            http.log.fatal('mediasoup worker died');
+            process.exit(1);
+        },
+    });
+    const voice = createVoiceService({
+        pool,
+        servers,
+        io,
+        realtime,
+        async channelInfo(channelId) {
+            const [row] = await database.db
+                .select({ serverId: schema.channels.serverId, type: schema.channels.type })
+                .from(schema.channels)
+                .where(eq(schema.channels.id, channelId));
+            return row ?? null;
+        },
+    });
 
     http.get('/api/health', async () => ({ ok: true, version: SERVER_VERSION }));
     registerAuthRoutes(http, auth, env);
@@ -91,9 +117,9 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
             realtime.toServer(serverId).emit('member:upserted', { serverId, member });
         }
     });
-    registerServerRoutes(http, { auth, servers, realtime, storage });
+    registerServerRoutes(http, { auth, servers, realtime, storage, voice });
     registerMessageRoutes(http, { auth, messages, storage });
-    registerSocketHandlers(io, { auth, servers, messages, realtime, storage });
+    registerSocketHandlers(io, { auth, servers, messages, realtime, storage, voice });
 
     const sweepOrphans = async () => {
         const keys = await messages.sweepOrphans(ORPHAN_UPLOAD_AGE_MS).catch((err: unknown) => {
@@ -107,9 +133,10 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
 
     http.addHook('onClose', async () => {
         clearInterval(sweeper);
+        pool.close();
         await io.close();
         await database.close();
     });
 
-    return { http, io, auth, db: database.db, sweepOrphans };
+    return { http, io, auth, db: database.db, voice, sweepOrphans };
 }

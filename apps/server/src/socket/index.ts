@@ -3,7 +3,9 @@ import { toWebHeaders } from '../http';
 import type { MessageService } from '../services/messages';
 import type { ServerService } from '../services/servers';
 import type { Storage } from '../services/storage';
+import type { VoiceService } from '../voice/service';
 import { registerChatHandlers } from './chat';
+import { registerVoiceHandlers } from './voice';
 import type { Realtime } from './realtime';
 import { rooms } from './realtime';
 import { handle, type AppServer } from './register';
@@ -16,6 +18,7 @@ export interface SocketDeps {
     messages: MessageService;
     realtime: Realtime;
     storage: Storage;
+    voice: VoiceService;
 }
 
 export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
@@ -34,10 +37,13 @@ export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
     io.on('connection', async (socket) => {
         handle(socket, 'ping', ({ sentAt }) => ({ sentAt, serverAt: Date.now() }));
         registerChatHandlers(socket, { ...deps, nudges });
+        registerVoiceHandlers(socket, deps.voice);
 
         const { id } = socket.data.user;
         const serverIds = await servers.serverIdsFor(id);
         await socket.join([rooms.user(id), ...serverIds.map(rooms.server)]);
         socket.emit('hello', { serverVersion: SERVER_VERSION });
+        for (const state of await deps.voice.snapshot(serverIds))
+            socket.emit('voice:participants', state);
     });
 }

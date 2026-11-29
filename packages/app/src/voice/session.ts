@@ -97,7 +97,7 @@ export class VoiceSession {
         this.offs.push(() => this.socket.off(event, wrapped as never));
     }
 
-    async join(channelId: string, serverId: string) {
+    async join(channelId: string, serverId: string | null) {
         patchVoice({ ...idleVoice, status: 'joining', channelId, serverId });
         const ack = await this.request('voice:join', { channelId });
         this.device = await (this.opts.createDevice ?? (() => Device.factory()))();

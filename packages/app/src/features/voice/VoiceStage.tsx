@@ -1,21 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
-import type { Channel } from '@petal/protocol';
 import { Box, Button, nameColor, Spinner } from '@petal/ui';
-import { membersQuery } from '../../lib/queries';
 import { useRealtime } from '../../lib/realtime';
-import { useServices } from '../../lib/services';
+import type { ChatTarget } from '../../lib/target';
 import { joinVoice } from '../../voice/controller';
 import { participants, voice } from '../../voice/store';
 import { useMe } from '../shell/useMe';
 import { VideoTile } from './VideoTile';
 
-export function VoiceStage({ channel }: { channel: Channel }) {
-    const { api } = useServices();
+export function VoiceStage({ target }: { target: ChatTarget }) {
     const { socket } = useRealtime();
     const me = useMe();
     const v = voice.use();
-    const here = participants.use()[channel.id] ?? [];
-    const members = useQuery(membersQuery(api, channel.serverId)).data ?? [];
+    const here = participants.use()[target.channelId] ?? [];
+    const { members } = target;
+    const channel = { id: target.channelId, name: target.name };
     const name = (userId: string) => {
         const m = members.find((x) => x.userId === userId);
         return m?.nickname ?? m?.name ?? 'someone';
@@ -54,7 +51,7 @@ export function VoiceStage({ channel }: { channel: Channel }) {
                         variant="primary"
                         disabled={!socket || v.status === 'joining'}
                         onClick={() =>
-                            socket && void joinVoice(socket, channel.id, channel.serverId)
+                            socket && void joinVoice(socket, target.channelId, target.serverId)
                         }
                     >
                         {v.status === 'joining' ? 'joining…' : `join ♪ ${channel.name}`}

@@ -17,7 +17,7 @@ export function configureVoice(options: typeof sessionOptions) {
 const errorText = (err: unknown) =>
     (err instanceof Error ? err.message : String(err)).toLowerCase();
 
-export async function joinVoice(socket: PetalSocket, channelId: string, serverId: string) {
+export async function joinVoice(socket: PetalSocket, channelId: string, serverId: string | null) {
     if (voice.get().channelId === channelId && voice.get().status === 'connected') return;
     await leaveVoice();
     socketRef = socket;
@@ -68,7 +68,7 @@ export function voiceDisconnected() {
 
 export async function voiceReconnected(socket: PetalSocket) {
     const { status, channelId, serverId, muted, deafened } = voice.get();
-    if (status !== 'reconnecting' || !channelId || !serverId) return;
+    if (status !== 'reconnecting' || !channelId) return;
     const old = session;
     session = null;
     await old?.leave(false);

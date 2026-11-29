@@ -1,20 +1,14 @@
-import {
-    can,
-    type Channel,
-    type Invite,
-    type MemberRole,
-    type PublicConfig,
-} from '@petal/protocol';
+import { can, type Invite, type PublicConfig } from '@petal/protocol';
 import { addSystemLine, noteNudge } from '../../lib/ephemeral';
 import { openOverlay } from '../../lib/overlays';
 import type { Services } from '../../lib/services';
 import type { PetalSocket } from '../../lib/socket';
 import { flash } from '../../lib/status';
+import type { ChatTarget } from '../../lib/target';
 
 export interface CommandContext {
     args: string;
-    channel: Channel;
-    role: MemberRole;
+    target: ChatTarget;
     services: Services;
     socket: PetalSocket | null;
     send(content: string): void;
@@ -24,6 +18,7 @@ export interface Command {
     name: string;
     usage: string;
     hint: string;
+    serverOnly?: boolean;
     run(ctx: CommandContext): Promise<void> | void;
 }
 
@@ -47,12 +42,12 @@ export const commands: Command[] = [
         name: '/nudge',
         usage: '/nudge',
         hint: 'give everyone here a little shake',
-        run: async ({ socket, channel, services }) => {
+        run: async ({ socket, target, services }) => {
             if (!socket) return flash('not connected', 'error');
-            const res = await socket.emitWithAck('nudge', { channelId: channel.id });
+            const res = await socket.emitWithAck('nudge', { channelId: target.channelId });
             if (!res.ok) return flash(res.error.message.toLowerCase(), 'error');
-            addSystemLine(channel.id, 'you sent a nudge');
-            noteNudge(channel.id);
+            addSystemLine(target.channelId, 'you sent a nudge');
+            noteNudge(target.channelId);
             services.platform.shakeWindow?.();
         },
     },
@@ -60,8 +55,9 @@ export const commands: Command[] = [
         name: '/nick',
         usage: '/nick [name]',
         hint: 'set or clear your nickname in this server',
-        run: async ({ args, channel, services }) => {
-            await services.api.patch(`/api/servers/${channel.serverId}/members/me`, {
+        serverOnly: true,
+        run: async ({ args, target, services }) => {
+            await services.api.patch(`/api/servers/${target.serverId}/members/me`, {
                 nickname: args,
             });
             flash(args ? `nickname set to ${args}` : 'nickname cleared', 'success');
@@ -71,10 +67,11 @@ export const commands: Command[] = [
         name: '/topic',
         usage: '/topic [text]',
         hint: 'set the channel topic (admins)',
-        run: async ({ args, channel, role, services }) => {
-            if (!can(role, 'channel:manage'))
+        serverOnly: true,
+        run: async ({ args, target, services }) => {
+            if (!target.role || !can(target.role, 'channel:manage'))
                 return flash('only admins can change the topic', 'error');
-            await services.api.patch(`/api/channels/${channel.id}`, { topic: args || null });
+            await services.api.patch(`/api/channels/${target.channelId}`, { topic: args || null });
             flash(args ? 'topic updated' : 'topic cleared', 'success');
         },
     },
@@ -82,9 +79,10 @@ export const commands: Command[] = [
         name: '/invite',
         usage: '/invite',
         hint: 'copy an invite link (1 day)',
-        run: async ({ channel, services }) => {
+        serverOnly: true,
+        run: async ({ target, services }) => {
             const [invite, config] = await Promise.all([
-                services.api.post<Invite>(`/api/servers/${channel.serverId}/invites`, {}),
+                services.api.post<Invite>(`/api/servers/${target.serverId}/invites`, {}),
                 services.api.get<PublicConfig>('/api/config'),
             ]);
             await navigator.clipboard.writeText(`${config.appUrl}/invite/${invite.code}`);
@@ -99,14 +97,20 @@ export const commands: Command[] = [
     },
 ];
 
-export function matchCommands(value: string): Command[] {
+const available = (target: Pick<ChatTarget, 'serverId'>) =>
+    commands.filter((c) => !c.serverOnly || target.serverId);
+
+export function matchCommands(value: string, target: Pick<ChatTarget, 'serverId'>): Command[] {
     if (!value.startsWith('/') || /\s/.test(value)) return [];
     const q = value.toLowerCase();
-    return commands.filter((c) => c.name.startsWith(q));
+    return available(target).filter((c) => c.name.startsWith(q));
 }
 
-export function findCommand(value: string): { command: Command; args: string } | null {
+export function findCommand(
+    value: string,
+    target: Pick<ChatTarget, 'serverId'>,
+): { command: Command; args: string } | null {
     const match = value.match(/^(\/\S+)(?:\s+([\s\S]*))?$/);
-    const command = match && commands.find((c) => c.name === match[1]!.toLowerCase());
+    const command = match && available(target).find((c) => c.name === match[1]!.toLowerCase());
     return command ? { command, args: (match[2] ?? '').trim() } : null;
 }

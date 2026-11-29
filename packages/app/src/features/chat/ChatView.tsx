@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { Channel } from '@petal/protocol';
 import { cn } from '@petal/ui';
 import { nudges } from '../../lib/ephemeral';
 import { errorMessage } from '../../lib/errors';
@@ -15,12 +14,11 @@ import {
     type ChannelMessages,
     type ChatMessage,
 } from '../../lib/messages';
-import { membersQuery } from '../../lib/queries';
-import { noteRead, readsQuery } from '../../lib/reads';
+import { noteRead } from '../../lib/reads';
 import { useRealtime } from '../../lib/realtime';
 import { useServices } from '../../lib/services';
 import { flash } from '../../lib/status';
-import { useServer } from '../servers/useServer';
+import type { ChatTarget } from '../../lib/target';
 import { useMe } from '../shell/useMe';
 import { Composer } from './Composer';
 import { ImageViewer } from './ImageViewer';
@@ -37,30 +35,30 @@ const SHAKE: Keyframe[] = [
     { transform: 'translate(0)' },
 ];
 
-export function ChatView({ channel }: { channel: Channel }) {
+export function ChatView({
+    target,
+    readId,
+}: {
+    target: ChatTarget;
+    readId: string | null | undefined;
+}) {
     const { api, queryClient: qc } = useServices();
     const { socket, state } = useRealtime();
-    const { role, server } = useServer();
+    const { members, channelId } = target;
     const me = useMe();
-    const members = useQuery(membersQuery(api, server.id)).data;
-    const reads = useQuery(readsQuery(api, server.id)).data;
     const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
     const [dragging, setDragging] = useState(false);
-    const [lastReadId, setLastReadId] = useState<string | null | undefined>(() =>
-        reads ? (reads.find((r) => r.channelId === channel.id)?.lastReadId ?? null) : undefined,
-    );
+    const [lastReadId, setLastReadId] = useState(readId);
     useEffect(() => {
-        if (lastReadId === undefined && reads) {
-            setLastReadId(reads.find((r) => r.channelId === channel.id)?.lastReadId ?? null);
-        }
-    }, [reads, lastReadId, channel.id]);
+        if (lastReadId === undefined && readId !== undefined) setLastReadId(readId);
+    }, [readId, lastReadId]);
     const root = useRef<HTMLDivElement>(null);
     const dropFiles = useRef<(files: File[]) => void>(() => {});
     const nudge = nudges.use();
 
     const names = useMemo(
-        () => new Map(members?.map((m) => [m.userId, m.nickname ?? m.name])),
+        () => new Map(members.map((m) => [m.userId, m.nickname ?? m.name])),
         [members],
     );
     const displayName = useCallback(
@@ -69,19 +67,19 @@ export function ChatView({ channel }: { channel: Channel }) {
     );
 
     useEffect(() => {
-        if (nudge?.channelId === channel.id)
+        if (nudge?.channelId === channelId)
             root.current?.animate?.(SHAKE, { duration: 450, easing: 'linear' });
-    }, [nudge, channel.id]);
+    }, [nudge, channelId]);
 
-    const { data } = useQuery(messagesQuery(api, channel.id));
+    const { data } = useQuery(messagesQuery(api, channelId));
     const lastId = data?.messages.findLast((m) => !m.pending && !m.failed)?.id;
 
     useEffect(() => {
         if (!lastId || !socket || state !== 'online' || lastReadId === undefined) return;
         const mark = () => {
             if (document.visibilityState !== 'visible') return;
-            noteRead(qc, channel.id, lastId);
-            void socket.emitWithAck('channel:read', { channelId: channel.id, messageId: lastId });
+            noteRead(qc, channelId, lastId);
+            void socket.emitWithAck('channel:read', { channelId, messageId: lastId });
         };
         const t = setTimeout(mark, 400);
         document.addEventListener('visibilitychange', mark);
@@ -89,7 +87,7 @@ export function ChatView({ channel }: { channel: Channel }) {
             clearTimeout(t);
             document.removeEventListener('visibilitychange', mark);
         };
-    }, [lastId, socket, state, channel.id, qc, lastReadId]);
+    }, [lastId, socket, state, channelId, qc, lastReadId]);
 
     const actions = useMemo<LineActions>(
         () => ({
@@ -104,22 +102,22 @@ export function ChatView({ channel }: { channel: Channel }) {
             remove: async (m) => {
                 if (!socket) return;
                 const res = await socket.emitWithAck('message:delete', { messageId: m.id });
-                if (res.ok) markDeleted(qc, channel.id, m.id);
+                if (res.ok) markDeleted(qc, channelId, m.id);
                 else flash(res.error.message.toLowerCase(), 'error');
             },
             react: async (m, emoji) => {
                 if (!socket) return;
                 const res = await socket.emitWithAck('reaction:toggle', { messageId: m.id, emoji });
-                if (res.ok) setReactions(qc, channel.id, m.id, res.data);
+                if (res.ok) setReactions(qc, channelId, m.id, res.data);
                 else flash(res.error.message.toLowerCase(), 'error');
             },
             retry: (m) => {
                 if (socket && m.draft) void sendMessage(socket, qc, me, m.draft, m.replyTo, m.id);
             },
-            discard: (m) => discardMessage(qc, channel.id, m.id),
+            discard: (m) => discardMessage(qc, channelId, m.id),
             open: (url) => api.assetUrl(url) ?? url,
         }),
-        [socket, qc, channel.id, me, api],
+        [socket, qc, channelId, me, api],
     );
 
     const onSend = (content: string, attachmentIds: string[]) => {
@@ -130,7 +128,7 @@ export function ChatView({ channel }: { channel: Channel }) {
             socket,
             qc,
             me,
-            { channelId: channel.id, content, attachmentIds, replyToId: reply?.id ?? null },
+            { channelId, content, attachmentIds, replyToId: reply?.id ?? null },
             reply
                 ? {
                       id: reply.id,
@@ -154,7 +152,7 @@ export function ChatView({ channel }: { channel: Channel }) {
     };
 
     const onEditLast = () => {
-        const list = qc.getQueryData<ChannelMessages>(messagesKey(channel.id))?.messages ?? [];
+        const list = qc.getQueryData<ChannelMessages>(messagesKey(channelId))?.messages ?? [];
         const mine = list.findLast(
             (m) =>
                 m.authorId === me.id &&
@@ -189,20 +187,18 @@ export function ChatView({ channel }: { channel: Channel }) {
             onDrop={onDrop}
         >
             <MessageList
-                channel={channel}
+                target={target}
                 meId={me.id}
-                role={role}
                 displayName={displayName}
                 actions={actions}
                 lastReadId={lastReadId ?? null}
             />
-            <TypingLine channelId={channel.id} />
-            <ImageViewer channelId={channel.id} displayName={displayName} />
+            <TypingLine channelId={channelId} />
+            <ImageViewer channelId={channelId} displayName={displayName} />
             <Composer
-                channel={channel}
-                role={role}
+                target={target}
                 meId={me.id}
-                members={members ?? []}
+                members={members}
                 socket={socket}
                 replyTo={replyTo}
                 editing={editing}

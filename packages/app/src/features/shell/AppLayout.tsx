@@ -3,6 +3,8 @@ import { TooltipProvider } from '@petal/ui';
 import { closeOverlay, overlay } from '../../lib/overlays';
 import { RealtimeProvider } from '../../lib/realtime';
 import { useServices } from '../../lib/services';
+import { IncomingCalls } from '../dms/IncomingCalls';
+import { NewDmDialog } from '../dms/NewDmDialog';
 import { NavPane } from '../nav/NavPane';
 import { CallBar } from '../voice/CallBar';
 import { RemoteAudio } from '../voice/RemoteAudio';
@@ -21,11 +23,17 @@ function Shortcuts() {
 function ServerDialogs() {
     const current = overlay.use();
     return (
-        <CreateServerDialog
-            open={current === 'create-server' || current === 'join-server'}
-            initialStep={current === 'join-server' ? 'join' : 'choose'}
-            onOpenChange={(open) => !open && closeOverlay()}
-        />
+        <>
+            <CreateServerDialog
+                open={current === 'create-server' || current === 'join-server'}
+                initialStep={current === 'join-server' ? 'join' : 'choose'}
+                onOpenChange={(open) => !open && closeOverlay()}
+            />
+            <NewDmDialog
+                open={current === 'new-dm'}
+                onOpenChange={(open) => !open && closeOverlay()}
+            />
+        </>
     );
 }
 
@@ -55,6 +63,7 @@ export function AppLayout() {
                 <CommandPalette />
                 <KeysHelp />
                 <ServerDialogs />
+                <IncomingCalls />
             </TooltipProvider>
         </RealtimeProvider>
     );

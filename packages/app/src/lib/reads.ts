@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { isAfter, type ChannelRead, type ServerDetail } from '@petal/protocol';
 import type { Api } from './api';
+import { patchDm } from './dms';
 
 export const readsKey = (serverId: string) => ['reads', serverId] as const;
 
@@ -49,6 +50,9 @@ export function noteMessage(
 }
 
 export function noteRead(qc: QueryClient, channelId: string, messageId: string) {
+    patchDm(qc, channelId, (dm) =>
+        isAfter(messageId, dm.lastReadId) ? { ...dm, lastReadId: messageId } : dm,
+    );
     patch(qc, channelId, (r) => ({
         ...r,
         lastReadId: isAfter(messageId, r.lastReadId) ? messageId : r.lastReadId,

@@ -1,0 +1,155 @@
+import { useState } from 'react';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { useParams } from '@tanstack/react-router';
+import { dmTitle, type Dm } from '@petal/protocol';
+import { Avatar, Button, cn, IconButton, nameColor, Tooltip } from '@petal/ui';
+import { dmMembers, dmsQuery } from '../../lib/dms';
+import { usePresence } from '../../lib/presence';
+import { useRealtime } from '../../lib/realtime';
+import { useServices } from '../../lib/services';
+import type { ChatTarget } from '../../lib/target';
+import { joinVoice } from '../../voice/controller';
+import { participants, voice } from '../../voice/store';
+import { inspectorOpen } from '../../voice/ui';
+import { ChatView } from '../chat/ChatView';
+import { useMe } from '../shell/useMe';
+import { Inspector } from '../voice/Inspector';
+import { VoiceStage } from '../voice/VoiceStage';
+import { PresenceGlyph } from './PresenceGlyph';
+
+function StatusText({ userId }: { userId: string }) {
+    const p = usePresence(userId);
+    if (p.status === 'offline') return <span className="text-dim">offline</span>;
+    return (
+        <span className="min-w-0 truncate text-dim">
+            {p.text ?? (p.status === 'dnd' ? 'do not disturb' : p.status)}
+        </span>
+    );
+}
+
+function People({ dm }: { dm: Dm }) {
+    const { api } = useServices();
+    const me = useMe();
+    return (
+        <aside
+            aria-label="People"
+            className="hidden w-[28ch] shrink-0 overflow-y-auto border-l border-line py-2 lg:block"
+        >
+            <h3 className="px-[1ch] text-dim">── people {dm.participants.length}</h3>
+            {dm.participants.map((p) => (
+                <div
+                    key={p.userId}
+                    className="flex animate-slide-in items-center gap-[1ch] px-[1ch]"
+                >
+                    <Avatar name={p.name} src={api.assetUrl(p.image)} size={16} />
+                    <span
+                        className={cn(
+                            'min-w-0 flex-1 truncate',
+                            nameColor(p.userId, p.userId === me.id),
+                        )}
+                    >
+                        {p.name}
+                    </span>
+                    <PresenceGlyph userId={p.userId} />
+                </div>
+            ))}
+        </aside>
+    );
+}
+
+export function DmPage() {
+    const { api } = useServices();
+    const { socket } = useRealtime();
+    const me = useMe();
+    const { channelId } = useParams({ from: '/app/dm/$channelId' });
+    const dm = useSuspenseQuery(dmsQuery(api)).data.find((d) => d.id === channelId);
+    const v = voice.use();
+    const here = participants.use()[channelId] ?? [];
+    const inspecting = inspectorOpen.use();
+    const [showPeople, setShowPeople] = useState(true);
+
+    if (!dm)
+        return (
+            <div className="m-auto text-dim">this conversation is closed or does not exist.</div>
+        );
+
+    const title = dmTitle(dm, me.id);
+    const other = dm.kind === 'dm' ? dm.participants.find((p) => p.userId !== me.id) : undefined;
+    const target: ChatTarget = {
+        channelId: dm.id,
+        serverId: null,
+        name: title,
+        glyph: dm.kind === 'dm' ? '@' : '&',
+        role: null,
+        members: dmMembers(dm),
+    };
+    const inCall = v.channelId === dm.id && v.status !== 'idle' && v.status !== 'error';
+    const live = here.length > 0;
+
+    return (
+        <div className="flex min-h-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-col">
+                <header className="flex shrink-0 items-baseline gap-[1ch] border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
+                    {other ? (
+                        <PresenceGlyph userId={other.userId} />
+                    ) : (
+                        <span className="font-bold text-accent">&amp;</span>
+                    )}
+                    <h1 className="font-bold">{title}</h1>
+                    {other ? (
+                        <StatusText userId={other.userId} />
+                    ) : (
+                        <span className="text-dim">{dm.participants.length} people</span>
+                    )}
+                    <div className="ml-auto flex items-baseline gap-[2ch]">
+                        {!inCall && (
+                            <Button
+                                variant={live ? 'primary' : 'default'}
+                                disabled={!socket || v.status === 'joining'}
+                                onClick={() => socket && void joinVoice(socket, dm.id, null)}
+                            >
+                                {live ? '☏ join call' : '☏ call'}
+                            </Button>
+                        )}
+                        {dm.kind === 'group' && (
+                            <Tooltip content={showPeople ? 'hide people' : 'show people'}>
+                                <IconButton
+                                    label="Toggle people"
+                                    onClick={() => setShowPeople((s) => !s)}
+                                    className={cn(showPeople && 'text-fg')}
+                                >
+                                    people
+                                </IconButton>
+                            </Tooltip>
+                        )}
+                    </div>
+                </header>
+                {inCall && (
+                    <div className="flex max-h-[55%] min-h-[30%] shrink-0 animate-fade-in flex-col border-b border-line">
+                        <VoiceStage target={target} />
+                    </div>
+                )}
+                {!inCall && live && (
+                    <div className="shrink-0 animate-fade-in border-b border-line px-[2ch] py-1 text-dim">
+                        <span className="text-ok">☏</span> call in progress ·{' '}
+                        {here
+                            .map(
+                                (p) =>
+                                    dm.participants.find((x) => x.userId === p.userId)?.name ??
+                                    'someone',
+                            )
+                            .join(', ')}
+                    </div>
+                )}
+                <div key={dm.id} className="flex min-h-0 flex-1 animate-fade-in flex-col">
+                    <ChatView target={target} readId={dm.lastReadId} />
+                </div>
+            </div>
+            {inspecting && inCall ? (
+                <Inspector />
+            ) : (
+                dm.kind === 'group' && showPeople && <People dm={dm} />
+            )}
+        </div>
+    );
+}

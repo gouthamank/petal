@@ -2,7 +2,12 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useRouter } from '@tanstack/react-router';
 import type { Member, ServerDetail, ServerSummary } from '@petal/protocol';
 import { sortChannels, upsertBy } from './channels';
+import { dmTitle, type Dm } from '@petal/protocol';
+import { ring, stopRinging } from './calls';
+import { dmFor, dmKeys, noteDmMessage, removeDm, upsertDm } from './dms';
 import { addSystemLine, noteNudge } from './ephemeral';
+import { isIdle, watchIdle } from './idle';
+import { replacePresence, setPresence } from './presence';
 import { markDeleted, setReactions, upsertMessage } from './messages';
 import { noteMessage, serverIdForChannel } from './reads';
 import { clearTyping, noteTyping } from './typing';
@@ -46,7 +51,15 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         const params = () =>
             router.state.matches.at(-1)?.params as { serverId?: string; channelId?: string };
 
+        const quiet = () => qc.getQueryData<{ status: string } | null>(keys.me)?.status === 'dnd';
+        const dmName = (channelId: string) => {
+            const dm = dmFor(qc, channelId);
+            return dm ? dmTitle(dm, meId) : 'a conversation';
+        };
+
         const memberName = (channelId: string, userId: string, fallback: string) => {
+            const dmUser = dmFor(qc, channelId)?.participants.find((p) => p.userId === userId);
+            if (dmUser) return dmUser.name;
             const serverId = serverIdForChannel(qc, channelId);
             const member = serverId
                 ? qc
@@ -69,9 +82,31 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             setState('offline');
             voiceDisconnected();
         });
-        socket.on('voice:participants', ({ channelId, participants: list }) =>
-            setParticipants(channelId, list),
-        );
+        socket.on('voice:participants', ({ channelId, participants: list }) => {
+            setParticipants(channelId, list);
+            if (!list.length || list.some((p) => p.userId === meId)) stopRinging(channelId);
+        });
+        socket.on('presence', (entry) => {
+            setPresence(entry);
+            if (entry.userId === meId) void qc.invalidateQueries({ queryKey: keys.me });
+        });
+        socket.on('presence:snapshot', ({ entries }) => replacePresence(entries));
+        socket.on('dm:upserted', (dm) => {
+            if (qc.getQueryData<Dm[]>(dmKeys.list)) upsertDm(qc, dm);
+            else void qc.invalidateQueries({ queryKey: dmKeys.list });
+        });
+        socket.on('dm:removed', ({ channelId }) => {
+            removeDm(qc, channelId);
+            stopRinging(channelId);
+            if (params().channelId === channelId) void router.navigate({ to: '/' });
+        });
+        socket.on('call:ring', (call) => {
+            if (call.userId !== meId) ring(call);
+        });
+        socket.on('call:declined', ({ channelId, userId }) => {
+            if (userId === meId) stopRinging(channelId);
+            else flash(`${memberName(channelId, userId, 'someone')} declined the call`);
+        });
         socket.on('voice:ended', ({ reason }) => void endVoice(reason));
         socket.on('connect_error', () => setState('offline'));
 
@@ -142,7 +177,21 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             const mentionsMe = !mine && message.mentions.includes(meId);
             noteMessage(qc, message.channelId, message.id, mine, mentionsMe);
             if (message.authorId) clearTyping(message.channelId, message.authorId);
-            if (mentionsMe && params().channelId !== message.channelId) {
+            const viewing = params().channelId === message.channelId;
+            const known = noteDmMessage(qc, message, mine);
+            if (!known && !serverIdForChannel(qc, message.channelId)) {
+                void qc.invalidateQueries({ queryKey: dmKeys.list });
+            }
+            if (known && !mine && !viewing && !quiet()) {
+                const dm = dmFor(qc, message.channelId);
+                flash(
+                    dm?.kind === 'group'
+                        ? `${message.authorName} in ${dmName(message.channelId)}`
+                        : `new message from ${message.authorName}`,
+                );
+                return;
+            }
+            if (mentionsMe && !viewing && !quiet()) {
                 const serverId = serverIdForChannel(qc, message.channelId);
                 const channel = serverId
                     ? qc
@@ -169,15 +218,24 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         socket.on('nudge', ({ channelId, userId, name: rawName }) => {
             const name = memberName(channelId, userId, rawName);
             addSystemLine(channelId, `${name} sent a nudge`);
+            if (quiet()) return;
             if (params().channelId === channelId) {
                 noteNudge(channelId);
                 platform.shakeWindow?.();
-            } else if (serverIdForChannel(qc, channelId)) {
+            } else if (serverIdForChannel(qc, channelId) || dmFor(qc, channelId)) {
                 flash(`${name} nudged you`);
             }
         });
 
+        const stopIdle = watchIdle((idle) => {
+            if (socket.connected) void socket.emitWithAck('presence:idle', { idle });
+        });
+        socket.on('hello', () => {
+            if (isIdle()) void socket.emitWithAck('presence:idle', { idle: true });
+        });
+
         return () => {
+            stopIdle();
             socket.close();
         };
     }, [platform, tokens, qc, router, meId]);

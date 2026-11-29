@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { Channel, MemberRole } from '@petal/protocol';
 import { Spinner } from '@petal/ui';
 import { systemLines } from '../../lib/ephemeral';
 import { errorMessage } from '../../lib/errors';
@@ -8,28 +7,27 @@ import { loadOlder, messagesQuery } from '../../lib/messages';
 import { prefs } from '../../lib/prefs';
 import { useServices } from '../../lib/services';
 import { flash } from '../../lib/status';
+import { targetLabel, type ChatTarget } from '../../lib/target';
 import { buildTimeline } from '../../lib/timeline';
 import { MessageLine, type LineActions } from './MessageLine';
 
 const NEAR_BOTTOM_PX = 120;
 
 export function MessageList({
-    channel,
+    target,
     meId,
-    role,
     displayName,
     actions,
     lastReadId,
 }: {
-    channel: Channel;
+    target: ChatTarget;
     meId: string;
-    role: MemberRole;
     displayName(userId: string | null, fallback: string): string;
     actions: LineActions;
     lastReadId: string | null;
 }) {
     const { api, queryClient } = useServices();
-    const { data, isLoading, error } = useQuery(messagesQuery(api, channel.id));
+    const { data, isLoading, error } = useQuery(messagesQuery(api, target.channelId));
     const lines = systemLines.use();
     const showPreviews = prefs.use().density === 'cozy';
     const scroller = useRef<HTMLDivElement>(null);
@@ -41,11 +39,11 @@ export function MessageList({
         () =>
             buildTimeline(
                 data?.messages ?? [],
-                lines.filter((l) => l.channelId === channel.id),
+                lines.filter((l) => l.channelId === target.channelId),
                 lastReadId,
                 meId,
             ),
-        [data?.messages, lines, channel.id, lastReadId, meId],
+        [data?.messages, lines, target.channelId, lastReadId, meId],
     );
 
     const last = data?.messages.at(-1);
@@ -66,7 +64,7 @@ export function MessageList({
         setLoadingOlder(true);
         anchor.current = { height: el.scrollHeight, top: el.scrollTop };
         try {
-            await loadOlder(api, queryClient, channel.id);
+            await loadOlder(api, queryClient, target.channelId);
         } catch (err) {
             anchor.current = null;
             flash(errorMessage(err), 'error');
@@ -84,12 +82,12 @@ export function MessageList({
 
     useEffect(() => {
         stick.current = true;
-    }, [channel.id]);
+    }, [target.channelId]);
 
     if (isLoading) {
         return (
             <div className="flex flex-1 items-center justify-center text-dim">
-                <Spinner /> loading #{channel.name}…
+                <Spinner /> loading {targetLabel(target)}…
             </div>
         );
     }
@@ -100,7 +98,7 @@ export function MessageList({
             ref={scroller}
             onScroll={onScroll}
             role="log"
-            aria-label={`Messages in ${channel.name}`}
+            aria-label={`Messages in ${target.name}`}
             className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2"
         >
             <div className="flex-1" />
@@ -122,7 +120,7 @@ export function MessageList({
                 </div>
             ) : (
                 <p className="py-2 text-center text-dim">
-                    ── this is the start of #{channel.name} ──
+                    ── this is the start of {targetLabel(target)} ──
                 </p>
             )}
             {timeline.map((item) => {
@@ -157,7 +155,7 @@ export function MessageList({
                                     message={item.message}
                                     cont={item.cont}
                                     meId={meId}
-                                    role={role}
+                                    role={target.role}
                                     displayName={displayName}
                                     showPreviews={showPreviews}
                                     actions={actions}

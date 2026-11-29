@@ -31,7 +31,7 @@ export interface MessageLineProps {
     message: ChatMessage;
     cont: boolean;
     meId: string;
-    role: MemberRole;
+    role: MemberRole | null;
     displayName(userId: string | null, fallback: string): string;
     showPreviews: boolean;
     actions: LineActions;
@@ -52,7 +52,7 @@ export const MessageLine = memo(function MessageLine({
     const color = nameColor(m.authorId ?? m.authorName, mine);
     const isAction = !!m.content?.startsWith('/me ') && !m.deletedAt;
     const live = !m.pending && !m.failed && !m.deletedAt;
-    const canDelete = mine || can(role, 'message:manage');
+    const canDelete = mine || (!!role && can(role, 'message:manage'));
     const mentionsMe = !mine && !m.deletedAt && m.mentions.includes(meId);
     const label = (id: string) => displayName(id, 'unknown');
     const preview = (text: string) => plainText(decodeMentions(text, label));

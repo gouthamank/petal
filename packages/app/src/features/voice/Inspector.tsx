@@ -1,9 +1,6 @@
 import { useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import type { TransportStats } from '@petal/protocol';
 import { cn, IconButton, nameColor } from '@petal/ui';
-import { membersQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
 import { currentSession, voiceSocket } from '../../voice/controller';
 import {
     formatKbps,
@@ -12,9 +9,10 @@ import {
     sparkline,
     type StreamStats,
 } from '../../voice/stats';
-import { signalingLog, voice } from '../../voice/store';
+import { signalingLog } from '../../voice/store';
 import { inspectorOpen } from '../../voice/ui';
 import { time } from '../chat/format';
+import { useCallInfo } from './useCallInfo';
 
 const SAMPLE_MS = 1000;
 
@@ -75,16 +73,9 @@ function Stream({ s, who }: { s: StreamStats; who?: string }) {
 
 export function Inspector() {
     useSampler();
-    const { api } = useServices();
     const snap = inspector.use();
     const log = signalingLog.use();
-    const v = voice.use();
-    const members =
-        useQuery({ ...membersQuery(api, v.serverId ?? ''), enabled: !!v.serverId }).data ?? [];
-    const name = (id?: string) => {
-        const m = members.find((x) => x.userId === id);
-        return m?.nickname ?? m?.name ?? id?.slice(0, 6) ?? '?';
-    };
+    const { name } = useCallInfo();
 
     return (
         <aside

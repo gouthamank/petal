@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useRouterState } from '@tanstack/react-router';
 import { cn } from '@petal/ui';
+import { dmTitle } from '@petal/protocol';
+import { dmsQuery } from '../../lib/dms';
 import { prefs } from '../../lib/prefs';
 import { serverQuery } from '../../lib/queries';
 import { useRealtime } from '../../lib/realtime';
@@ -29,7 +31,19 @@ function Location() {
     const { api } = useServices();
     const { serverId, channelId } = useParams({ strict: false });
     const path = useRouterState({ select: (s) => s.location.pathname });
+    const me = useMe();
     const detail = useQuery({ ...serverQuery(api, serverId ?? ''), enabled: !!serverId }).data;
+    const dm = useQuery({ ...dmsQuery(api), enabled: path.startsWith('/dm/') }).data?.find(
+        (d) => d.id === channelId,
+    );
+    if (dm) {
+        return (
+            <>
+                direct <span className="text-dim">›</span> {dm.kind === 'dm' ? '@' : '&'}
+                {dmTitle(dm, me.id)}
+            </>
+        );
+    }
     if (!serverId) return <>{path.startsWith('/settings') ? 'settings' : 'home'}</>;
     const channel = detail?.channels.find((c) => c.id === channelId);
     return (

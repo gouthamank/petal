@@ -20,11 +20,16 @@ export const ada: Me = {
     email: 'ada@example.com',
     image: null,
     emailVerified: true,
+    status: 'online',
+    statusText: null,
 };
 
 export type Routes = Record<string, unknown | (() => unknown)>;
 
-export function fakeApi(routes: Routes): Api {
+const defaults: Routes = { 'GET /api/dms': [], 'GET /api/contacts': [] };
+
+export function fakeApi(overrides: Routes): Api {
+    const routes = { ...defaults, ...overrides };
     const api = createApi(platform, createTokenStore(platform));
     const resolve = async (method: string, path: string) => {
         const key = `${method} ${path}`;

@@ -16,12 +16,14 @@ import { SignInPage } from './features/auth/SignInPage';
 import { SignUpPage } from './features/auth/SignUpPage';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { HomePage } from './features/home/HomePage';
+import { DmPage } from './features/dms/DmPage';
 import { InvitePage } from './features/invite/InvitePage';
 import { ChannelPage } from './features/servers/ChannelPage';
 import { ServerIndexPage } from './features/servers/ServerIndexPage';
 import { ServerLayout } from './features/servers/ServerLayout';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { AppLayout } from './features/shell/AppLayout';
+import { dmsQuery } from './lib/dms';
 import { meQuery, serverQuery, serversQuery } from './lib/queries';
 import type { Services } from './lib/services';
 
@@ -95,7 +97,11 @@ export const appRoute = createRoute({
             });
         }
     },
-    loader: ({ context }) => context.queryClient.ensureQueryData(serversQuery(context.api)),
+    loader: ({ context }) =>
+        Promise.all([
+            context.queryClient.ensureQueryData(serversQuery(context.api)),
+            context.queryClient.ensureQueryData(dmsQuery(context.api)),
+        ]),
 });
 
 const homeRoute = createRoute({
@@ -137,6 +143,12 @@ export const channelRoute = createRoute({
     component: ChannelPage,
 });
 
+export const dmRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: '/dm/$channelId',
+    component: DmPage,
+});
+
 export const inviteRoute = createRoute({
     getParentRoute: () => publicRoute,
     path: '/invite/$code',
@@ -155,6 +167,7 @@ const routeTree = rootRoute.addChildren([
     appRoute.addChildren([
         homeRoute,
         settingsRoute,
+        dmRoute,
         serverRoute.addChildren([serverIndexRoute, channelRoute]),
     ]),
 ]);

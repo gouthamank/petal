@@ -1,6 +1,11 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { cn, IconButton, Tooltip } from '@petal/ui';
+import { membersQuery } from '../../lib/queries';
+import { readsQuery } from '../../lib/reads';
+import { useServices } from '../../lib/services';
+import type { ChatTarget } from '../../lib/target';
 import { voice } from '../../voice/store';
 import { inspectorOpen } from '../../voice/ui';
 import { ChatView } from '../chat/ChatView';
@@ -10,9 +15,12 @@ import { MemberList } from './MemberList';
 import { useServer } from './useServer';
 
 export function ChannelPage() {
-    const { channels } = useServer();
+    const { api } = useServices();
+    const { channels, role, server } = useServer();
     const { channelId } = useParams({ from: '/app/servers/$serverId/$channelId' });
     const channel = channels.find((c) => c.id === channelId);
+    const members = useQuery(membersQuery(api, server.id)).data;
+    const reads = useQuery(readsQuery(api, server.id)).data;
     const [showMembers, setShowMembers] = useState(true);
     const inspecting = inspectorOpen.use();
     const v = voice.use();
@@ -20,6 +28,17 @@ export function ChannelPage() {
     if (!channel) return <div className="m-auto text-dim">this channel no longer exists.</div>;
 
     const glyph = channel.type === 'text' ? '#' : '♪';
+    const target: ChatTarget = {
+        channelId: channel.id,
+        serverId: server.id,
+        name: channel.name,
+        glyph: '#',
+        role,
+        members: members ?? [],
+    };
+    const readId = reads
+        ? (reads.find((r) => r.channelId === channel.id)?.lastReadId ?? null)
+        : undefined;
     return (
         <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
@@ -41,9 +60,9 @@ export function ChannelPage() {
                 </header>
                 <div key={channel.id} className="flex min-h-0 flex-1 animate-fade-in flex-col">
                     {channel.type === 'text' ? (
-                        <ChatView channel={channel} />
+                        <ChatView target={target} readId={readId} />
                     ) : (
-                        <VoiceStage channel={channel} />
+                        <VoiceStage target={target} />
                     )}
                 </div>
             </div>

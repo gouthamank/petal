@@ -6,7 +6,7 @@ import {
     type ClipboardEvent,
     type KeyboardEvent,
 } from 'react';
-import type { Attachment, Channel, Member, MemberRole } from '@petal/protocol';
+import type { Attachment, Member } from '@petal/protocol';
 import { cn, IconButton, Spinner } from '@petal/ui';
 import { errorMessage } from '../../lib/errors';
 import type { ChatMessage } from '../../lib/messages';
@@ -14,6 +14,7 @@ import { decodeMentions, encodeMentions, memberLabel, mentionQuery } from '../..
 import { useServices } from '../../lib/services';
 import type { PetalSocket } from '../../lib/socket';
 import { flash } from '../../lib/status';
+import { targetLabel, type ChatTarget } from '../../lib/target';
 import { findCommand, matchCommands } from './commands';
 import { fileSize, plainText } from './format';
 
@@ -27,8 +28,7 @@ interface Upload {
 }
 
 export interface ComposerProps {
-    channel: Channel;
-    role: MemberRole;
+    target: ChatTarget;
     meId: string;
     members: Member[];
     socket: PetalSocket | null;
@@ -43,8 +43,7 @@ export interface ComposerProps {
 }
 
 export function Composer({
-    channel,
-    role,
+    target,
     meId,
     members,
     socket,
@@ -68,7 +67,7 @@ export function Composer({
     const fileInput = useRef<HTMLInputElement>(null);
     const lastTyping = useRef(0);
     const pendingCaret = useRef<number | null>(null);
-    const matches = matchCommands(value);
+    const matches = matchCommands(value, target);
     const current = Math.min(sel, Math.max(0, matches.length - 1));
     const uploading = uploads.some((u) => !u.attachment && !u.error);
     const label = (id: string) => displayName(id, 'unknown');
@@ -139,7 +138,7 @@ export function Composer({
             const form = new FormData();
             form.append('file', file);
             services.api
-                .post<Attachment>(`/api/channels/${channel.id}/attachments`, form)
+                .post<Attachment>(`/api/channels/${target.channelId}/attachments`, form)
                 .then((attachment) =>
                     setUploads((u) => u.map((x) => (x.key === key ? { ...x, attachment } : x))),
                 )
@@ -170,14 +169,13 @@ export function Composer({
             reset();
             return;
         }
-        const command = text.startsWith('/') ? findCommand(text) : null;
+        const command = text.startsWith('/') ? findCommand(text, target) : null;
         if (command) {
             reset();
             try {
                 await command.command.run({
                     args: command.args,
-                    channel,
-                    role,
+                    target,
                     services,
                     socket,
                     send: (content) => onSend(encodeMentions(content, members), []),
@@ -226,7 +224,10 @@ export function Composer({
             setSel((current + (e.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length);
             return;
         }
-        if (matches.length && (e.key === 'Tab' || (e.key === 'Enter' && !findCommand(value)))) {
+        if (
+            matches.length &&
+            (e.key === 'Tab' || (e.key === 'Enter' && !findCommand(value, target)))
+        ) {
             e.preventDefault();
             setValue(`${matches[current]!.name} `);
             return;
@@ -266,7 +267,7 @@ export function Composer({
             Date.now() - lastTyping.current > TYPING_INTERVAL_MS
         ) {
             lastTyping.current = Date.now();
-            void socket.emitWithAck('typing', { channelId: channel.id });
+            void socket.emitWithAck('typing', { channelId: target.channelId });
         }
     };
 
@@ -410,8 +411,8 @@ export function Composer({
                     ref={input}
                     rows={1}
                     value={value}
-                    aria-label={`Message ${channel.name}`}
-                    placeholder={`message #${channel.name}`}
+                    aria-label={`Message ${target.name}`}
+                    placeholder={`message ${targetLabel(target)}`}
                     onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
                     onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
                     onKeyDown={onKeyDown}

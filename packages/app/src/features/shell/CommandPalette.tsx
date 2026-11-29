@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import type { ServerDetail, ServerSummary } from '@petal/protocol';
+import { dmTitle, type ServerDetail, type ServerSummary } from '@petal/protocol';
 import { cn, Dialog } from '@petal/ui';
 import { closeOverlay, openOverlay, overlay } from '../../lib/overlays';
+import { dmsQuery } from '../../lib/dms';
 import { serversQuery } from '../../lib/queries';
 import { useServices } from '../../lib/services';
+import { useMe } from './useMe';
 
 interface Entry {
     key: string;
@@ -19,6 +21,8 @@ export function CommandPalette() {
     const navigate = useNavigate();
     const open = overlay.use() === 'palette';
     const servers = useQuery(serversQuery(api)).data;
+    const dms = useQuery(dmsQuery(api)).data;
+    const meId = useMe().id;
     const [query, setQuery] = useState('');
     const [sel, setSel] = useState(0);
 
@@ -60,7 +64,23 @@ export function CommandPalette() {
                 where: 'action',
                 run: () => openOverlay('join-server'),
             },
+            {
+                key: 'new-dm',
+                label: '+ new message',
+                where: 'action',
+                run: () => openOverlay('new-dm'),
+            },
         ];
+        for (const dm of dms ?? []) {
+            list.push({
+                key: `d:${dm.id}`,
+                label: `${dm.kind === 'dm' ? '@' : '&'}${dmTitle(dm, meId)}`,
+                where: 'direct',
+                run: go(
+                    () => void navigate({ to: '/dm/$channelId', params: { channelId: dm.id } }),
+                ),
+            });
+        }
         for (const s of (servers ?? []) as ServerSummary[]) {
             list.push({
                 key: `s:${s.id}`,
@@ -87,14 +107,14 @@ export function CommandPalette() {
             }
         }
         return list;
-    }, [open, servers, queryClient, navigate]);
+    }, [open, servers, dms, meId, queryClient, navigate]);
 
     const q = query.trim().toLowerCase();
     const matches = q
         ? entries.filter((e) =>
               `${e.label} ${e.where}`
                   .toLowerCase()
-                  .replace(/[#♪~⚙+]/g, '')
+                  .replace(/[#♪~⚙+@&]/g, '')
                   .includes(q),
           )
         : entries;

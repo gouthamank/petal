@@ -1,12 +1,14 @@
 import { Suspense, type ReactNode } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueries, useSuspenseQuery } from '@tanstack/react-query';
-import { Avatar, cn } from '@petal/ui';
+import { cn } from '@petal/ui';
+import { dmsQuery, isDmUnread } from '../../lib/dms';
 import { openOverlay } from '../../lib/overlays';
 import { serversQuery } from '../../lib/queries';
 import { isUnread, readsQuery } from '../../lib/reads';
 import { useServices } from '../../lib/services';
-import { useMe } from '../shell/useMe';
+import { DmNav } from '../dms/DmNav';
+import { StatusMenu } from '../dms/StatusMenu';
 import { ServerNav } from './ServerNav';
 
 export const rowClass =
@@ -24,9 +26,10 @@ export function SectionHead({ children, aside }: { children: ReactNode; aside?: 
 
 export function NavPane() {
     const { api } = useServices();
-    const me = useMe();
     const servers = useSuspenseQuery(serversQuery(api)).data;
-    const { serverId } = useParams({ strict: false });
+    const dms = useSuspenseQuery(dmsQuery(api)).data;
+    const { serverId, channelId } = useParams({ strict: false });
+    const dmUnread = dms.some((d) => d.id !== channelId && isDmUnread(d));
     const reads = useQueries({ queries: servers.map((s) => readsQuery(api, s.id)) });
     const unread = new Set(
         servers.filter((_, i) => reads[i]?.data?.some(isUnread)).map((s) => s.id),
@@ -52,6 +55,11 @@ export function NavPane() {
                     activeProps={{ className: activeRowClass }}
                 >
                     <span className="w-[1ch] text-accent">~</span>home
+                    {serverId && dmUnread && (
+                        <span className="ml-auto text-accent" aria-label="unread messages">
+                            •
+                        </span>
+                    )}
                 </Link>
                 {servers.map((s) => (
                     <Link
@@ -93,21 +101,15 @@ export function NavPane() {
                 >
                     <span className="w-[1ch] text-accent">+</span>add server
                 </button>
-                {serverId && (
+                {serverId ? (
                     <Suspense fallback={<SectionHead>…</SectionHead>}>
                         <ServerNav />
                     </Suspense>
+                ) : (
+                    <DmNav />
                 )}
             </div>
-            <Link
-                to="/settings"
-                className="flex items-center gap-[1ch] border-t border-line px-[1ch] py-1.5 hover:bg-bg-2"
-                activeProps={{ className: 'bg-select' }}
-            >
-                <Avatar name={me.name} src={api.assetUrl(me.image)} size={18} />
-                <span className="truncate text-accent">{me.name}</span>
-                <span className="ml-auto text-dim">settings</span>
-            </Link>
+            <StatusMenu />
         </nav>
     );
 }

@@ -1,7 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
 import { Button, cn, Spinner } from '@petal/ui';
-import { serverQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
 import {
     leaveVoice,
     toggleCamera,
@@ -12,14 +9,13 @@ import {
 import { voice } from '../../voice/store';
 import { inspectorOpen, toggleInspector } from '../../voice/ui';
 import { DevicesMenu } from './DevicesMenu';
+import { useCallInfo } from './useCallInfo';
 
 export function CallBar() {
-    const { api } = useServices();
     const v = voice.use();
     const inspecting = inspectorOpen.use();
-    const detail = useQuery({ ...serverQuery(api, v.serverId ?? ''), enabled: !!v.serverId }).data;
+    const call = useCallInfo();
     if (v.status === 'idle' || v.status === 'error') return null;
-    const channel = detail?.channels.find((c) => c.id === v.channelId);
     const toggle = (
         on: boolean,
         label: string,
@@ -40,9 +36,9 @@ export function CallBar() {
         <div className="flex shrink-0 animate-rise flex-wrap items-center gap-x-[2ch] gap-y-1 border-t border-line px-[1ch] py-1">
             <span className="flex items-center gap-[1ch]">
                 {v.status === 'connected' ? <span className="text-ok">●</span> : <Spinner />}
-                <span className="font-bold text-accent">♪ {channel?.name ?? 'voice'}</span>
+                <span className="font-bold text-accent">{call.title}</span>
                 <span className="text-dim">
-                    {detail?.server.name} · {v.status === 'connected' ? 'connected' : v.status}
+                    {call.place} · {v.status === 'connected' ? 'connected' : v.status}
                 </span>
             </span>
             {v.error && <span className="text-warn">{v.error}</span>}

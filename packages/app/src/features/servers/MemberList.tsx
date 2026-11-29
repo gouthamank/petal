@@ -1,11 +1,25 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { can, outranks, type Member, type MemberRole } from '@petal/protocol';
-import { Avatar, IconButton, Menu, MenuContent, MenuItem, MenuTrigger, nameColor } from '@petal/ui';
+import {
+    Avatar,
+    cn,
+    IconButton,
+    Menu,
+    MenuContent,
+    MenuItem,
+    MenuSeparator,
+    MenuTrigger,
+    nameColor,
+} from '@petal/ui';
+import { presence, presenceOf } from '../../lib/presence';
 import { errorMessage } from '../../lib/errors';
 import { membersQuery } from '../../lib/queries';
 import { useServices } from '../../lib/services';
 import { flash } from '../../lib/status';
+import { openDm } from '../dms/openDm';
+import { PresenceGlyph } from '../dms/PresenceGlyph';
 import { useMe } from '../shell/useMe';
 import { NicknameDialog } from './dialogs/NicknameDialog';
 import { useServer } from './useServer';
@@ -17,7 +31,10 @@ const groups: Array<{ role: MemberRole; label: string }> = [
 ];
 
 export function MemberList() {
-    const { api } = useServices();
+    const services = useServices();
+    const { api } = services;
+    const router = useRouter();
+    const online = presence.use();
     const { server, role } = useServer();
     const me = useMe();
     const { data: members = [] } = useQuery(membersQuery(api, server.id));
@@ -75,7 +92,15 @@ export function MemberList() {
                 </MenuItem>,
             );
         }
-        if (!items.length) return null;
+        const message = (
+            <MenuItem
+                key="message"
+                icon="✉"
+                onSelect={() => void openDm(services, router, [member.userId])}
+            >
+                send message
+            </MenuItem>
+        );
         return (
             <Menu>
                 <MenuTrigger asChild>
@@ -86,7 +111,11 @@ export function MemberList() {
                         ⋯
                     </IconButton>
                 </MenuTrigger>
-                <MenuContent align="end">{items}</MenuContent>
+                <MenuContent align="end">
+                    {message}
+                    {items.length > 0 && <MenuSeparator />}
+                    {items}
+                </MenuContent>
             </Menu>
         );
     };
@@ -97,7 +126,13 @@ export function MemberList() {
             className="hidden w-[28ch] shrink-0 overflow-y-auto border-l border-line py-2 lg:block"
         >
             {groups.map(({ role: groupRole, label }) => {
-                const list = members.filter((m) => m.role === groupRole);
+                const list = members
+                    .filter((m) => m.role === groupRole)
+                    .sort(
+                        (a, b) =>
+                            Number(presenceOf(online, a.userId).status === 'offline') -
+                            Number(presenceOf(online, b.userId).status === 'offline'),
+                    );
                 if (!list.length) return null;
                 return (
                     <section key={groupRole} className="mb-3">
@@ -106,11 +141,17 @@ export function MemberList() {
                         </h3>
                         {list.map((member) => {
                             const isMe = member.userId === me.id;
+                            const away = presenceOf(online, member.userId);
                             return (
                                 <div
                                     key={member.userId}
-                                    className="group flex animate-slide-in items-center gap-[1ch] px-[1ch] hover:bg-bg-2"
+                                    className={cn(
+                                        'group flex animate-slide-in items-center gap-[1ch] px-[1ch] hover:bg-bg-2',
+                                        away.status === 'offline' && 'opacity-60',
+                                    )}
+                                    title={away.text ?? undefined}
                                 >
+                                    <PresenceGlyph userId={member.userId} />
                                     <Avatar
                                         name={member.name}
                                         src={api.assetUrl(member.image)}

@@ -15,7 +15,7 @@ export function enabledProviders(env: Env): OAuthProvider[] {
 }
 
 export function createAuth(env: Env, db: Db, mailer: Mailer) {
-    return betterAuth({
+    const auth = betterAuth({
         secret: env.BETTER_AUTH_SECRET,
         baseURL: env.BETTER_AUTH_URL,
         trustedOrigins: [...env.CORS_ORIGINS, env.APP_URL, `${env.DESKTOP_SCHEME}://`],
@@ -25,6 +25,24 @@ export function createAuth(env: Env, db: Db, mailer: Mailer) {
             requireEmailVerification: true,
             minPasswordLength: 8,
             revokeSessionsOnPasswordReset: true,
+            // Sign-up answers the same for taken emails (no enumeration); only the inbox owner hears about it.
+            onExistingUserSignUp: async ({ user }) => {
+                if (!user.emailVerified) {
+                    await auth.api.sendVerificationEmail({
+                        body: { email: user.email, callbackURL: env.APP_URL },
+                    });
+                    return;
+                }
+                await mailer.send(
+                    actionMail(
+                        user.email,
+                        'You already have a Petal account',
+                        'Someone tried to create a Petal account with this email, but you already have one. If it was you, sign in instead; use "forgot password" on the sign-in page if you need a new password. If it was not you, you can ignore this email.',
+                        'Sign in',
+                        `${env.APP_URL}/sign-in`,
+                    ),
+                );
+            },
             sendResetPassword: async ({ user, url }) => {
                 await mailer.send(
                     actionMail(
@@ -70,6 +88,7 @@ export function createAuth(env: Env, db: Db, mailer: Mailer) {
         },
         plugins: [bearer(), oneTimeToken({ disableClientRequest: true, expiresIn: 2 })],
     });
+    return auth;
 }
 
 export type Auth = ReturnType<typeof createAuth>;

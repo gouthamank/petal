@@ -29,6 +29,31 @@ describe('accounts', () => {
         expect(res.statusCode).toBe(403);
     });
 
+    it('answers a taken email like a new one and mails only the owner', async () => {
+        const signUp = (name: string, email: string) =>
+            t.app.http.inject({
+                method: 'POST',
+                url: '/api/auth/sign-up/email',
+                payload: { email, password: 'other-horse!', name },
+            });
+        await signUpVerified(t, 'ada@example.com');
+        t.mails.length = 0;
+        const fresh = await signUp('Eve', 'eve@example.com');
+        const taken = await signUp('Eve', 'ada@example.com');
+        expect(taken.statusCode).toBe(fresh.statusCode);
+        expect(Object.keys(taken.json()).sort()).toEqual(Object.keys(fresh.json()).sort());
+        await expect
+            .poll(() => t.mails.find((m) => m.to === 'ada@example.com')?.subject)
+            .toBe('You already have a Petal account');
+
+        await signUp('Bob', 'bob@example.com');
+        t.mails.length = 0;
+        await signUp('Bob', 'bob@example.com');
+        await expect
+            .poll(() => t.mails.find((m) => m.to === 'bob@example.com')?.subject)
+            .toMatch(/verify/i);
+    });
+
     it('signs in after verification and serves /api/me over bearer auth', async () => {
         const token = await signUpVerified(t);
         const me = await t.app.http.inject({

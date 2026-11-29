@@ -38,6 +38,9 @@ export function VerifyEmailPage() {
                 </Link>
             }
         >
+            <p className="text-dim">
+                if this email already has an account, the mail says so and links to sign in instead.
+            </p>
             {platform.kind === 'desktop' && (
                 <Notice>
                     the link opens in your browser. once verified, come back and sign in.

@@ -1,0 +1,42 @@
+# The Petal server runs on the host so mediasoup can bind UDP ports directly.
+name: petal-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: petal
+      POSTGRES_PASSWORD: petal
+      POSTGRES_DB: petal
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U petal']
+      interval: 2s
+      retries: 15
+
+  # UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
+  # Console: http://localhost:9001
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: petal
+      MINIO_ROOT_PASSWORD: petal-dev-secret
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio:/data
+
+volumes:
+  postgres:
+  minio:

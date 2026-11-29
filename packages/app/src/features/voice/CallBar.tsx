@@ -5,9 +5,9 @@ import {
     toggleDeafen,
     toggleMute,
     toggleScreen,
-} from '../../voice/controller';
-import { voice } from '../../voice/store';
-import { inspectorOpen, toggleInspector } from '../../voice/ui';
+} from '#app/voice/controller';
+import { voice } from '#app/voice/store';
+import { inspectorOpen, toggleInspector } from '#app/voice/ui';
 import { DevicesMenu } from './DevicesMenu';
 import { useCallInfo } from './useCallInfo';
 

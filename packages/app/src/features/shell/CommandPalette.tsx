@@ -3,10 +3,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { dmTitle, type ServerDetail, type ServerSummary } from '@petal/protocol';
 import { cn, Dialog } from '@petal/ui';
-import { closeOverlay, openOverlay, overlay } from '../../lib/overlays';
-import { dmsQuery } from '../../lib/dms';
-import { serversQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
+import { closeOverlay, openOverlay, overlay } from '#app/lib/overlays';
+import { dmsQuery } from '#app/lib/dms';
+import { serversQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 import { useMe } from './useMe';
 
 interface Entry {

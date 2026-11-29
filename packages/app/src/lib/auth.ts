@@ -1,6 +1,6 @@
 import { createAuthClient } from 'better-auth/react';
 import { oneTimeTokenClient } from 'better-auth/client/plugins';
-import type { Platform } from '../platform/types';
+import type { Platform } from '#app/platform/types';
 import type { TokenStore } from './tokens';
 
 export function createPetalAuth(platform: Platform, tokens: TokenStore) {

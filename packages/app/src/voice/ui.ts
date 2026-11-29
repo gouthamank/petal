@@ -1,4 +1,4 @@
-import { createStore } from '../lib/store';
+import { createStore } from '#app/lib/store';
 
 export const inspectorOpen = createStore(false);
 export const toggleInspector = () => inspectorOpen.set(!inspectorOpen.get());

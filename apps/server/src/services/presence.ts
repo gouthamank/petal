@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import type { Presence, PresenceStatus, SelectableStatus } from '@petal/protocol';
-import { schema, type Db } from '../db';
-import { rooms } from '../socket/realtime';
-import type { AppServer } from '../socket/register';
+import { schema, type Db } from '#server/db';
+import { rooms } from '#server/socket/realtime';
+import type { AppServer } from '#server/socket/register';
 import type { DmService } from './dms';
 import type { ServerService } from './servers';
 

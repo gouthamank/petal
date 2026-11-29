@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createTestApp, linkIn, signUpVerified, type TestApp } from '../test/helpers';
+import { createTestApp, linkIn, signUpVerified, type TestApp } from '#server-test/helpers';
 
 let t: TestApp;
 

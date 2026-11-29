@@ -1,6 +1,6 @@
-import { prefs } from '../lib/prefs';
-import type { PetalSocket } from '../lib/socket';
-import { flash } from '../lib/status';
+import { prefs } from '#app/lib/prefs';
+import type { PetalSocket } from '#app/lib/socket';
+import { flash } from '#app/lib/status';
 import { VoiceSession, type SessionOptions } from './session';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
 

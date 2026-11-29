@@ -1,6 +1,6 @@
 import { Dialog, Kbd } from '@petal/ui';
-import { closeOverlay, overlay } from '../../lib/overlays';
-import { prefs } from '../../lib/prefs';
+import { closeOverlay, overlay } from '#app/lib/overlays';
+import { prefs } from '#app/lib/prefs';
 
 const base: Array<[string, string]> = [
     ['ctrl+k', 'jump to a server, channel or setting'],

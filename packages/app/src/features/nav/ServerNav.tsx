@@ -28,22 +28,22 @@ import {
     MenuTrigger,
     nameColor,
 } from '@petal/ui';
-import { participants, voice } from '../../voice/store';
-import { levelBars } from '../../voice/ui';
-import { moveChannel } from '../../lib/channels';
-import { errorMessage } from '../../lib/errors';
-import { keys, membersQuery } from '../../lib/queries';
-import { isUnread, readsQuery } from '../../lib/reads';
-import { useServices } from '../../lib/services';
-import { flash } from '../../lib/status';
-import { CreateChannelDialog } from '../servers/dialogs/CreateChannelDialog';
-import { EditChannelDialog } from '../servers/dialogs/EditChannelDialog';
-import { InviteDialog } from '../servers/dialogs/InviteDialog';
-import { LeaveServerDialog } from '../servers/dialogs/LeaveServerDialog';
-import { NicknameDialog } from '../servers/dialogs/NicknameDialog';
-import { ServerSettingsDialog } from '../servers/dialogs/ServerSettingsDialog';
-import { useServer } from '../servers/useServer';
-import { useMe } from '../shell/useMe';
+import { participants, voice } from '#app/voice/store';
+import { levelBars } from '#app/voice/ui';
+import { moveChannel } from '#app/lib/channels';
+import { errorMessage } from '#app/lib/errors';
+import { keys, membersQuery } from '#app/lib/queries';
+import { isUnread, readsQuery } from '#app/lib/reads';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
+import { CreateChannelDialog } from '#app/features/servers/dialogs/CreateChannelDialog';
+import { EditChannelDialog } from '#app/features/servers/dialogs/EditChannelDialog';
+import { InviteDialog } from '#app/features/servers/dialogs/InviteDialog';
+import { LeaveServerDialog } from '#app/features/servers/dialogs/LeaveServerDialog';
+import { NicknameDialog } from '#app/features/servers/dialogs/NicknameDialog';
+import { ServerSettingsDialog } from '#app/features/servers/dialogs/ServerSettingsDialog';
+import { useServer } from '#app/features/servers/useServer';
+import { useMe } from '#app/features/shell/useMe';
 import { activeRowClass, rowClass, SectionHead } from './NavPane';
 
 type DialogState =

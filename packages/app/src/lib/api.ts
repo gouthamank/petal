@@ -1,5 +1,5 @@
 import type { ApiErrorBody, AckError } from '@petal/protocol';
-import type { Platform } from '../platform/types';
+import type { Platform } from '#app/platform/types';
 import type { TokenStore } from './tokens';
 
 export class ApiError extends Error {

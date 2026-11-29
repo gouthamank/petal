@@ -3,12 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams, useRouterState } from '@tanstack/react-router';
 import { cn } from '@petal/ui';
 import { dmTitle } from '@petal/protocol';
-import { dmsQuery } from '../../lib/dms';
-import { prefs } from '../../lib/prefs';
-import { serverQuery } from '../../lib/queries';
-import { useRealtime } from '../../lib/realtime';
-import { useServices } from '../../lib/services';
-import { status } from '../../lib/status';
+import { dmsQuery } from '#app/lib/dms';
+import { prefs } from '#app/lib/prefs';
+import { serverQuery } from '#app/lib/queries';
+import { useRealtime } from '#app/lib/realtime';
+import { useServices } from '#app/lib/services';
+import { status } from '#app/lib/status';
 import { isTyping } from './useShortcuts';
 import { useMe } from './useMe';
 

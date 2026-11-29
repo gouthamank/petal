@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { prefs } from '../../lib/prefs';
-import { voice } from '../../voice/store';
+import { prefs } from '#app/lib/prefs';
+import { voice } from '#app/voice/store';
 
 function AudioSink({
     track,

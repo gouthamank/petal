@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { dmTitle } from '@petal/protocol';
-import { dmsQuery } from '../../lib/dms';
-import { membersQuery, serverQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
-import { voice } from '../../voice/store';
-import { useMe } from '../shell/useMe';
+import { dmsQuery } from '#app/lib/dms';
+import { membersQuery, serverQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
+import { voice } from '#app/voice/store';
+import { useMe } from '#app/features/shell/useMe';
 
 export function useCallInfo() {
     const { api } = useServices();

@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import { serverQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
+import { serverQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 
 export function useServerId(): string {
     const { serverId } = useParams({ strict: false });

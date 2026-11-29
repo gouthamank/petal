@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ServerSummary } from '@petal/protocol';
 import { Button, Dialog, DialogFooter, Notice } from '@petal/ui';
-import { errorMessage } from '../../../lib/errors';
-import { keys } from '../../../lib/queries';
-import { useServices } from '../../../lib/services';
-import { flash } from '../../../lib/status';
-import { useServer } from '../useServer';
+import { errorMessage } from '#app/lib/errors';
+import { keys } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
+import { useServer } from '#app/features/servers/useServer';
 
 export function LeaveServerDialog({
     open,

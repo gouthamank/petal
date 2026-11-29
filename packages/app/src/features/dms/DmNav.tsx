@@ -2,14 +2,14 @@ import { Link, useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { dmTitle } from '@petal/protocol';
 import { cn, IconButton } from '@petal/ui';
-import { dmsQuery, isDmUnread, removeDm } from '../../lib/dms';
-import { errorMessage } from '../../lib/errors';
-import { openOverlay } from '../../lib/overlays';
-import { useServices } from '../../lib/services';
-import { flash } from '../../lib/status';
-import { participants } from '../../voice/store';
-import { activeRowClass, rowClass, SectionHead } from '../nav/NavPane';
-import { useMe } from '../shell/useMe';
+import { dmsQuery, isDmUnread, removeDm } from '#app/lib/dms';
+import { errorMessage } from '#app/lib/errors';
+import { openOverlay } from '#app/lib/overlays';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
+import { participants } from '#app/voice/store';
+import { activeRowClass, rowClass, SectionHead } from '#app/features/nav/NavPane';
+import { useMe } from '#app/features/shell/useMe';
 import { PresenceGlyph } from './PresenceGlyph';
 
 export function DmNav() {

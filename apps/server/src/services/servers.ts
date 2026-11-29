@@ -14,8 +14,8 @@ import {
     type ServerDetail,
     type ServerSummary,
 } from '@petal/protocol';
-import { schema, type Db } from '../db';
-import { AppError } from '../errors';
+import { schema, type Db } from '#server/db';
+import { AppError } from '#server/errors';
 
 const { servers, serverMembers, channels, invites, user } = schema;
 

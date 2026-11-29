@@ -8,13 +8,13 @@ import {
 } from 'react';
 import type { Attachment, Member } from '@petal/protocol';
 import { cn, IconButton, Spinner } from '@petal/ui';
-import { errorMessage } from '../../lib/errors';
-import type { ChatMessage } from '../../lib/messages';
-import { decodeMentions, encodeMentions, memberLabel, mentionQuery } from '../../lib/mentions';
-import { useServices } from '../../lib/services';
-import type { PetalSocket } from '../../lib/socket';
-import { flash } from '../../lib/status';
-import { targetLabel, type ChatTarget } from '../../lib/target';
+import { errorMessage } from '#app/lib/errors';
+import type { ChatMessage } from '#app/lib/messages';
+import { decodeMentions, encodeMentions, memberLabel, mentionQuery } from '#app/lib/mentions';
+import { useServices } from '#app/lib/services';
+import type { PetalSocket } from '#app/lib/socket';
+import { flash } from '#app/lib/status';
+import { targetLabel, type ChatTarget } from '#app/lib/target';
 import { findCommand, matchCommands } from './commands';
 import { fileSize, plainText } from './format';
 

@@ -2,12 +2,12 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { vi } from 'vitest';
-import { Root } from '../../Root';
-import { createAppRouter } from '../../router';
-import { createServices } from '../../lib/services';
-import { ada, fakeApi, fakeAuth, platform, unauthorized } from '../../test/fakes';
+import { Root } from '#app/Root';
+import { createAppRouter } from '#app/router';
+import { createServices } from '#app/lib/services';
+import { ada, fakeApi, fakeAuth, platform, unauthorized } from '#app/test/fakes';
 
-vi.mock('../../lib/socket', async () => (await import('../../test/fakes')).mockSocketModule());
+vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
 type SignInResult = { error: { code?: string; message?: string } | null };
 

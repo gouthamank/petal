@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Notice } from '@petal/ui';
-import { verifyEmailRoute } from '../../router';
-import { configQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
+import { verifyEmailRoute } from '#app/router';
+import { configQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
 
 export function VerifyEmailPage() {

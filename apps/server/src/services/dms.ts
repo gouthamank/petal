@@ -1,8 +1,8 @@
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { GROUP_DM_MAX, type Dm, type UserSummary } from '@petal/protocol';
-import { schema, type Db } from '../db';
-import { AppError } from '../errors';
+import { schema, type Db } from '#server/db';
+import { AppError } from '#server/errors';
 
 const { channels, dmParticipants, serverMembers, messages, channelReads, user } = schema;
 

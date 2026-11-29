@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { updateMeInput, type Me } from '@petal/protocol';
-import type { Auth, AuthUser } from '../auth';
-import { AppError } from '../errors';
-import { parseBody, requireUser, toWebHeaders } from '../http';
-import type { PresenceService } from '../services/presence';
-import { INLINE_TYPES, type Storage } from '../services/storage';
+import type { Auth, AuthUser } from '#server/auth';
+import { AppError } from '#server/errors';
+import { parseBody, requireUser, toWebHeaders } from '#server/http';
+import type { PresenceService } from '#server/services/presence';
+import { INLINE_TYPES, type Storage } from '#server/services/storage';
 import { deleteStoredFile, FILES_PREFIX, storeImageUpload } from './uploads';
 
 export function registerMeRoutes(

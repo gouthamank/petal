@@ -7,10 +7,10 @@ import {
     type ServerDetail,
 } from '@petal/protocol';
 import { Button, Choice, Dialog, DialogFooter, Field, Input, Notice } from '@petal/ui';
-import { sortChannels, upsertBy } from '../../../lib/channels';
-import { errorMessage } from '../../../lib/errors';
-import { keys } from '../../../lib/queries';
-import { useServices } from '../../../lib/services';
+import { sortChannels, upsertBy } from '#app/lib/channels';
+import { errorMessage } from '#app/lib/errors';
+import { keys } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 
 export function CreateChannelDialog({
     open,

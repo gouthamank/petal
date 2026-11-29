@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { sql } from 'drizzle-orm';
-import { buildApp, type App } from '../src/app';
-import { loadEnv } from '../src/env';
-import type { Mail } from '../src/services/mailer';
+import { buildApp, type App } from '#server/app';
+import { loadEnv } from '#server/env';
+import type { Mail } from '#server/services/mailer';
 import { TEST_DATABASE_URL } from './global-setup';
 
 export interface TestApp {

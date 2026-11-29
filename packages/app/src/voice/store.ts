@@ -1,5 +1,5 @@
 import type { MediaSource, Participant } from '@petal/protocol';
-import { createStore } from '../lib/store';
+import { createStore } from '#app/lib/store';
 
 export type VoiceStatus = 'idle' | 'joining' | 'connected' | 'reconnecting' | 'error';
 

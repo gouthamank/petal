@@ -1,4 +1,4 @@
-import type { PetalBridge } from '../shared';
+import type { PetalBridge } from '#desktop/shared';
 
 declare global {
     interface Window {

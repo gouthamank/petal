@@ -2,13 +2,13 @@ import { Suspense, type ReactNode } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueries, useSuspenseQuery } from '@tanstack/react-query';
 import { cn } from '@petal/ui';
-import { dmsQuery, isDmUnread } from '../../lib/dms';
-import { openOverlay } from '../../lib/overlays';
-import { serversQuery } from '../../lib/queries';
-import { isUnread, readsQuery } from '../../lib/reads';
-import { useServices } from '../../lib/services';
-import { DmNav } from '../dms/DmNav';
-import { StatusMenu } from '../dms/StatusMenu';
+import { dmsQuery, isDmUnread } from '#app/lib/dms';
+import { openOverlay } from '#app/lib/overlays';
+import { serversQuery } from '#app/lib/queries';
+import { isUnread, readsQuery } from '#app/lib/reads';
+import { useServices } from '#app/lib/services';
+import { DmNav } from '#app/features/dms/DmNav';
+import { StatusMenu } from '#app/features/dms/StatusMenu';
 import { ServerNav } from './ServerNav';
 
 export const rowClass =

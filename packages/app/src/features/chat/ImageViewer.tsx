@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Dialog } from '@petal/ui';
-import { messagesQuery } from '../../lib/messages';
-import { useServices } from '../../lib/services';
-import { viewer } from '../../lib/viewer';
+import { messagesQuery } from '#app/lib/messages';
+import { useServices } from '#app/lib/services';
+import { viewer } from '#app/lib/viewer';
 import { fileSize, time } from './format';
 
 export function ImageViewer({

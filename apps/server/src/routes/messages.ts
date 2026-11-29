@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { ATTACHMENT_MAX_BYTES } from '@petal/protocol';
-import type { Auth } from '../auth';
-import { AppError } from '../errors';
-import { requireUser } from '../http';
-import type { MessageService } from '../services/messages';
-import { safeFileName, type Storage } from '../services/storage';
+import type { Auth } from '#server/auth';
+import { AppError } from '#server/errors';
+import { requireUser } from '#server/http';
+import type { MessageService } from '#server/services/messages';
+import { safeFileName, type Storage } from '#server/services/storage';
 
 interface Deps {
     auth: Auth;

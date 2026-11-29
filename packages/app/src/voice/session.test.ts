@@ -1,8 +1,8 @@
 import { Device, FakeHandler } from 'mediasoup-client';
 import * as fakeParameters from 'mediasoup-client/fakeParameters';
 import { layerForWidth } from '@petal/protocol';
-import { FakeSocket } from '../test/fakes';
-import type { PetalSocket } from '../lib/socket';
+import { FakeSocket } from '#app/test/fakes';
+import type { PetalSocket } from '#app/lib/socket';
 import { VoiceSession } from './session';
 import { idleVoice, signalingLog, voice } from './store';
 import { levelBars } from './ui';

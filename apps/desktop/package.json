@@ -3,6 +3,9 @@
     "private": true,
     "type": "module",
     "main": "out/main/index.js",
+    "imports": {
+        "#desktop/*": "./src/*"
+    },
     "scripts": {
         "predev": "pnpm --filter @petal/app build:worklet",
         "dev": "electron-vite dev",

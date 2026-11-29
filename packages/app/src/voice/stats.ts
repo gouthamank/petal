@@ -1,5 +1,5 @@
 import type { TransportStats } from '@petal/protocol';
-import { createStore } from '../lib/store';
+import { createStore } from '#app/lib/store';
 import type { VoiceSession } from './session';
 
 const HISTORY = 40;

@@ -11,10 +11,10 @@ import {
     nameColor,
     Tooltip,
 } from '@petal/ui';
-import type { ChatMessage } from '../../lib/messages';
+import type { ChatMessage } from '#app/lib/messages';
 import { fileSize, plainText, QUICK_REACTIONS, time } from './format';
-import { decodeMentions } from '../../lib/mentions';
-import { viewer } from '../../lib/viewer';
+import { decodeMentions } from '#app/lib/mentions';
+import { viewer } from '#app/lib/viewer';
 import { Markdown } from './Markdown';
 
 export interface LineActions {

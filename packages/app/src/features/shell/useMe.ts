@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { meQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
+import { meQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 
 export function useMe() {
     const { api } = useServices();

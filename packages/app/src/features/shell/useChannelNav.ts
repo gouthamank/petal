@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import type { ServerDetail } from '@petal/protocol';
-import { sortChannels } from '../../lib/channels';
-import { keys } from '../../lib/queries';
-import { useServices } from '../../lib/services';
+import { sortChannels } from '#app/lib/channels';
+import { keys } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 
 export function useChannelNav() {
     const { queryClient } = useServices();

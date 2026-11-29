@@ -9,7 +9,7 @@ import {
     type ServerToClientEvents,
 } from '@petal/protocol';
 import type { z } from 'zod';
-import { AppError } from '../errors';
+import { AppError } from '#server/errors';
 
 export interface SocketData {
     user: { id: string; name: string };

@@ -16,12 +16,12 @@ import {
     MenuSeparator,
     MenuTrigger,
 } from '@petal/ui';
-import { presenceTone } from '../../lib/presence';
-import { keys } from '../../lib/queries';
-import { useRealtime } from '../../lib/realtime';
-import { useServices } from '../../lib/services';
-import { flash } from '../../lib/status';
-import { useMe } from '../shell/useMe';
+import { presenceTone } from '#app/lib/presence';
+import { keys } from '#app/lib/queries';
+import { useRealtime } from '#app/lib/realtime';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
+import { useMe } from '#app/features/shell/useMe';
 
 const options: Array<{ status: SelectableStatus; label: string; hint: string }> = [
     { status: 'online', label: 'online', hint: '' },

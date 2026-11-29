@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { cn, nameColor } from '@petal/ui';
-import { preferWidth } from '../../voice/controller';
-import { levelBars } from '../../voice/ui';
+import { preferWidth } from '#app/voice/controller';
+import { levelBars } from '#app/voice/ui';
 
 export interface TileProps {
     userId: string;

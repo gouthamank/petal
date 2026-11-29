@@ -9,11 +9,11 @@ import {
     type ServerSummary,
 } from '@petal/protocol';
 import { Avatar, Button, Dialog, Field, IconButton, Input, Notice, Spinner, Tabs } from '@petal/ui';
-import { errorMessage } from '../../../lib/errors';
-import { invitesQuery, keys } from '../../../lib/queries';
-import { useServices } from '../../../lib/services';
-import { flash } from '../../../lib/status';
-import { useServer } from '../useServer';
+import { errorMessage } from '#app/lib/errors';
+import { invitesQuery, keys } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
+import { useServer } from '#app/features/servers/useServer';
 
 type Tab = 'general' | 'invites' | 'danger';
 

@@ -13,14 +13,14 @@ import {
     Select,
     Spinner,
 } from '@petal/ui';
-import { useMediaDevices } from '../voice/devices';
-import { errorMessage } from '../../lib/errors';
-import { prefs, updatePrefs } from '../../lib/prefs';
-import { meQuery } from '../../lib/queries';
-import { signOut } from '../../lib/session';
-import { useServices } from '../../lib/services';
-import { flash } from '../../lib/status';
-import { useMe } from '../shell/useMe';
+import { useMediaDevices } from '#app/features/voice/devices';
+import { errorMessage } from '#app/lib/errors';
+import { prefs, updatePrefs } from '#app/lib/prefs';
+import { meQuery } from '#app/lib/queries';
+import { signOut } from '#app/lib/session';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
+import { useMe } from '#app/features/shell/useMe';
 
 export function SettingsPage() {
     return (

@@ -1,6 +1,6 @@
 import { presenceGlyph } from '@petal/protocol';
 import { cn } from '@petal/ui';
-import { presenceTone, usePresence } from '../../lib/presence';
+import { presenceTone, usePresence } from '#app/lib/presence';
 
 export function PresenceGlyph({ userId, className }: { userId: string; className?: string }) {
     const { status } = usePresence(userId);

@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { createDmInput, updateDmInput } from '@petal/protocol';
-import type { Auth } from '../auth';
-import { parseBody, requireUser } from '../http';
-import type { DmService } from '../services/dms';
-import type { Realtime } from '../socket/realtime';
-import type { VoiceService } from '../voice/service';
+import type { Auth } from '#server/auth';
+import { parseBody, requireUser } from '#server/http';
+import type { DmService } from '#server/services/dms';
+import type { Realtime } from '#server/socket/realtime';
+import type { VoiceService } from '#server/voice/service';
 
 interface Deps {
     auth: Auth;

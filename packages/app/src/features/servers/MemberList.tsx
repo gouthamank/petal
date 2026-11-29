@@ -13,14 +13,14 @@ import {
     MenuTrigger,
     nameColor,
 } from '@petal/ui';
-import { presence, presenceOf } from '../../lib/presence';
-import { errorMessage } from '../../lib/errors';
-import { membersQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
-import { flash } from '../../lib/status';
-import { openDm } from '../dms/openDm';
-import { PresenceGlyph } from '../dms/PresenceGlyph';
-import { useMe } from '../shell/useMe';
+import { presence, presenceOf } from '#app/lib/presence';
+import { errorMessage } from '#app/lib/errors';
+import { membersQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
+import { openDm } from '#app/features/dms/openDm';
+import { PresenceGlyph } from '#app/features/dms/PresenceGlyph';
+import { useMe } from '#app/features/shell/useMe';
 import { NicknameDialog } from './dialogs/NicknameDialog';
 import { useServer } from './useServer';
 

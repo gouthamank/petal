@@ -3,11 +3,11 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { ServerSummary } from '@petal/protocol';
 import { Avatar, Button, Notice, Spinner } from '@petal/ui';
-import { AuthCard, linkClass } from '../auth/AuthLayout';
-import { upsertBy } from '../../lib/channels';
-import { errorMessage } from '../../lib/errors';
-import { invitePreviewQuery, keys, meQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
+import { AuthCard, linkClass } from '#app/features/auth/AuthLayout';
+import { upsertBy } from '#app/lib/channels';
+import { errorMessage } from '#app/lib/errors';
+import { invitePreviewQuery, keys, meQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 
 export function InvitePage() {
     const { api, queryClient } = useServices();

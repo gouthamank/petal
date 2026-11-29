@@ -1,9 +1,9 @@
 import { vi } from 'vitest';
 import type { Me } from '@petal/protocol';
-import { ApiError, createApi, type Api } from '../lib/api';
-import type { PetalAuth } from '../lib/auth';
-import { createTokenStore } from '../lib/tokens';
-import type { Platform } from '../platform/types';
+import { ApiError, createApi, type Api } from '#app/lib/api';
+import type { PetalAuth } from '#app/lib/auth';
+import { createTokenStore } from '#app/lib/tokens';
+import type { Platform } from '#app/platform/types';
 
 export const platform: Platform = {
     kind: 'web',

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import { AVATAR_MAX_BYTES, AVATAR_TYPES } from '@petal/protocol';
-import { AppError } from '../errors';
-import { extensionFor, FILES_PREFIX, type Storage } from '../services/storage';
+import { AppError } from '#server/errors';
+import { extensionFor, FILES_PREFIX, type Storage } from '#server/services/storage';
 
 export { FILES_PREFIX };
 

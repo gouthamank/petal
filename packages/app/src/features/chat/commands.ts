@@ -1,10 +1,10 @@
 import { can, type Invite, type PublicConfig } from '@petal/protocol';
-import { addSystemLine, noteNudge } from '../../lib/ephemeral';
-import { openOverlay } from '../../lib/overlays';
-import type { Services } from '../../lib/services';
-import type { PetalSocket } from '../../lib/socket';
-import { flash } from '../../lib/status';
-import type { ChatTarget } from '../../lib/target';
+import { addSystemLine, noteNudge } from '#app/lib/ephemeral';
+import { openOverlay } from '#app/lib/overlays';
+import type { Services } from '#app/lib/services';
+import type { PetalSocket } from '#app/lib/socket';
+import { flash } from '#app/lib/status';
+import type { ChatTarget } from '#app/lib/target';
 
 export interface CommandContext {
     args: string;

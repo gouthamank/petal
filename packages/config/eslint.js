@@ -14,6 +14,17 @@ export const base = [
         languageOptions: { globals: { ...globals.node } },
         rules: {
             '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: [
+                        {
+                            group: ['../*'],
+                            message: 'Use the package alias (#app/, #server/, ...).',
+                        },
+                    ],
+                },
+            ],
         },
     },
     eslintConfigPrettier,

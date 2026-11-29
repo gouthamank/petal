@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { openOverlay, overlay } from '../../lib/overlays';
-import { prefs } from '../../lib/prefs';
-import { toggleDeafen, toggleMute } from '../../voice/controller';
-import { toggleInspector } from '../../voice/ui';
+import { openOverlay, overlay } from '#app/lib/overlays';
+import { prefs } from '#app/lib/prefs';
+import { toggleDeafen, toggleMute } from '#app/voice/controller';
+import { toggleInspector } from '#app/voice/ui';
 import { useChannelNav } from './useChannelNav';
 
 export const isTyping = (el: Element | null) =>

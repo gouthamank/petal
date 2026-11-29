@@ -11,6 +11,12 @@
         "verbatimModuleSyntax": true,
         "resolveJsonModule": true,
         "skipLibCheck": true,
-        "noEmit": true
+        "noEmit": true,
+        "paths": {
+            "#app/*": ["../app/src/*"],
+            "#server/*": ["../../apps/server/src/*"],
+            "#server-test/*": ["../../apps/server/test/*"],
+            "#desktop/*": ["../../apps/desktop/src/*"]
+        }
     }
 }

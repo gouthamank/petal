@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { OAuthProvider } from '@petal/protocol';
 import { Button, Notice } from '@petal/ui';
-import { configQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
+import { configQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 
 const labels: Record<OAuthProvider, string> = { github: 'github', google: 'google' };
 

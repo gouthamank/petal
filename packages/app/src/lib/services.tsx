@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { QueryClient } from '@tanstack/react-query';
-import type { Platform } from '../platform/types';
+import type { Platform } from '#app/platform/types';
 import { createApi, type Api } from './api';
 import { createPetalAuth, type PetalAuth } from './auth';
 import { createTokenStore, type TokenStore } from './tokens';

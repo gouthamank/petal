@@ -9,8 +9,8 @@ import {
     type MediaSource,
     type RemoteProducer,
 } from '@petal/protocol';
-import { createDenoisedStream, type DenoisedStream } from '../audio/denoiseAudio';
-import type { PetalSocket } from '../lib/socket';
+import { createDenoisedStream, type DenoisedStream } from '#app/audio/denoiseAudio';
+import type { PetalSocket } from '#app/lib/socket';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
 
 export interface MediaProvider {

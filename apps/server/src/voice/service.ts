@@ -1,9 +1,9 @@
 import type { types } from 'mediasoup';
 import type { JoinVoiceAck } from '@petal/protocol';
-import { AppError } from '../errors';
-import type { ServerService } from '../services/servers';
-import { rooms, type Realtime } from '../socket/realtime';
-import type { AppServer } from '../socket/register';
+import { AppError } from '#server/errors';
+import type { ServerService } from '#server/services/servers';
+import { rooms, type Realtime } from '#server/socket/realtime';
+import type { AppServer } from '#server/socket/register';
 import { VoiceRoom } from './room';
 import type { WorkerPool } from './workers';
 

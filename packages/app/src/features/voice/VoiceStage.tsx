@@ -1,9 +1,9 @@
 import { Box, Button, nameColor, Spinner } from '@petal/ui';
-import { useRealtime } from '../../lib/realtime';
-import type { ChatTarget } from '../../lib/target';
-import { joinVoice } from '../../voice/controller';
-import { participants, voice } from '../../voice/store';
-import { useMe } from '../shell/useMe';
+import { useRealtime } from '#app/lib/realtime';
+import type { ChatTarget } from '#app/lib/target';
+import { joinVoice } from '#app/voice/controller';
+import { participants, voice } from '#app/voice/store';
+import { useMe } from '#app/features/shell/useMe';
 import { VideoTile } from './VideoTile';
 
 export function VoiceStage({ target }: { target: ChatTarget }) {

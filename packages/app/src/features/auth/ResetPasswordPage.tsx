@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button, Field, Input, Notice } from '@petal/ui';
-import { resetPasswordRoute } from '../../router';
-import { useServices } from '../../lib/services';
+import { resetPasswordRoute } from '#app/router';
+import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
 
 export function ResetPasswordPage() {

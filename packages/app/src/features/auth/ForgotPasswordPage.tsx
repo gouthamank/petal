@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Field, Input, Notice } from '@petal/ui';
-import { configQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
+import { configQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
 
 export function ForgotPasswordPage() {

@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Spinner } from '@petal/ui';
-import { systemLines } from '../../lib/ephemeral';
-import { errorMessage } from '../../lib/errors';
-import { loadOlder, messagesQuery } from '../../lib/messages';
-import { prefs } from '../../lib/prefs';
-import { useServices } from '../../lib/services';
-import { flash } from '../../lib/status';
-import { targetLabel, type ChatTarget } from '../../lib/target';
-import { buildTimeline } from '../../lib/timeline';
+import { systemLines } from '#app/lib/ephemeral';
+import { errorMessage } from '#app/lib/errors';
+import { loadOlder, messagesQuery } from '#app/lib/messages';
+import { prefs } from '#app/lib/prefs';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
+import { targetLabel, type ChatTarget } from '#app/lib/target';
+import { buildTimeline } from '#app/lib/timeline';
 import { MessageLine, type LineActions } from './MessageLine';
 
 const NEAR_BOTTOM_PX = 120;

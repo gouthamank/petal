@@ -1,9 +1,9 @@
 import type { Dm } from '@petal/protocol';
-import type { AppRouter } from '../../router';
-import { upsertDm } from '../../lib/dms';
-import { errorMessage } from '../../lib/errors';
-import type { Services } from '../../lib/services';
-import { flash } from '../../lib/status';
+import type { AppRouter } from '#app/router';
+import { upsertDm } from '#app/lib/dms';
+import { errorMessage } from '#app/lib/errors';
+import type { Services } from '#app/lib/services';
+import { flash } from '#app/lib/status';
 
 export async function openDm(
     { api, queryClient }: Services,

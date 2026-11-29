@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Box, Button, Kbd } from '@petal/ui';
-import { openOverlay } from '../../lib/overlays';
-import { serversQuery } from '../../lib/queries';
-import { useServices } from '../../lib/services';
-import { useMe } from '../shell/useMe';
+import { openOverlay } from '#app/lib/overlays';
+import { serversQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
+import { useMe } from '#app/features/shell/useMe';
 
 export function HomePage() {
     const { api } = useServices();

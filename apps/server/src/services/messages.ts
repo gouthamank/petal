@@ -11,9 +11,9 @@ import {
     type MessagePage,
     type Reaction,
 } from '@petal/protocol';
-import { schema, type Db } from '../db';
-import { AppError } from '../errors';
-import { rooms } from '../socket/realtime';
+import { schema, type Db } from '#server/db';
+import { AppError } from '#server/errors';
+import { rooms } from '#server/socket/realtime';
 import type { DmService } from './dms';
 import { FILES_PREFIX } from './storage';
 import type { ServerService } from './servers';

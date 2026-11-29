@@ -6,7 +6,7 @@ import {
     openSocket,
     type TestApp,
     type TestUser,
-} from '../test/helpers';
+} from '#server-test/helpers';
 
 let t: TestApp;
 

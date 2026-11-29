@@ -7,7 +7,7 @@ import type {
     TransportOptionsDto,
     TransportStats,
 } from '@petal/protocol';
-import { AppError } from '../errors';
+import { AppError } from '#server/errors';
 import { INITIAL_OUTGOING_BITRATE, mediaCodecs, SEND_MAX_INCOMING_BITRATE } from './config';
 import type { WorkerSlot } from './workers';
 

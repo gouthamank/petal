@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { oauthProviders, type PublicConfig } from '@petal/protocol';
-import { enabledProviders, type Auth } from '../auth';
-import type { Env } from '../env';
-import { AppError } from '../errors';
-import { sendWebResponse, toWebHeaders } from '../http';
+import { enabledProviders, type Auth } from '#server/auth';
+import type { Env } from '#server/env';
+import { AppError } from '#server/errors';
+import { sendWebResponse, toWebHeaders } from '#server/http';
 
 export function registerAuthRoutes(http: FastifyInstance, auth: Auth, env: Env): void {
     http.route({

@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, vi } from 'vitest';
 import type { Channel, Member, MemberRole, ServerDetail } from '@petal/protocol';
-import { Root } from '../../Root';
-import { createAppRouter } from '../../router';
-import { updatePrefs } from '../../lib/prefs';
-import { createServices } from '../../lib/services';
-import { ada, fakeApi, fakeAuth, platform, sockets } from '../../test/fakes';
+import { Root } from '#app/Root';
+import { createAppRouter } from '#app/router';
+import { updatePrefs } from '#app/lib/prefs';
+import { createServices } from '#app/lib/services';
+import { ada, fakeApi, fakeAuth, platform, sockets } from '#app/test/fakes';
 
-vi.mock('../../lib/socket', async () => (await import('../../test/fakes')).mockSocketModule());
+vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
 const general: Channel = {
     id: 'c1',

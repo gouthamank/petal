@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { CreateInviteInput, Invite } from '@petal/protocol';
 import { Button, Choice, Dialog, Field, Notice, Spinner } from '@petal/ui';
-import { errorMessage } from '../../../lib/errors';
-import { configQuery } from '../../../lib/queries';
-import { useServices } from '../../../lib/services';
-import { flash } from '../../../lib/status';
+import { errorMessage } from '#app/lib/errors';
+import { configQuery } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
 
 type Expiry = '1' | '24' | '168' | 'never';
 type Uses = 'unlimited' | '1' | '5' | '25';

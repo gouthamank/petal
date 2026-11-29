@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@petal/ui';
-import { nudges } from '../../lib/ephemeral';
-import { errorMessage } from '../../lib/errors';
+import { nudges } from '#app/lib/ephemeral';
+import { errorMessage } from '#app/lib/errors';
 import {
     discardMessage,
     markDeleted,
@@ -13,13 +13,13 @@ import {
     upsertMessage,
     type ChannelMessages,
     type ChatMessage,
-} from '../../lib/messages';
-import { noteRead } from '../../lib/reads';
-import { useRealtime } from '../../lib/realtime';
-import { useServices } from '../../lib/services';
-import { flash } from '../../lib/status';
-import type { ChatTarget } from '../../lib/target';
-import { useMe } from '../shell/useMe';
+} from '#app/lib/messages';
+import { noteRead } from '#app/lib/reads';
+import { useRealtime } from '#app/lib/realtime';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
+import type { ChatTarget } from '#app/lib/target';
+import { useMe } from '#app/features/shell/useMe';
 import { Composer } from './Composer';
 import { ImageViewer } from './ImageViewer';
 import type { LineActions } from './MessageLine';

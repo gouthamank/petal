@@ -3,15 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, vi } from 'vitest';
 import type { Dm, Message } from '@petal/protocol';
-import { Root } from '../../Root';
-import { createAppRouter } from '../../router';
-import { incomingCalls } from '../../lib/calls';
-import { presence } from '../../lib/presence';
-import { status } from '../../lib/status';
-import { createServices } from '../../lib/services';
-import { ada, fakeApi, fakeAuth, platform, sockets, type Routes } from '../../test/fakes';
+import { Root } from '#app/Root';
+import { createAppRouter } from '#app/router';
+import { incomingCalls } from '#app/lib/calls';
+import { presence } from '#app/lib/presence';
+import { status } from '#app/lib/status';
+import { createServices } from '#app/lib/services';
+import { ada, fakeApi, fakeAuth, platform, sockets, type Routes } from '#app/test/fakes';
 
-vi.mock('../../lib/socket', async () => (await import('../../test/fakes')).mockSocketModule());
+vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
 afterEach(() => {
     presence.set({});

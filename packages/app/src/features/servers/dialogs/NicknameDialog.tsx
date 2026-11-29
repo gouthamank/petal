@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Member } from '@petal/protocol';
 import { Button, Dialog, DialogFooter, Field, Input, Notice } from '@petal/ui';
-import { upsertBy } from '../../../lib/channels';
-import { errorMessage } from '../../../lib/errors';
-import { keys } from '../../../lib/queries';
-import { useServices } from '../../../lib/services';
+import { upsertBy } from '#app/lib/channels';
+import { errorMessage } from '#app/lib/errors';
+import { keys } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
 
 export function NicknameDialog({
     open,

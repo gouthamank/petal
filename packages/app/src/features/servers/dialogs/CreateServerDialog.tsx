@@ -2,11 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { parseInviteCode, type ServerSummary } from '@petal/protocol';
 import { Button, cn, Dialog, DialogFooter, Field, Input, Notice } from '@petal/ui';
-import { upsertBy } from '../../../lib/channels';
-import { errorMessage } from '../../../lib/errors';
-import { keys } from '../../../lib/queries';
-import { useServices } from '../../../lib/services';
-import { flash } from '../../../lib/status';
+import { upsertBy } from '#app/lib/channels';
+import { errorMessage } from '#app/lib/errors';
+import { keys } from '#app/lib/queries';
+import { useServices } from '#app/lib/services';
+import { flash } from '#app/lib/status';
 
 export type CreateStep = 'choose' | 'create' | 'join';
 

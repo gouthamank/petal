@@ -1,17 +1,17 @@
 import { useEffect } from 'react';
 import type { TransportStats } from '@petal/protocol';
 import { cn, IconButton, nameColor } from '@petal/ui';
-import { currentSession, voiceSocket } from '../../voice/controller';
+import { currentSession, voiceSocket } from '#app/voice/controller';
 import {
     formatKbps,
     inspector,
     sampleInspector,
     sparkline,
     type StreamStats,
-} from '../../voice/stats';
-import { signalingLog } from '../../voice/store';
-import { inspectorOpen } from '../../voice/ui';
-import { time } from '../chat/format';
+} from '#app/voice/stats';
+import { signalingLog } from '#app/voice/store';
+import { inspectorOpen } from '#app/voice/ui';
+import { time } from '#app/features/chat/format';
 import { useCallInfo } from './useCallInfo';
 
 const SAMPLE_MS = 1000;

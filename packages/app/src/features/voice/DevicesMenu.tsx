@@ -1,6 +1,6 @@
 import { IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@petal/ui';
-import { prefs, updatePrefs } from '../../lib/prefs';
-import { switchCamera, switchMic } from '../../voice/controller';
+import { prefs, updatePrefs } from '#app/lib/prefs';
+import { switchCamera, switchMic } from '#app/voice/controller';
 import { useMediaDevices } from './devices';
 
 export function DevicesMenu() {

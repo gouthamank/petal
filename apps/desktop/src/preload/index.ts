@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { IPC, type PetalBridge } from '../shared';
+import { IPC, type PetalBridge } from '#desktop/shared';
 
 const osMap: Record<string, PetalBridge['os']> = {
     darwin: 'mac',

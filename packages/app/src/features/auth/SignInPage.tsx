@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button, Field, Input, Notice } from '@petal/ui';
-import { signInRoute } from '../../router';
-import { refreshMe } from '../../lib/session';
-import { useServices } from '../../lib/services';
+import { signInRoute } from '#app/router';
+import { refreshMe } from '#app/lib/session';
+import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
 import { OAuthButtons } from './OAuthButtons';
 

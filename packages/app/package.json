@@ -7,6 +7,9 @@
         "./styles.css": "./src/styles.css",
         "./public": "./public"
     },
+    "imports": {
+        "#app/*": "./src/*"
+    },
     "scripts": {
         "build:worklet": "node scripts/build-worklet.mjs",
         "test": "vitest run",

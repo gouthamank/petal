@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { Button } from '@petal/ui';
-import { incomingCalls, RING_TIMEOUT_MS, stopRinging, type IncomingCall } from '../../lib/calls';
-import { useRealtime } from '../../lib/realtime';
-import { joinVoice } from '../../voice/controller';
+import { incomingCalls, RING_TIMEOUT_MS, stopRinging, type IncomingCall } from '#app/lib/calls';
+import { useRealtime } from '#app/lib/realtime';
+import { joinVoice } from '#app/voice/controller';
 
 function Ringing({ call }: { call: IncomingCall }) {
     const { socket } = useRealtime();

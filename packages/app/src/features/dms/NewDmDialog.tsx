@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { GROUP_DM_MAX } from '@petal/protocol';
 import { Button, Check, Dialog, DialogFooter, Field, Input, Spinner } from '@petal/ui';
-import { contactsQuery } from '../../lib/dms';
-import { useServices } from '../../lib/services';
+import { contactsQuery } from '#app/lib/dms';
+import { useServices } from '#app/lib/services';
 import { openDm } from './openDm';
 import { PresenceGlyph } from './PresenceGlyph';
 

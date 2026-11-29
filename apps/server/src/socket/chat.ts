@@ -1,7 +1,7 @@
-import { AppError } from '../errors';
-import type { DmService } from '../services/dms';
-import type { MessageService } from '../services/messages';
-import type { Storage } from '../services/storage';
+import { AppError } from '#server/errors';
+import type { DmService } from '#server/services/dms';
+import type { MessageService } from '#server/services/messages';
+import type { Storage } from '#server/services/storage';
 import type { Realtime } from './realtime';
 import { handle, type AppSocket } from './register';
 

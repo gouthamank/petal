@@ -9,13 +9,13 @@ import {
     updateMemberInput,
     updateServerInput,
 } from '@petal/protocol';
-import type { Auth } from '../auth';
-import { AppError } from '../errors';
-import { parseBody, requireUser } from '../http';
-import type { ServerService } from '../services/servers';
-import type { Storage } from '../services/storage';
-import type { Realtime } from '../socket/realtime';
-import type { VoiceService } from '../voice/service';
+import type { Auth } from '#server/auth';
+import { AppError } from '#server/errors';
+import { parseBody, requireUser } from '#server/http';
+import type { ServerService } from '#server/services/servers';
+import type { Storage } from '#server/services/storage';
+import type { Realtime } from '#server/socket/realtime';
+import type { VoiceService } from '#server/voice/service';
 import { deleteStoredFile, storeImageUpload } from './uploads';
 
 interface Deps {

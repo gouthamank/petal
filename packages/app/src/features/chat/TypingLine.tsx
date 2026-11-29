@@ -1,5 +1,5 @@
 import { Spinner } from '@petal/ui';
-import { typing } from '../../lib/typing';
+import { typing } from '#app/lib/typing';
 
 export function TypingLine({ channelId }: { channelId: string }) {
     const names = Object.values(typing.use()[channelId] ?? {}).map((u) => u.name);

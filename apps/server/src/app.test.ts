@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
 import type { ClientToServerEvents, ServerToClientEvents } from '@petal/protocol';
-import { createTestApp, signUpVerified, type TestApp } from '../test/helpers';
+import { createTestApp, signUpVerified, type TestApp } from '#server-test/helpers';
 
 type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 

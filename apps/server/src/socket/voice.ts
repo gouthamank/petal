@@ -1,5 +1,5 @@
 import type { types } from 'mediasoup';
-import type { VoiceService } from '../voice/service';
+import type { VoiceService } from '#server/voice/service';
 import type { Realtime } from './realtime';
 import { handle, type AppSocket } from './register';
 

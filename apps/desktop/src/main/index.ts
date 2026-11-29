@@ -1,6 +1,6 @@
 import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell } from 'electron';
 import { join, resolve } from 'node:path';
-import { DEEP_LINK_SCHEME, IPC } from '../shared';
+import { DEEP_LINK_SCHEME, IPC } from '#desktop/shared';
 import { secureDelete, secureGet, secureSet } from './secure-store';
 
 app.setName('Petal');

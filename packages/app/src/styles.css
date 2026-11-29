@@ -4,3 +4,16 @@
 /* Tailwind skips symlinked node_modules. */
 @source '../../ui/src';
 @source './';
+
+.drag-region {
+    -webkit-app-region: drag;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+label {
+    -webkit-app-region: no-drag;
+}

@@ -1,0 +1,53 @@
+import type { ApiErrorBody, AckError } from '@petal/protocol';
+import type { Platform } from '../platform/types';
+import type { TokenStore } from './tokens';
+
+export class ApiError extends Error {
+    constructor(
+        readonly status: number,
+        readonly code: AckError['code'],
+        message: string,
+    ) {
+        super(message);
+    }
+}
+
+export function createApi(platform: Platform, tokens: TokenStore) {
+    const url = (path: string) => `${platform.serverUrl}${path}`;
+
+    async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+        const headers = new Headers();
+        const token = tokens.get();
+        if (token) headers.set('authorization', `Bearer ${token}`);
+        let payload: BodyInit | undefined;
+        if (body instanceof FormData) payload = body;
+        else if (body !== undefined) {
+            headers.set('content-type', 'application/json');
+            payload = JSON.stringify(body);
+        }
+        const res = await fetch(url(path), {
+            method,
+            headers,
+            body: payload,
+            credentials: platform.auth.mode === 'cookie' ? 'include' : 'omit',
+        });
+        if (!res.ok) {
+            const data = (await res.json().catch(() => null)) as ApiErrorBody | null;
+            throw new ApiError(
+                res.status,
+                data?.error.code ?? 'INTERNAL',
+                data?.error.message ?? res.statusText,
+            );
+        }
+        return (await res.json()) as T;
+    }
+
+    return {
+        get: <T>(path: string) => request<T>('GET', path),
+        post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+        patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
+        assetUrl: (src: string | null) => (src?.startsWith('/') ? url(src) : src),
+    };
+}
+
+export type Api = ReturnType<typeof createApi>;

@@ -1,0 +1,22 @@
+import { createAuthClient } from 'better-auth/react';
+import { oneTimeTokenClient } from 'better-auth/client/plugins';
+import type { Platform } from '../platform/types';
+import type { TokenStore } from './tokens';
+
+export function createPetalAuth(platform: Platform, tokens: TokenStore) {
+    const bearer = platform.auth.mode === 'bearer';
+    return createAuthClient({
+        baseURL: `${platform.serverUrl || window.location.origin}/api/auth`,
+        plugins: [oneTimeTokenClient()],
+        fetchOptions: {
+            credentials: bearer ? 'omit' : 'include',
+            auth: bearer ? { type: 'Bearer', token: () => tokens.get() ?? undefined } : undefined,
+            onSuccess: async ({ response }) => {
+                const token = response.headers.get('set-auth-token');
+                if (bearer && token) await tokens.set(token);
+            },
+        },
+    });
+}
+
+export type PetalAuth = ReturnType<typeof createPetalAuth>;

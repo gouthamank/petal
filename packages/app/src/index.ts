@@ -1,2 +1,2 @@
-export { Root } from './Root';
-export type { Platform } from './platform/types';
+export { mount } from './Root';
+export type { Platform, SecureStore } from './platform/types';

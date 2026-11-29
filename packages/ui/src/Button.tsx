@@ -1,12 +1,13 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { cn } from './cn';
 
-type Variant = 'primary' | 'quiet' | 'danger';
+type Variant = 'primary' | 'quiet' | 'danger' | 'ghost';
 
 const variants: Record<Variant, string> = {
     primary: 'bg-accent text-on-accent hover:brightness-105',
     quiet: 'bg-surface-2 text-ink hover:bg-line',
     danger: 'bg-danger text-white hover:brightness-105',
+    ghost: 'text-muted hover:bg-surface-2 hover:text-ink',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

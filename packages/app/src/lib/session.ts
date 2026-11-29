@@ -1,0 +1,27 @@
+import type { AnyRouter } from '@tanstack/react-router';
+import { meQuery } from './queries';
+import type { Services } from './services';
+
+export function refreshMe({ queryClient, api }: Services) {
+    return queryClient.fetchQuery({ ...meQuery(api), staleTime: 0 });
+}
+
+export async function signOut(services: Services, router: AnyRouter) {
+    await services.auth.signOut().catch(() => {});
+    await services.tokens.clear();
+    services.queryClient.clear();
+    await router.navigate({ to: '/sign-in', search: { notice: 'signed-out' } });
+}
+
+export async function completeDesktopOAuth(services: Services, router: AnyRouter, url: string) {
+    const link = new URL(url);
+    if (link.host !== 'auth' || link.pathname !== '/callback') return;
+    const token = link.searchParams.get('ott');
+    const result = token ? await services.auth.oneTimeToken.verify({ token }) : null;
+    if (!result || result.error) {
+        await router.navigate({ to: '/sign-in', search: { error: 'oauth' } });
+        return;
+    }
+    await refreshMe(services);
+    await router.navigate({ to: '/' });
+}

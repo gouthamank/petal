@@ -1,7 +1,7 @@
 import { prefs } from '#app/lib/prefs';
 import type { PetalSocket } from '#app/lib/socket';
 import { flash } from '#app/lib/status';
-import { VoiceSession, type SessionOptions } from './session';
+import { isDenied, VoiceSession, type SessionOptions } from './session';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
 
 let session: VoiceSession | null = null;
@@ -79,11 +79,12 @@ export async function voiceReconnected(socket: PetalSocket) {
     }
 }
 
-async function run(fn: () => Promise<void>) {
+async function run(fn: () => Promise<void>, denied?: string) {
     try {
         await fn();
     } catch (err) {
-        flash(errorText(err), 'error');
+        if (!isDenied(err)) flash(errorText(err), 'error');
+        else if (denied) flash(denied, 'error');
     }
 }
 
@@ -102,7 +103,7 @@ export const toggleCamera = () =>
         if (!session) return;
         if (voice.get().local.camera) await session.disableCamera();
         else await session.enableCamera(prefs.get().cameraId);
-    });
+    }, 'camera blocked, check your system privacy settings');
 
 export const toggleScreen = () =>
     run(async () => {

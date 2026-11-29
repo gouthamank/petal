@@ -1,0 +1,263 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { afterEach, beforeEach, vi } from 'vitest';
+import type { ChannelRead, Dm, Message } from '@petal/protocol';
+import { Root } from '#app/Root';
+import { createAppRouter } from '#app/router';
+import { createServices } from '#app/lib/services';
+import { status } from '#app/lib/status';
+import { updateReady } from '#app/lib/updates';
+import type { Platform, ScreenPick, ScreenPickRequest, TrayAction } from '#app/platform/types';
+import { inspectorPopped, popOutInspector } from '#app/voice/ui';
+import {
+    ada,
+    fakeApi,
+    fakeAuth,
+    platform as basePlatform,
+    sockets,
+    type Routes,
+} from '#app/test/fakes';
+
+vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
+vi.mock('#app/voice/controller', async (orig) => ({
+    ...(await orig<typeof import('#app/voice/controller')>()),
+    toggleMute: vi.fn(async () => {}),
+    toggleDeafen: vi.fn(async () => {}),
+    leaveVoice: vi.fn(async () => {}),
+}));
+const controller = await import('#app/voice/controller');
+
+const june = { userId: 'u2', name: 'June', image: null };
+const me = { userId: ada.id, name: ada.name, image: null };
+const dm: Dm = {
+    id: 'd1',
+    kind: 'dm',
+    name: null,
+    participants: [me, june],
+    lastMessageId: '01900000000002',
+    lastReadId: '01900000000001',
+    activeAt: '2026-01-02T00:00:00.000Z',
+    preview: null,
+};
+const server = { id: 's1', name: 'Garden', icon: null, ownerId: 'o' };
+const reads: ChannelRead[] = [
+    { channelId: 'c1', lastReadId: null, lastMessageId: '01900000000003', mentionCount: 2 },
+];
+
+const message = (extra: Partial<Message> = {}): Message => ({
+    id: '01900000000009',
+    channelId: 'd1',
+    authorId: 'u2',
+    authorName: 'June',
+    authorImage: null,
+    content: `hi <@${ada.id}>`,
+    replyTo: null,
+    mentions: [ada.id],
+    attachments: [],
+    reactions: [],
+    editedAt: null,
+    deletedAt: null,
+    createdAt: '2026-01-04T00:00:00.000Z',
+    ...extra,
+});
+
+interface Hooks {
+    pick?: (r: ScreenPickRequest) => Promise<ScreenPick | null>;
+    tray?: (a: TrayAction) => void;
+    idle?: (idle: boolean) => void;
+    update?: (version: string) => void;
+}
+
+function setup(routes: Routes = {}) {
+    const hooks: Hooks = {};
+    const platform: Platform = {
+        ...basePlatform,
+        kind: 'desktop',
+        version: '0.6.0',
+        focusWindow: vi.fn(),
+        setBadge: vi.fn(),
+        openPrivacySettings: vi.fn(),
+        onScreenPick: (handler) => {
+            hooks.pick = handler;
+            return () => {};
+        },
+        tray: {
+            setState: vi.fn(),
+            onAction: (l) => {
+                hooks.tray = l;
+                return () => {};
+            },
+        },
+        onIdleChange: (l) => {
+            hooks.idle = l;
+            return () => {};
+        },
+        updates: {
+            onReady: (l) => {
+                hooks.update = l;
+                return () => {};
+            },
+            install: vi.fn(),
+        },
+    };
+    const api = fakeApi({
+        'GET /api/me': ada,
+        'GET /api/servers': [{ ...server, role: 'member' }],
+        'GET /api/servers/s1/reads': reads,
+        'GET /api/dms': [dm],
+        ...routes,
+    });
+    const services = createServices(platform, { api, auth: fakeAuth() });
+    const router = createAppRouter(
+        services,
+        createMemoryHistory({ initialEntries: ['/settings'] }),
+    );
+    render(<Root services={services} router={router} />);
+    return { platform, hooks, router };
+}
+
+const ready = () => screen.findByRole('navigation', { name: 'Navigation' });
+
+afterEach(() => {
+    status.set(null);
+    updateReady.set(null);
+    inspectorPopped.set(false);
+    vi.unstubAllGlobals();
+});
+
+it('badges unread mentions plus unread conversations', async () => {
+    const { platform } = setup();
+    await ready();
+    await waitFor(() => expect(platform.setBadge).toHaveBeenLastCalledWith(3));
+});
+
+it('picks a screen source and reports cancel as null', async () => {
+    const { hooks, platform } = setup();
+    await ready();
+    const request: ScreenPickRequest = {
+        sources: [
+            {
+                id: 'screen:1',
+                name: 'Entire screen',
+                kind: 'screen',
+                thumbnail: 'data:,',
+                icon: null,
+            },
+            { id: 'window:7', name: 'Notes', kind: 'window', thumbnail: 'data:,', icon: null },
+        ],
+        audio: true,
+        permission: 'denied',
+    };
+    const user = userEvent.setup();
+
+    let result!: Promise<ScreenPick | null>;
+    act(() => void (result = hooks.pick!(request)));
+    const dialog = await screen.findByRole('dialog', { name: 'share your screen' });
+    await user.click(within(dialog).getByRole('button', { name: /open settings/ }));
+    expect(platform.openPrivacySettings).toHaveBeenCalledWith('screen');
+    await user.click(within(dialog).getByRole('tab', { name: 'windows' }));
+    await user.click(within(dialog).getByRole('option', { name: /Notes/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /system audio/ }));
+    await user.click(within(dialog).getByRole('button', { name: /share$/ }));
+    await expect(result).resolves.toEqual({ sourceId: 'window:7', audio: true });
+
+    act(() => void (result = hooks.pick!(request)));
+    const again = await screen.findByRole('dialog', { name: 'share your screen' });
+    await user.click(within(again).getByRole('button', { name: /cancel/ }));
+    await expect(result).resolves.toBeNull();
+});
+
+it('syncs call state to the tray and runs tray actions', async () => {
+    const { hooks, platform } = setup();
+    await ready();
+    expect(platform.tray!.setState).toHaveBeenCalledWith({
+        inCall: false,
+        muted: false,
+        deafened: false,
+    });
+    act(() => hooks.tray!('mute'));
+    act(() => hooks.tray!('leave'));
+    expect(controller.toggleMute).toHaveBeenCalled();
+    expect(controller.leaveVoice).toHaveBeenCalled();
+});
+
+it('reports os idle to the server', async () => {
+    const { hooks } = setup();
+    await ready();
+    act(() => hooks.idle!(true));
+    expect(sockets.at(-1)!.emitted).toContainEqual(['presence:idle', { idle: true }]);
+});
+
+it('offers a downloaded update in the status line', async () => {
+    const { hooks, platform } = setup();
+    await ready();
+    act(() => hooks.update!('0.7.0'));
+    await userEvent
+        .setup()
+        .click(await screen.findByRole('button', { name: /update 0\.7\.0 ready/ }));
+    expect(platform.updates!.install).toHaveBeenCalled();
+});
+
+describe('notifications', () => {
+    const shown: Array<{ title: string; options?: NotificationOptions; onclick?: () => void }> = [];
+    beforeEach(() => {
+        shown.length = 0;
+        vi.stubGlobal(
+            'Notification',
+            Object.assign(
+                function (
+                    this: (typeof shown)[number],
+                    title: string,
+                    options?: NotificationOptions,
+                ) {
+                    this.title = title;
+                    this.options = options;
+                    shown.push(this);
+                    Object.assign(this, { close() {} });
+                },
+                { permission: 'granted' },
+            ),
+        );
+        vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    });
+
+    it('notifies for direct messages in the background and opens them on click', async () => {
+        const { platform, router } = setup({
+            'GET /api/channels/d1/messages?limit=50': { messages: [], hasMore: false },
+        });
+        await ready();
+        act(() => sockets.at(-1)!.fire('message:created', message()));
+        await waitFor(() => expect(shown).toHaveLength(1));
+        expect(shown[0]!.title).toBe('June');
+        expect(shown[0]!.options?.body).toBe('hi @Ada');
+        act(() => shown[0]!.onclick!());
+        expect(platform.focusWindow).toHaveBeenCalled();
+        await waitFor(() => expect(router.state.location.pathname).toBe('/dm/d1'));
+    });
+
+    it('rings through a notification and stays quiet in do not disturb', async () => {
+        setup({ 'GET /api/me': { ...ada, status: 'dnd' } });
+        await ready();
+        act(() => sockets.at(-1)!.fire('message:created', message()));
+        act(() =>
+            sockets.at(-1)!.fire('call:ring', { channelId: 'd1', userId: 'u2', name: 'June' }),
+        );
+        await waitFor(() => expect(shown.map((n) => n.title)).toEqual(['June is calling']));
+    });
+});
+
+it('pops the inspector out into its own window', async () => {
+    setup();
+    await ready();
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    vi.spyOn(window, 'open').mockReturnValue(frame.contentWindow);
+    act(() => popOutInspector());
+    await waitFor(() =>
+        expect(frame.contentDocument!.body.textContent).toContain('webrtc inspector'),
+    );
+    expect(frame.contentDocument!.title).toBe('Petal inspector');
+    act(() => inspectorPopped.set(false));
+    frame.remove();
+});

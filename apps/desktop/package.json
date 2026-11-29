@@ -1,13 +1,16 @@
 {
     "name": "@petal/desktop",
     "private": true,
+    "version": "0.1.0",
+    "description": "Petal desktop client",
+    "author": "Petal",
     "type": "module",
     "main": "out/main/index.js",
     "imports": {
         "#desktop/*": "./src/*"
     },
     "scripts": {
-        "predev": "pnpm --filter @petal/app build:worklet",
+        "predev": "pnpm --filter @petal/app build:worklet && node scripts/dev-bundle.mjs",
         "dev": "electron-vite dev",
         "prebuild": "pnpm --filter @petal/app build:worklet",
         "build": "electron-vite build",
@@ -16,11 +19,10 @@
         "lint": "eslint ."
     },
     "dependencies": {
-        "@petal/app": "workspace:*",
-        "react": "^19.3.1",
-        "react-dom": "^19.3.1"
+        "electron-updater": "^6.8.11"
     },
     "devDependencies": {
+        "@petal/app": "workspace:*",
         "@petal/config": "workspace:*",
         "@tailwindcss/vite": "^4.3.5",
         "@types/node": "^26.6.11",
@@ -30,6 +32,8 @@
         "electron": "^45.5.0",
         "electron-builder": "^26.18.0",
         "electron-vite": "^6.0.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
         "tailwindcss": "^4.3.5",
         "vite": "^8.4.0"
     }

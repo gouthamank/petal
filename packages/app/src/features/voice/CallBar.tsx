@@ -6,15 +6,20 @@ import {
     toggleMute,
     toggleScreen,
 } from '#app/voice/controller';
+import { MIC_BLOCKED } from '#app/voice/session';
 import { voice } from '#app/voice/store';
-import { inspectorOpen, toggleInspector } from '#app/voice/ui';
+import { useServices } from '#app/lib/services';
+import { inspectorOpen, inspectorPopped, toggleInspector } from '#app/voice/ui';
 import { DevicesMenu } from './DevicesMenu';
 import { useCallInfo } from './useCallInfo';
 
 export function CallBar() {
     const v = voice.use();
-    const inspecting = inspectorOpen.use();
+    const docked = inspectorOpen.use();
+    const popped = inspectorPopped.use();
+    const inspecting = docked || popped;
     const call = useCallInfo();
+    const { platform } = useServices();
     if (v.status === 'idle' || v.status === 'error') return null;
     const toggle = (
         on: boolean,
@@ -41,7 +46,19 @@ export function CallBar() {
                     {call.place} · {v.status === 'connected' ? 'connected' : v.status}
                 </span>
             </span>
-            {v.error && <span className="text-warn">{v.error}</span>}
+            {v.error && (
+                <span className="text-warn">
+                    {v.error}
+                    {v.error === MIC_BLOCKED && platform.openPrivacySettings && (
+                        <Button
+                            variant="ghost"
+                            onClick={() => platform.openPrivacySettings?.('microphone')}
+                        >
+                            open settings
+                        </Button>
+                    )}
+                </span>
+            )}
             <span className={cn('ml-auto flex flex-wrap items-center gap-x-[2ch]')}>
                 {toggle(v.muted, v.muted ? 'unmute' : 'mute', 'm', () => void toggleMute(), true)}
                 {toggle(

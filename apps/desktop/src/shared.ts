@@ -1,5 +1,10 @@
+import type { PrivacyPane, ScreenPick, ScreenPickRequest, TrayAction, TrayState } from '@petal/app';
+
+export type { PrivacyPane, ScreenPick, ScreenPickRequest, TrayAction, TrayState };
+
 export interface PetalBridge {
     os: 'mac' | 'windows' | 'linux' | 'unknown';
+    version: string;
     openExternal(url: string): void;
     secureStore: {
         get(key: string): Promise<string | null>;
@@ -8,6 +13,15 @@ export interface PetalBridge {
     };
     onDeepLink(listener: (url: string) => void): () => void;
     shakeWindow(): void;
+    focusWindow(): void;
+    setBadge(count: number): void;
+    openPrivacySettings(pane: PrivacyPane): void;
+    onScreenPick(handler: (request: ScreenPickRequest) => Promise<ScreenPick | null>): () => void;
+    setTrayState(state: TrayState): void;
+    onTrayAction(listener: (action: TrayAction) => void): () => void;
+    onIdleChange(listener: (idle: boolean) => void): () => void;
+    onUpdateReady(listener: (version: string) => void): () => void;
+    installUpdate(): void;
 }
 
 export const IPC = {
@@ -18,6 +32,18 @@ export const IPC = {
     deepLink: 'petal:deep-link',
     rendererReady: 'petal:renderer-ready',
     shakeWindow: 'petal:shake-window',
+    focusWindow: 'petal:focus-window',
+    setBadge: 'petal:set-badge',
+    openPrivacy: 'petal:open-privacy',
+    screenPick: 'petal:screen-pick',
+    screenPicked: 'petal:screen-picked',
+    trayState: 'petal:tray-state',
+    trayAction: 'petal:tray-action',
+    idle: 'petal:idle',
+    updateReady: 'petal:update-ready',
+    installUpdate: 'petal:install-update',
 } as const;
 
 export const DEEP_LINK_SCHEME = 'petal';
+export const APP_SCHEME = 'app';
+export const APP_HOST = 'petal';

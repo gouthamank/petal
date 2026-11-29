@@ -1,26 +1,42 @@
-import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from 'electron';
 import { join, resolve } from 'node:path';
-import { DEEP_LINK_SCHEME, IPC } from '#desktop/shared';
+import { DEEP_LINK_SCHEME, IPC, type PrivacyPane, type TrayState } from '#desktop/shared';
+import { watchSystemIdle } from './idle';
+import { installPermissions, openPrivacySettings } from './permissions';
+import { appUrl, registerAppScheme, serveRenderer } from './protocol';
+import { installScreenPicker } from './screen';
+import { devIcon, resource } from './resources';
 import { secureDelete, secureGet, secureSet } from './secure-store';
+import { createTray } from './tray';
+import { startUpdater } from './updater';
 
 app.setName('Petal');
 // Dev only: a profile suffix gives a second instance its own session, so two users can be tested side by side.
 const profile = process.env.PETAL_PROFILE ? `-${process.env.PETAL_PROFILE}` : '';
 app.setPath('userData', join(app.getPath('appData'), `Petal${profile}`));
+registerAppScheme();
 
 let mainWindow: BrowserWindow | null = null;
 let rendererReady = false;
+let quitting = false;
+let installUpdate: () => void = () => {};
 const pendingLinks: string[] = [];
 
 const isExternal = (url: unknown): url is string =>
     typeof url === 'string' && /^https?:\/\//.test(url);
 
+function showWindow(): void {
+    if (!mainWindow) return createWindow();
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+}
+
 function deliverDeepLink(url: string): void {
     if (!url.startsWith(`${DEEP_LINK_SCHEME}://`)) return;
     if (mainWindow && rendererReady) {
         mainWindow.webContents.send(IPC.deepLink, url);
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        mainWindow.focus();
+        showWindow();
     } else {
         pendingLinks.push(url);
     }
@@ -34,25 +50,60 @@ function createWindow(): void {
         minWidth: 900,
         minHeight: 600,
         show: false,
-        titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+        // On mac the overlay exposes the real title bar geometry to CSS (env(titlebar-area-*)).
+        ...(process.platform === 'darwin'
+            ? { titleBarStyle: 'hidden' as const, titleBarOverlay: true }
+            : {}),
         webPreferences: {
             preload: join(__dirname, '../preload/index.cjs'),
             contextIsolation: true,
             sandbox: true,
             nodeIntegration: false,
+            additionalArguments: [`--petal-version=${app.getVersion()}`],
         },
     });
 
     mainWindow.once('ready-to-show', () => mainWindow?.show());
+    // Closing hides to the tray so calls and notifications keep running.
+    mainWindow.on('close', (event) => {
+        if (quitting) return;
+        event.preventDefault();
+        mainWindow?.hide();
+    });
     mainWindow.on('closed', () => (mainWindow = null));
-    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    mainWindow.webContents.setWindowOpenHandler(({ url, frameName }) => {
+        if (url === 'about:blank' && frameName === 'petal-inspector') {
+            return {
+                action: 'allow',
+                overrideBrowserWindowOptions: {
+                    width: 560,
+                    height: 780,
+                    minWidth: 420,
+                    minHeight: 400,
+                    title: 'Petal inspector',
+                    autoHideMenuBar: true,
+                    backgroundColor: '#16141a',
+                },
+            };
+        }
         if (isExternal(url)) void shell.openExternal(url);
         return { action: 'deny' };
     });
 
     const devUrl = process.env.ELECTRON_RENDERER_URL;
-    if (devUrl) void mainWindow.loadURL(devUrl);
-    else void mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
+    void mainWindow.loadURL(devUrl ?? appUrl);
+}
+
+function setBadge(count: number): void {
+    if (process.platform === 'win32') {
+        mainWindow?.setOverlayIcon(
+            count ? nativeImage.createFromPath(resource('badge.png')) : null,
+            count ? `${count} unread` : '',
+        );
+        if (count && !mainWindow?.isFocused()) mainWindow?.flashFrame(true);
+    } else {
+        app.setBadgeCount(count);
+    }
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -74,8 +125,9 @@ if (!app.requestSingleInstanceLock()) {
     app.on('second-instance', (_event, argv) => {
         const url = argv.find((arg) => arg.startsWith(`${DEEP_LINK_SCHEME}://`));
         if (url) deliverDeepLink(url);
-        else mainWindow?.focus();
+        else showWindow();
     });
+    app.on('before-quit', () => (quitting = true));
 
     ipcMain.on(IPC.openExternal, (_event, url: unknown) => {
         if (isExternal(url)) void shell.openExternal(url);
@@ -90,6 +142,15 @@ if (!app.requestSingleInstanceLock()) {
             setTimeout(() => win.setPosition(x + dx, y + dy), i * 45);
         });
     });
+    ipcMain.on(IPC.focusWindow, showWindow);
+    ipcMain.on(IPC.setBadge, (_event, count: unknown) =>
+        setBadge(typeof count === 'number' && count > 0 ? Math.floor(count) : 0),
+    );
+    ipcMain.on(IPC.openPrivacy, (_event, pane: PrivacyPane) => openPrivacySettings(pane));
+    ipcMain.on(IPC.installUpdate, () => {
+        quitting = true;
+        installUpdate();
+    });
     ipcMain.handle(IPC.secureGet, (_event, key: string) => secureGet(key));
     ipcMain.handle(IPC.secureSet, (_event, key: string, value: string) => secureSet(key, value));
     ipcMain.handle(IPC.secureDelete, (_event, key: string) => secureDelete(key));
@@ -99,32 +160,27 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     void app.whenReady().then(() => {
-        session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-            callback(
-                ['media', 'display-capture', 'clipboard-sanitized-write', 'fullscreen'].includes(
-                    permission,
-                ),
-            );
-        });
-        session.defaultSession.setDisplayMediaRequestHandler(
-            (_request, callback) => {
-                void desktopCapturer.getSources({ types: ['screen'] }).then((sources) => {
-                    const screen = sources[0];
-                    if (!screen) return callback({});
-                    callback({
-                        video: screen,
-                        audio: process.platform === 'win32' ? 'loopback' : undefined,
-                    });
-                });
+        if (!app.isPackaged) app.dock?.setIcon(nativeImage.createFromPath(devIcon()));
+        serveRenderer(join(__dirname, '../renderer'));
+        installPermissions(session.defaultSession);
+        installScreenPicker(session.defaultSession, () => mainWindow?.webContents);
+        watchSystemIdle();
+        const tray = createTray({
+            show: showWindow,
+            action: (action) => {
+                showWindow();
+                mainWindow?.webContents.send(IPC.trayAction, action);
             },
-            { useSystemPicker: true },
+        });
+        ipcMain.on(IPC.trayState, (_event, state: TrayState) => tray.setState(state));
+        installUpdate = startUpdater((version) =>
+            mainWindow?.webContents.send(IPC.updateReady, version),
         );
+
         createWindow();
         const initial = process.argv.find((arg) => arg.startsWith(`${DEEP_LINK_SCHEME}://`));
         if (initial) deliverDeepLink(initial);
-        app.on('activate', () => {
-            if (BrowserWindow.getAllWindows().length === 0) createWindow();
-        });
+        app.on('activate', showWindow);
     });
 
     app.on('window-all-closed', () => {

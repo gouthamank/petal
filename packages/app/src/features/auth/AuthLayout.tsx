@@ -1,17 +1,22 @@
 import type { ReactNode } from 'react';
 import { Outlet } from '@tanstack/react-router';
 import { Box } from '@petal/ui';
+import { TitleBar } from '#app/features/shell/TitleBar';
 
 export function AuthLayout() {
     return (
-        <main className="grid min-h-screen place-items-center px-[2ch] py-12">
-            <div className="w-full max-w-[52ch] animate-rise">
-                <div className="mb-6 text-center">
-                    <span className="text-accent">✿</span> <span className="font-bold">petal</span>
+        <div className="flex min-h-screen flex-col">
+            <TitleBar />
+            <main className="grid flex-1 place-items-center px-[2ch] py-12">
+                <div className="w-full max-w-[52ch] animate-rise">
+                    <div className="mb-6 text-center">
+                        <span className="text-accent">✿</span>{' '}
+                        <span className="font-bold">petal</span>
+                    </div>
+                    <Outlet />
                 </div>
-                <Outlet />
-            </div>
-        </main>
+            </main>
+        </div>
     );
 }
 

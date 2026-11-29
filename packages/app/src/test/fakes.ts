@@ -57,6 +57,7 @@ export class FakeSocket {
     handlers = new Map<string, Array<(payload: unknown) => void>>();
     emitted: Array<[string, unknown]> = [];
     acks: Record<string, AckHandler> = {};
+    connected = true;
     on(event: string, handler: (payload: unknown) => void) {
         this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
         return this;

@@ -10,6 +10,20 @@ const platform: Platform = {
     openExternal: (url) => window.petal.openExternal(url),
     shakeWindow: () => window.petal.shakeWindow(),
     onDeepLink: (listener) => window.petal.onDeepLink(listener),
+    version: window.petal.version,
+    focusWindow: () => window.petal.focusWindow(),
+    setBadge: (count) => window.petal.setBadge(count),
+    openPrivacySettings: (pane) => window.petal.openPrivacySettings(pane),
+    onScreenPick: (handler) => window.petal.onScreenPick(handler),
+    tray: {
+        setState: (state) => window.petal.setTrayState(state),
+        onAction: (listener) => window.petal.onTrayAction(listener),
+    },
+    onIdleChange: (listener) => window.petal.onIdleChange(listener),
+    updates: {
+        onReady: (listener) => window.petal.onUpdateReady(listener),
+        install: () => window.petal.installUpdate(),
+    },
 };
 
 void mount(document.getElementById('root')!, platform);

@@ -10,7 +10,7 @@ import {
     type StreamStats,
 } from '#app/voice/stats';
 import { signalingLog } from '#app/voice/store';
-import { inspectorOpen } from '#app/voice/ui';
+import { dockInspector, inspectorOpen, inspectorPopped, popOutInspector } from '#app/voice/ui';
 import { time } from '#app/features/chat/format';
 import { useCallInfo } from './useCallInfo';
 
@@ -71,7 +71,7 @@ function Stream({ s, who }: { s: StreamStats; who?: string }) {
     );
 }
 
-export function Inspector() {
+export function Inspector({ popped = false }: { popped?: boolean }) {
     useSampler();
     const snap = inspector.use();
     const log = signalingLog.use();
@@ -80,13 +80,28 @@ export function Inspector() {
     return (
         <aside
             aria-label="WebRTC inspector"
-            className="flex w-[52ch] shrink-0 animate-slide-in flex-col overflow-hidden border-l border-line"
+            className={cn(
+                'flex shrink-0 flex-col overflow-hidden',
+                popped ? 'min-w-0 flex-1' : 'w-[52ch] animate-slide-in border-l border-line',
+            )}
         >
-            <div className="flex items-center justify-between border-b border-line px-[1ch] py-1">
-                <span>
+            <div className="flex items-center gap-[2ch] border-b border-line px-[1ch] py-1">
+                <span className="mr-auto">
                     <span className="text-accent">⌁</span> webrtc inspector
                 </span>
-                <IconButton label="Close inspector" onClick={() => inspectorOpen.set(false)}>
+                {popped ? (
+                    <IconButton label="Dock inspector" onClick={dockInspector}>
+                        dock
+                    </IconButton>
+                ) : (
+                    <IconButton label="Pop out inspector" onClick={popOutInspector}>
+                        pop out
+                    </IconButton>
+                )}
+                <IconButton
+                    label="Close inspector"
+                    onClick={() => (popped ? inspectorPopped.set(false) : inspectorOpen.set(false))}
+                >
                     esc
                 </IconButton>
             </div>

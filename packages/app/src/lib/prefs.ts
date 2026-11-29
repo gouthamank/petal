@@ -9,6 +9,7 @@ export interface Prefs {
     cameraId: string | null;
     speakerId: string | null;
     noiseSuppression: boolean;
+    notifications: boolean;
 }
 
 const KEY = 'petal.prefs';
@@ -21,6 +22,7 @@ const defaults: Prefs = {
     cameraId: null,
     speakerId: null,
     noiseSuppression: true,
+    notifications: true,
 };
 
 function load(): Prefs {

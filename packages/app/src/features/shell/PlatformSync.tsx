@@ -1,0 +1,53 @@
+import { useEffect } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { dmsQuery, isDmUnread } from '#app/lib/dms';
+import { serversQuery } from '#app/lib/queries';
+import { readsQuery } from '#app/lib/reads';
+import { useServices } from '#app/lib/services';
+import { updateReady } from '#app/lib/updates';
+import { leaveVoice, toggleDeafen, toggleMute } from '#app/voice/controller';
+import { voice } from '#app/voice/store';
+
+const BASE_TITLE = 'Petal';
+
+function useUnreadCount(): number {
+    const { api } = useServices();
+    const servers = useQuery(serversQuery(api)).data ?? [];
+    const dms = useQuery(dmsQuery(api)).data ?? [];
+    const reads = useQueries({ queries: servers.map((s) => readsQuery(api, s.id)) });
+    const mentions = reads.reduce(
+        (n, r) => n + (r.data ?? []).reduce((m, c) => m + c.mentionCount, 0),
+        0,
+    );
+    return mentions + dms.filter(isDmUnread).length;
+}
+
+export function PlatformSync() {
+    const { platform } = useServices();
+    const unread = useUnreadCount();
+    const v = voice.use();
+    const inCall = v.status === 'connected' || v.status === 'reconnecting';
+
+    useEffect(() => {
+        if (platform.setBadge) platform.setBadge(unread);
+        else document.title = unread ? `(${unread}) ${BASE_TITLE}` : BASE_TITLE;
+    }, [platform, unread]);
+
+    useEffect(() => {
+        platform.tray?.setState({ inCall, muted: v.muted, deafened: v.deafened });
+    }, [platform, inCall, v.muted, v.deafened]);
+
+    useEffect(
+        () =>
+            platform.tray?.onAction((action) => {
+                if (action === 'mute') void toggleMute();
+                else if (action === 'deafen') void toggleDeafen();
+                else void leaveVoice();
+            }),
+        [platform],
+    );
+
+    useEffect(() => platform.updates?.onReady((version) => updateReady.set(version)), [platform]);
+
+    return null;
+}

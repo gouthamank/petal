@@ -15,6 +15,7 @@ import {
 } from '@petal/ui';
 import { useMediaDevices } from '#app/features/voice/devices';
 import { errorMessage } from '#app/lib/errors';
+import { notificationsSupported, requestNotifications } from '#app/lib/notify';
 import { prefs, updatePrefs } from '#app/lib/prefs';
 import { meQuery } from '#app/lib/queries';
 import { signOut } from '#app/lib/session';
@@ -32,6 +33,7 @@ export function SettingsPage() {
                 <ProfileBox />
                 <AppearanceBox />
                 <DevicesBox />
+                <NotificationsBox />
                 <KeysBox />
                 <AccountBox />
             </div>
@@ -213,6 +215,37 @@ function DevicesBox() {
                     device names appear after you allow microphone access once.
                 </p>
             )}
+        </Box>
+    );
+}
+
+function NotificationsBox() {
+    const p = prefs.use();
+    const { platform } = useServices();
+    const [permission, setPermission] = useState(() =>
+        notificationsSupported() ? Notification.permission : 'denied',
+    );
+    const toggle = async (on: boolean) => {
+        if (on && platform.kind === 'web') {
+            const granted = await requestNotifications();
+            setPermission(notificationsSupported() ? Notification.permission : 'denied');
+            if (!granted) return flash('notifications are blocked by the browser', 'error');
+        }
+        updatePrefs({ notifications: on });
+    };
+    return (
+        <Box title="notifications" className="flex flex-col gap-1">
+            <Check
+                checked={p.notifications && permission === 'granted'}
+                onChange={(on) => void toggle(on)}
+            >
+                desktop notifications{' '}
+                <span className="text-dim">
+                    · direct messages, mentions, calls and nudges while petal is in the background
+                </span>
+            </Check>
+            <p className="text-dim">do not disturb silences them.</p>
+            {platform.version && <p className="text-dim">petal {platform.version}</p>}
         </Box>
     );
 }

@@ -1,3 +1,5 @@
+import type { Platform } from '#app/platform/types';
+
 const IDLE_AFTER_MS = 5 * 60_000;
 const EVENTS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus'] as const;
 
@@ -5,13 +7,24 @@ let idle = false;
 
 export const isIdle = () => idle;
 
-export function watchIdle(onChange: (idle: boolean) => void, after = IDLE_AFTER_MS) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+export function watchIdle(
+    platform: Pick<Platform, 'onIdleChange'>,
+    onChange: (idle: boolean) => void,
+    after = IDLE_AFTER_MS,
+) {
     const set = (next: boolean) => {
         if (next === idle) return;
         idle = next;
         onChange(next);
     };
+    if (platform.onIdleChange) {
+        const off = platform.onIdleChange(set);
+        return () => {
+            off();
+            idle = false;
+        };
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const arm = () => {
         clearTimeout(timer);
         timer = setTimeout(() => set(true), after);

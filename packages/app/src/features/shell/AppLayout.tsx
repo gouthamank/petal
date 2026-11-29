@@ -2,16 +2,19 @@ import { Outlet } from '@tanstack/react-router';
 import { TooltipProvider } from '@petal/ui';
 import { closeOverlay, overlay } from '#app/lib/overlays';
 import { RealtimeProvider } from '#app/lib/realtime';
-import { useServices } from '#app/lib/services';
 import { IncomingCalls } from '#app/features/dms/IncomingCalls';
 import { NewDmDialog } from '#app/features/dms/NewDmDialog';
+import { InspectorWindow } from '#app/features/voice/InspectorWindow';
+import { ScreenPicker } from '#app/features/voice/ScreenPicker';
 import { NavPane } from '#app/features/nav/NavPane';
 import { CallBar } from '#app/features/voice/CallBar';
 import { RemoteAudio } from '#app/features/voice/RemoteAudio';
 import { CreateServerDialog } from '#app/features/servers/dialogs/CreateServerDialog';
 import { CommandPalette } from './CommandPalette';
 import { KeysHelp } from './KeysHelp';
+import { PlatformSync } from './PlatformSync';
 import { StatusLine } from './StatusLine';
+import { TitleBar } from './TitleBar';
 import { useMe } from './useMe';
 import { useShortcuts } from './useShortcuts';
 
@@ -39,16 +42,11 @@ function ServerDialogs() {
 
 export function AppLayout() {
     const me = useMe();
-    const { platform } = useServices();
     return (
         <RealtimeProvider meId={me.id}>
             <TooltipProvider>
                 <div className="flex h-screen flex-col overflow-hidden">
-                    {platform.kind === 'desktop' && platform.os === 'mac' && (
-                        <div className="h-7 shrink-0 border-b border-line text-center leading-7 text-dim">
-                            <span className="text-accent">✿</span> petal
-                        </div>
-                    )}
+                    <TitleBar />
                     <div className="flex min-h-0 flex-1">
                         <NavPane />
                         <div className="flex min-w-0 flex-1">
@@ -64,6 +62,9 @@ export function AppLayout() {
                 <KeysHelp />
                 <ServerDialogs />
                 <IncomingCalls />
+                <ScreenPicker />
+                <InspectorWindow />
+                <PlatformSync />
             </TooltipProvider>
         </RealtimeProvider>
     );

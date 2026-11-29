@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { cn } from './cn';
 
+const glyph = { info: '·', error: '✗', success: '✓' };
+
 export function Notice({
     tone = 'info',
     children,
@@ -12,13 +14,14 @@ export function Notice({
         <div
             role={tone === 'error' ? 'alert' : 'status'}
             className={cn(
-                'rounded-xl px-3 py-2.5 text-sm',
-                tone === 'info' && 'bg-surface-2 text-ink',
-                tone === 'error' && 'bg-danger/10 text-danger',
-                tone === 'success' && 'bg-success/10 text-success',
+                'flex gap-[1ch] rounded-box border px-[1ch] py-1.5',
+                tone === 'info' && 'border-line text-fg',
+                tone === 'error' && 'border-err/60 text-err',
+                tone === 'success' && 'border-ok/60 text-ok',
             )}
         >
-            {children}
+            <span aria-hidden>{glyph[tone]}</span>
+            <div className="min-w-0">{children}</div>
         </div>
     );
 }

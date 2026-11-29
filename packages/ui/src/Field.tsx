@@ -1,4 +1,4 @@
-import { useId, type ReactElement, cloneElement } from 'react';
+import { cloneElement, useId, type ReactElement } from 'react';
 
 export interface FieldProps {
     label: string;
@@ -12,8 +12,8 @@ export function Field({ label, error, hint, children }: FieldProps) {
     const noteId = `${id}-note`;
     const note = error ?? hint;
     return (
-        <div className="flex flex-col gap-1.5">
-            <label htmlFor={id} className="text-xs font-medium text-muted">
+        <div className="flex flex-col gap-1">
+            <label htmlFor={id} className="text-dim">
                 {label}
             </label>
             {cloneElement(children, {
@@ -22,7 +22,8 @@ export function Field({ label, error, hint, children }: FieldProps) {
                 'aria-describedby': note ? noteId : undefined,
             })}
             {note && (
-                <p id={noteId} className={error ? 'text-xs text-danger' : 'text-xs text-muted'}>
+                <p id={noteId} className={error ? 'text-err' : 'text-dim'}>
+                    {error ? '✗ ' : ''}
                     {note}
                 </p>
             )}

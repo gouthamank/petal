@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Tooltip as RadixTooltip } from 'radix-ui';
 
 export function TooltipProvider({ children }: { children: ReactNode }) {
-    return <RadixTooltip.Provider delayDuration={200}>{children}</RadixTooltip.Provider>;
+    return <RadixTooltip.Provider delayDuration={300}>{children}</RadixTooltip.Provider>;
 }
 
 export function Tooltip({
@@ -20,8 +20,8 @@ export function Tooltip({
             <RadixTooltip.Portal>
                 <RadixTooltip.Content
                     side={side}
-                    sideOffset={8}
-                    className="z-50 rounded-lg bg-ink px-2.5 py-1.5 text-xs font-medium text-bg shadow-md data-[state=delayed-open]:animate-[fade-in_100ms_ease-out]"
+                    sideOffset={6}
+                    className="z-50 rounded-[4px] border border-line bg-bg-2 px-[1ch] text-fg data-[state=delayed-open]:animate-fade-in"
                 >
                     {content}
                 </RadixTooltip.Content>

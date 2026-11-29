@@ -1,30 +1,48 @@
-import type { ButtonHTMLAttributes } from 'react';
+import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { cn } from './cn';
 
-type Variant = 'primary' | 'quiet' | 'danger' | 'ghost';
+type Variant = 'default' | 'primary' | 'danger' | 'ghost';
 
-const variants: Record<Variant, string> = {
-    primary: 'bg-accent text-on-accent hover:brightness-105',
-    quiet: 'bg-surface-2 text-ink hover:bg-line',
-    danger: 'bg-danger text-white hover:brightness-105',
-    ghost: 'text-muted hover:bg-surface-2 hover:text-ink',
+const tones: Record<Variant, string> = {
+    default: 'text-fg hover:bg-fg hover:text-bg focus-visible:bg-fg focus-visible:text-bg',
+    primary:
+        'text-accent hover:bg-accent hover:text-accent-ink focus-visible:bg-accent focus-visible:text-accent-ink',
+    danger: 'text-err hover:bg-err hover:text-bg focus-visible:bg-err focus-visible:text-bg',
+    ghost: 'text-dim hover:text-fg focus-visible:text-fg',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: Variant;
 }
 
-export function Button({ variant = 'primary', className, ...props }: ButtonProps) {
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+    { variant = 'default', className, children, type = 'button', ...props },
+    ref,
+) {
+    const bracket = variant !== 'ghost';
     return (
         <button
+            ref={ref}
+            type={type}
             className={cn(
-                'inline-flex h-9 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium',
-                'transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                'disabled:pointer-events-none disabled:opacity-50',
-                variants[variant],
+                'group inline-flex items-center whitespace-nowrap outline-none select-none',
+                'disabled:pointer-events-none disabled:text-dim',
+                tones[variant],
                 className,
             )}
             {...props}
-        />
+        >
+            {bracket && (
+                <span aria-hidden className="opacity-60">
+                    [&nbsp;
+                </span>
+            )}
+            {children}
+            {bracket && (
+                <span aria-hidden className="opacity-60">
+                    &nbsp;]
+                </span>
+            )}
+        </button>
     );
-}
+});

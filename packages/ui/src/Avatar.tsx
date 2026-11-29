@@ -8,21 +8,17 @@ export interface AvatarProps {
     className?: string;
 }
 
-export function Avatar({ name, src, size = 36, className }: AvatarProps) {
+export function Avatar({ name, src, size = 20, className }: AvatarProps) {
     const [failed, setFailed] = useState(false);
-    const initials = name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((w) => w[0]!.toUpperCase())
-        .join('');
+    const initial = [...name.trim()][0]?.toUpperCase() ?? '?';
     return (
         <span
             className={cn(
-                'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent-soft font-medium text-accent',
+                'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-bg-3 text-dim',
                 className,
             )}
-            style={{ width: size, height: size, fontSize: size * 0.38 }}
+            style={{ width: size, height: size, fontSize: Math.max(10, size * 0.5) }}
+            aria-hidden
         >
             {src && !failed ? (
                 <img
@@ -32,7 +28,7 @@ export function Avatar({ name, src, size = 36, className }: AvatarProps) {
                     onError={() => setFailed(true)}
                 />
             ) : (
-                initials || '?'
+                initial
             )}
         </span>
     );

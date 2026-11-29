@@ -18,10 +18,9 @@ export function MenuContent({
         <DropdownMenu.Portal>
             <DropdownMenu.Content
                 align={align}
-                sideOffset={6}
+                sideOffset={4}
                 className={cn(
-                    'z-50 min-w-48 rounded-xl border border-line bg-surface p-1.5 shadow-lg',
-                    'data-[state=open]:animate-[fade-in_120ms_ease-out]',
+                    'z-50 min-w-[26ch] rounded-box border border-line bg-bg-2 py-1 data-[state=open]:animate-drop data-[state=closed]:animate-fade-out',
                     className,
                 )}
             >
@@ -46,12 +45,14 @@ export function MenuItem({
         <DropdownMenu.Item
             onSelect={onSelect}
             className={cn(
-                'flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none select-none',
-                tone === 'default' && 'text-ink data-[highlighted]:bg-surface-2',
-                tone === 'danger' && 'text-danger data-[highlighted]:bg-danger/10',
+                'group flex cursor-default items-center gap-[1ch] px-[1ch] outline-none select-none data-[highlighted]:bg-select',
+                tone === 'danger' ? 'text-err' : 'text-fg',
             )}
         >
-            {icon && <span className="flex w-4 justify-center opacity-80">{icon}</span>}
+            <span className="w-[1ch] text-accent opacity-0 group-data-[highlighted]:opacity-100">
+                ›
+            </span>
+            {icon !== undefined && <span className="w-[2ch] text-center text-dim">{icon}</span>}
             {children}
         </DropdownMenu.Item>
     );

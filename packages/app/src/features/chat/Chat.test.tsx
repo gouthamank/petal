@@ -1,10 +1,11 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { describe, vi } from 'vitest';
+import { afterEach, describe, vi } from 'vitest';
 import type { Channel, ChannelRead, Member, Message } from '@petal/protocol';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
+import { updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
 import { ada, fakeApi, fakeAuth, platform, sockets } from '#app/test/fakes';
 
@@ -86,19 +87,34 @@ function setup(history: Message[], reads: ChannelRead[] = []) {
 
 const log = () => screen.getByRole('log', { name: 'Messages in general' });
 
-it('renders history as grouped log lines with nicknames and a new divider', async () => {
-    const first = message('olive', 'Olive Hart', 'morning', '2026-11-28T09:00:00Z');
-    setup(
-        [
-            first,
-            message('olive', 'Olive Hart', 'tea is ready', '2026-11-28T09:01:00Z'),
-            message('olive', 'Olive Hart', 'anyone?', '2026-11-28T09:02:00Z'),
-        ],
-        [{ channelId: 'c1', lastReadId: first.id, lastMessageId: null, mentionCount: 0 }],
+describe('message layouts', () => {
+    afterEach(() => updatePrefs({ messageLayout: 'tree' }));
+
+    it.each([
+        ['tree', 2],
+        ['grouped', 2],
+        ['boxed', 2],
+        ['inline', 3],
+    ] as const)(
+        'renders %s with nicknames, runs split by the new divider',
+        async (layout, names) => {
+            updatePrefs({ messageLayout: layout });
+            const first = message('olive', 'Olive Hart', 'morning', '2026-11-28T09:00:00Z');
+            setup(
+                [
+                    first,
+                    message('olive', 'Olive Hart', 'tea is ready', '2026-11-28T09:01:00Z'),
+                    message('olive', 'Olive Hart', 'anyone?', '2026-11-28T09:02:00Z'),
+                ],
+                [{ channelId: 'c1', lastReadId: first.id, lastMessageId: null, mentionCount: 0 }],
+            );
+            expect(
+                await within(await screen.findByRole('log')).findByText('morning'),
+            ).toBeInTheDocument();
+            expect(within(log()).getAllByText('Gardener')).toHaveLength(names);
+            expect(within(log()).getByText('new')).toBeInTheDocument();
+        },
     );
-    expect(await within(await screen.findByRole('log')).findByText('morning')).toBeInTheDocument();
-    expect(within(log()).getAllByText('Gardener')).toHaveLength(3);
-    expect(within(log()).getByText('new')).toBeInTheDocument();
 });
 
 it('sends a message optimistically and replaces it with the server copy', async () => {

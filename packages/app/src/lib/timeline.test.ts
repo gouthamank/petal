@@ -1,5 +1,5 @@
 import type { ChatMessage } from './messages';
-import { buildTimeline } from './timeline';
+import { buildTimeline, toRuns } from './timeline';
 
 const msg = (
     id: string,
@@ -72,4 +72,24 @@ it('never groups replies, actions or messages after a system line', () => {
     );
     expect(items.filter((i) => i.kind === 'message' && i.cont)).toHaveLength(0);
     expect(items.map((i) => i.kind)).toContain('system');
+});
+
+describe('toRuns', () => {
+    it('groups by author within five minutes, keeping replies and /me inside', () => {
+        const items = buildTimeline([
+            msg('01', 'a', '2026-01-01T10:00:00Z'),
+            msg('02', 'a', '2026-01-01T10:01:00Z', {
+                replyTo: { id: '01', authorId: 'a', authorName: 'a', content: 'hi' },
+            }),
+            msg('03', 'a', '2026-01-01T10:02:00Z', { content: '/me waves' }),
+            msg('04', 'b', '2026-01-01T10:03:00Z'),
+            msg('05', 'b', '2026-01-01T10:20:00Z'),
+        ]);
+        const runs = toRuns(items).filter((b) => b.kind === 'run');
+        expect(runs.map((r) => r.messages.map((m) => m.id))).toEqual([
+            ['01', '02', '03'],
+            ['04'],
+            ['05'],
+        ]);
+    });
 });

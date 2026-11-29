@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Dialog } from '@petal/ui';
 import { timelineQuery, type Scope } from '#app/lib/messages';
@@ -30,7 +30,12 @@ export function ImageViewer({
     );
     const index = open?.scope === key ? images.findIndex((i) => i.id === open.attachmentId) : -1;
     const image = index >= 0 ? images[index] : undefined;
-    const url = image ? (api.assetUrl(image.url) ?? image.url) : '';
+    // The dialog animates out after closing; keep painting the last image until it unmounts.
+    const last = useRef(image);
+    if (image) last.current = image;
+    const shown = image ?? last.current;
+    const shownIndex = shown ? images.findIndex((i) => i.id === shown.id) : -1;
+    const url = shown ? (api.assetUrl(shown.url) ?? shown.url) : '';
 
     const go = (delta: number) => {
         if (!images.length || index < 0) return;
@@ -67,24 +72,24 @@ export function ImageViewer({
         <Dialog
             open={!!image}
             onOpenChange={(o) => !o && viewer.set(null)}
-            title={image?.name ?? 'image'}
+            title={shown?.name ?? 'image'}
             className="max-w-[min(92vw,1200px)]"
         >
-            {image && (
+            {shown && (
                 <>
                     <div className="flex min-h-0 items-center justify-center">
                         <img
-                            key={image.id}
+                            key={shown.id}
                             src={url}
-                            alt={image.name}
+                            alt={shown.name}
                             className="max-h-[70vh] max-w-full animate-fade-in rounded-[4px] border border-line object-contain"
                         />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-[2ch] gap-y-1">
                         <span className="text-dim">
-                            {index + 1} / {images.length} · {fileSize(image.size)} ·{' '}
-                            {displayName(image.message.authorId, image.message.authorName)} ·{' '}
-                            {time(image.message.createdAt)}
+                            {shownIndex + 1} / {images.length} · {fileSize(shown.size)} ·{' '}
+                            {displayName(shown.message.authorId, shown.message.authorName)} ·{' '}
+                            {time(shown.message.createdAt)}
                         </span>
                         <span className="ml-auto flex flex-wrap gap-[2ch]">
                             <Button

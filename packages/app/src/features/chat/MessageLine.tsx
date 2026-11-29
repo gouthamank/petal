@@ -12,6 +12,7 @@ import {
     Tooltip,
 } from '@petal/ui';
 import type { ChatMessage } from '#app/lib/messages';
+import type { MessageLayout } from '#app/lib/prefs';
 import { ago, fileSize, plainText, QUICK_REACTIONS, time } from './format';
 import { decodeMentions } from '#app/lib/mentions';
 import { viewer, viewerScope } from '#app/lib/viewer';
@@ -30,7 +31,7 @@ export interface LineActions {
 
 export interface MessageLineProps {
     message: ChatMessage;
-    cont: boolean;
+    layout: MessageLayout;
     meId: string;
     role: MemberRole | null;
     displayName(userId: string | null, fallback: string): string;
@@ -40,7 +41,7 @@ export interface MessageLineProps {
 
 export const MessageLine = memo(function MessageLine({
     message: m,
-    cont,
+    layout,
     meId,
     role,
     displayName,
@@ -63,226 +64,256 @@ export const MessageLine = memo(function MessageLine({
         else setConfirming(true);
     };
 
-    return (
-        <div
-            data-message-id={m.id}
-            className={cn(
-                'group relative grid grid-cols-[6ch_14ch_minmax(0,1fr)] gap-x-[1ch] border-l-2 border-transparent px-[2ch] hover:bg-bg-2',
-                mentionsMe && 'border-accent bg-accent/10',
-                !cont && 'mt-1',
-                m.pending && 'opacity-60',
-            )}
-        >
-            <span className="text-dim" title={new Date(m.createdAt).toLocaleString()}>
-                {cont ? '' : time(m.createdAt)}
-            </span>
-            {isAction ? (
-                <span className="col-span-2 min-w-0 italic">
-                    <span className="text-dim">* </span>
-                    <span className={color}>{name}</span>{' '}
-                    {decodeMentions(m.content!.slice(4), label)}
-                </span>
+    const reply = m.replyTo && (
+        <div className="truncate text-dim">
+            ↪{' '}
+            <span className={nameColor(m.replyTo.authorId ?? '', m.replyTo.authorId === meId)}>
+                {displayName(m.replyTo.authorId, m.replyTo.authorName)}
+            </span>{' '}
+            {m.replyTo.content !== null ? preview(m.replyTo.content) : <em>message deleted</em>}
+        </div>
+    );
+    const details = (
+        <>
+            {m.deletedAt ? (
+                <em className="text-dim">message deleted</em>
             ) : (
-                <>
-                    <span
-                        className={cn('truncate text-right', color, cont && 'invisible')}
-                        title={m.authorName}
+                m.content && (
+                    <Markdown meId={meId} displayName={label}>
+                        {m.content}
+                    </Markdown>
+                )
+            )}
+            {m.editedAt && !m.deletedAt && <span className="text-dim"> (edited)</span>}
+            {m.attachments.map((a) => (
+                <div key={a.id} className="mt-1">
+                    <a
+                        href={actions.open(a.url)}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="inline-flex max-w-full gap-[1ch] rounded-[4px] border border-line px-[1ch] text-dim hover:border-accent hover:text-fg"
                     >
-                        {name}
-                    </span>
-                    <div className="min-w-0">
-                        {m.replyTo && (
-                            <div className="truncate text-dim">
-                                ↪{' '}
-                                <span
-                                    className={nameColor(
-                                        m.replyTo.authorId ?? '',
-                                        m.replyTo.authorId === meId,
-                                    )}
-                                >
-                                    {displayName(m.replyTo.authorId, m.replyTo.authorName)}
-                                </span>{' '}
-                                {m.replyTo.content !== null ? (
-                                    preview(m.replyTo.content)
-                                ) : (
-                                    <em>message deleted</em>
-                                )}
-                            </div>
-                        )}
-                        {m.deletedAt ? (
-                            <em className="text-dim">message deleted</em>
-                        ) : (
-                            m.content && (
-                                <Markdown meId={meId} displayName={label}>
-                                    {m.content}
-                                </Markdown>
-                            )
-                        )}
-                        {m.editedAt && !m.deletedAt && <span className="text-dim"> (edited)</span>}
-                        {m.attachments.map((a) => (
-                            <div key={a.id} className="mt-1">
-                                <a
-                                    href={actions.open(a.url)}
-                                    target="_blank"
-                                    rel="noreferrer noopener"
-                                    className="inline-flex max-w-full gap-[1ch] rounded-[4px] border border-line px-[1ch] text-dim hover:border-accent hover:text-fg"
-                                >
-                                    <span className="text-accent">▣</span>
-                                    <span className="truncate">{a.name}</span>
-                                    <span>· {fileSize(a.size)}</span>
-                                </a>
-                                {showPreviews && a.mime.startsWith('image/') && (
-                                    <button
-                                        type="button"
-                                        aria-label={`View ${a.name}`}
-                                        onClick={() =>
-                                            viewer.set({
-                                                scope: viewerScope(m),
-                                                attachmentId: a.id,
-                                            })
-                                        }
-                                        className="mt-1 block rounded-box outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                                    >
-                                        <img
-                                            src={actions.open(a.url)}
-                                            alt={a.name}
-                                            loading="lazy"
-                                            className="max-h-[300px] max-w-[min(480px,100%)] animate-fade-in rounded-box border border-line object-contain hover:border-accent"
-                                        />
-                                    </button>
-                                )}
-                            </div>
-                        ))}
-                        {m.reactions.length > 0 && (
-                            <div className="mt-1 flex flex-wrap gap-[1ch]">
-                                {m.reactions.map((r) => {
-                                    const reacted = r.userIds.includes(meId);
-                                    return (
-                                        <button
-                                            key={r.emoji}
-                                            type="button"
-                                            aria-pressed={reacted}
-                                            onClick={() => actions.react(m, r.emoji)}
-                                            className={cn(
-                                                'animate-fade-in rounded-[4px] border px-[0.5ch] outline-none',
-                                                reacted
-                                                    ? 'border-accent text-accent'
-                                                    : 'border-line text-dim hover:text-fg',
-                                            )}
-                                        >
-                                            {r.emoji} {r.userIds.length}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
-                        {m.thread && actions.thread && !m.deletedAt && (
+                        <span className="text-accent">▣</span>
+                        <span className="truncate">{a.name}</span>
+                        <span>· {fileSize(a.size)}</span>
+                    </a>
+                    {showPreviews && a.mime.startsWith('image/') && (
+                        <button
+                            type="button"
+                            aria-label={`View ${a.name}`}
+                            onClick={() =>
+                                viewer.set({
+                                    scope: viewerScope(m),
+                                    attachmentId: a.id,
+                                })
+                            }
+                            className="mt-1 block rounded-box outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        >
+                            <img
+                                src={actions.open(a.url)}
+                                alt={a.name}
+                                loading="lazy"
+                                className="max-h-[300px] max-w-[min(480px,100%)] animate-fade-in rounded-box border border-line object-contain hover:border-accent"
+                            />
+                        </button>
+                    )}
+                </div>
+            ))}
+            {m.reactions.length > 0 && (
+                <div className="mt-1 flex flex-wrap gap-[1ch]">
+                    {m.reactions.map((r) => {
+                        const reacted = r.userIds.includes(meId);
+                        return (
                             <button
+                                key={r.emoji}
                                 type="button"
-                                onClick={() => actions.thread?.(m)}
-                                className="mt-1 flex items-center gap-[1ch] text-dim outline-none hover:text-fg focus-visible:text-accent"
+                                aria-pressed={reacted}
+                                onClick={() => actions.react(m, r.emoji)}
+                                className={cn(
+                                    'animate-fade-in rounded-[4px] border px-[0.5ch] outline-none',
+                                    reacted
+                                        ? 'border-accent text-accent'
+                                        : 'border-line text-dim hover:text-fg',
+                                )}
                             >
-                                <span className="text-accent">↳</span>
-                                <span className="text-accent">
-                                    {m.thread.replyCount}{' '}
-                                    {m.thread.replyCount === 1 ? 'reply' : 'replies'}
-                                </span>
-                                <span>
-                                    {m.thread.participantIds
-                                        .map((id) => displayName(id, 'someone'))
-                                        .join(', ')}{' '}
-                                    · {ago(m.thread.lastReplyAt)}
-                                </span>
+                                {r.emoji} {r.userIds.length}
                             </button>
-                        )}
-                        {m.failed && (
-                            <div className="flex flex-wrap gap-[2ch] text-err">
-                                <span>✗ {m.failed}</span>
-                                <Button variant="ghost" onClick={() => actions.retry(m)}>
-                                    retry
-                                </Button>
-                                <Button variant="ghost" onClick={() => actions.discard(m)}>
-                                    discard
-                                </Button>
-                            </div>
-                        )}
-                    </div>
+                        );
+                    })}
+                </div>
+            )}
+            {m.thread && actions.thread && !m.deletedAt && (
+                <button
+                    type="button"
+                    onClick={() => actions.thread?.(m)}
+                    className="mt-1 flex items-center gap-[1ch] text-dim outline-none hover:text-fg focus-visible:text-accent"
+                >
+                    <span className="text-accent">↳</span>
+                    <span className="text-accent">
+                        {m.thread.replyCount} {m.thread.replyCount === 1 ? 'reply' : 'replies'}
+                    </span>
+                    <span>
+                        {m.thread.participantIds.map((id) => displayName(id, 'someone')).join(', ')}{' '}
+                        · {ago(m.thread.lastReplyAt)}
+                    </span>
+                </button>
+            )}
+            {m.failed && (
+                <div className="flex flex-wrap gap-[2ch] text-err">
+                    <span>✗ {m.failed}</span>
+                    <Button variant="ghost" onClick={() => actions.retry(m)}>
+                        retry
+                    </Button>
+                    <Button variant="ghost" onClick={() => actions.discard(m)}>
+                        discard
+                    </Button>
+                </div>
+            )}
+        </>
+    );
+    const action = isAction && (
+        <span className="italic">
+            <span className="text-dim">* </span>
+            {layout === 'inline' && (
+                <>
+                    <span className={color}>{name}</span>{' '}
                 </>
             )}
-            {live && (
-                <div
-                    className={cn(
-                        'absolute top-0 right-[2ch] flex items-center gap-[0.5ch] bg-bg-2 px-[0.5ch]',
-                        confirming ? 'flex' : 'hidden group-focus-within:flex group-hover:flex',
+            {decodeMentions(m.content!.slice(4), label)}
+        </span>
+    );
+    const toolbar = live && (
+        <div
+            className={cn(
+                'absolute top-0 right-[2ch] flex items-center gap-[0.5ch] bg-bg-2 px-[0.5ch]',
+                confirming ? 'flex' : 'hidden group-focus-within:flex group-hover:flex',
+            )}
+        >
+            {confirming ? (
+                <>
+                    <span className="text-err">delete?</span>
+                    <Button variant="danger" onClick={() => actions.remove(m)}>
+                        yes
+                    </Button>
+                    <Button variant="ghost" onClick={() => setConfirming(false)}>
+                        no
+                    </Button>
+                </>
+            ) : (
+                <>
+                    <Tooltip content="reply">
+                        <IconButton label="Reply" onClick={() => actions.reply(m)}>
+                            ↩
+                        </IconButton>
+                    </Tooltip>
+                    {actions.thread && !m.threadId && (
+                        <Tooltip content="reply in thread">
+                            <IconButton label="Reply in thread" onClick={() => actions.thread?.(m)}>
+                                ↳
+                            </IconButton>
+                        </Tooltip>
                     )}
-                >
-                    {confirming ? (
+                    <Menu>
+                        <Tooltip content="react">
+                            <MenuTrigger asChild>
+                                <IconButton label="React">+</IconButton>
+                            </MenuTrigger>
+                        </Tooltip>
+                        <MenuGrid>
+                            {QUICK_REACTIONS.map((emoji) => (
+                                <MenuGridItem
+                                    key={emoji}
+                                    label={`React ${emoji}`}
+                                    onSelect={() => actions.react(m, emoji)}
+                                >
+                                    {emoji}
+                                </MenuGridItem>
+                            ))}
+                        </MenuGrid>
+                    </Menu>
+                    {mine && !isAction && (
+                        <Tooltip content="edit">
+                            <IconButton label="Edit" onClick={() => actions.edit(m)}>
+                                ✎
+                            </IconButton>
+                        </Tooltip>
+                    )}
+                    {canDelete && (
+                        <Tooltip content="delete (shift-click to skip confirm)">
+                            <IconButton
+                                label="Delete"
+                                onClick={onDelete}
+                                className="hover:text-err"
+                            >
+                                ✗
+                            </IconButton>
+                        </Tooltip>
+                    )}
+                </>
+            )}
+        </div>
+    );
+    const stamp = (
+        <span className="text-dim tabular-nums" title={new Date(m.createdAt).toLocaleString()}>
+            {time(m.createdAt)}
+        </span>
+    );
+    const line = cn(
+        'group relative border-l-2 border-transparent hover:bg-bg-2',
+        mentionsMe && 'border-accent bg-accent/10',
+        m.pending && 'opacity-60',
+    );
+
+    if (layout === 'inline') {
+        return (
+            <div
+                data-message-id={m.id}
+                data-mention={mentionsMe || undefined}
+                className={cn(
+                    line,
+                    'mt-[calc(var(--msg-gap)/2)] grid grid-cols-[6ch_minmax(0,1fr)] gap-x-[1ch] px-[2ch]',
+                )}
+            >
+                {stamp}
+                <div className="min-w-0">
+                    {reply}
+                    {action || (
                         <>
-                            <span className="text-err">delete?</span>
-                            <Button variant="danger" onClick={() => actions.remove(m)}>
-                                yes
-                            </Button>
-                            <Button variant="ghost" onClick={() => setConfirming(false)}>
-                                no
-                            </Button>
-                        </>
-                    ) : (
-                        <>
-                            <Tooltip content="reply">
-                                <IconButton label="Reply" onClick={() => actions.reply(m)}>
-                                    ↩
-                                </IconButton>
-                            </Tooltip>
-                            {actions.thread && !m.threadId && (
-                                <Tooltip content="reply in thread">
-                                    <IconButton
-                                        label="Reply in thread"
-                                        onClick={() => actions.thread?.(m)}
-                                    >
-                                        ↳
-                                    </IconButton>
-                                </Tooltip>
-                            )}
-                            <Menu>
-                                <Tooltip content="react">
-                                    <MenuTrigger asChild>
-                                        <IconButton label="React">+</IconButton>
-                                    </MenuTrigger>
-                                </Tooltip>
-                                <MenuGrid>
-                                    {QUICK_REACTIONS.map((emoji) => (
-                                        <MenuGridItem
-                                            key={emoji}
-                                            label={`React ${emoji}`}
-                                            onSelect={() => actions.react(m, emoji)}
-                                        >
-                                            {emoji}
-                                        </MenuGridItem>
-                                    ))}
-                                </MenuGrid>
-                            </Menu>
-                            {mine && !isAction && (
-                                <Tooltip content="edit">
-                                    <IconButton label="Edit" onClick={() => actions.edit(m)}>
-                                        ✎
-                                    </IconButton>
-                                </Tooltip>
-                            )}
-                            {canDelete && (
-                                <Tooltip content="delete (shift-click to skip confirm)">
-                                    <IconButton
-                                        label="Delete"
-                                        onClick={onDelete}
-                                        className="hover:text-err"
-                                    >
-                                        ✗
-                                    </IconButton>
-                                </Tooltip>
-                            )}
+                            <span className="float-left mr-[1ch]">
+                                <span className={color} title={m.authorName}>
+                                    {name}
+                                </span>
+                                <span className="text-dim">:</span>
+                            </span>
+                            {details}
                         </>
                     )}
                 </div>
-            )}
+                {toolbar}
+            </div>
+        );
+    }
+
+    return (
+        <div
+            data-message-id={m.id}
+            data-mention={mentionsMe || undefined}
+            className={cn(line, 'grid grid-cols-[minmax(0,1fr)_6ch] gap-x-[1ch] pr-[2ch] pl-[1ch]')}
+        >
+            <div className="min-w-0">
+                {reply}
+                {action || details}
+            </div>
+            <span
+                className={cn(
+                    'text-right',
+                    layout !== 'tree' &&
+                        'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+                )}
+            >
+                {stamp}
+            </span>
+            {toolbar}
         </div>
     );
 });

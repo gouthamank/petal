@@ -76,3 +76,35 @@ export function buildTimeline(
     }
     return items;
 }
+
+type MessageItem = Extract<TimelineItem, { kind: 'message' }>;
+
+export type TimelineBlock =
+    | Exclude<TimelineItem, { kind: 'message' }>
+    | { kind: 'run'; key: string; messages: ChatMessage[] };
+
+// Runs keep replies and /me together with the author's other messages; only author and time split them.
+export function toRuns(items: TimelineItem[]): TimelineBlock[] {
+    const blocks: TimelineBlock[] = [];
+    let run: { kind: 'run'; key: string; messages: ChatMessage[] } | null = null;
+    for (const item of items) {
+        if (item.kind !== 'message') {
+            blocks.push(item);
+            run = null;
+            continue;
+        }
+        const m = (item as MessageItem).message;
+        const prev = run?.messages.at(-1);
+        const joins =
+            !!prev &&
+            prev.authorId === m.authorId &&
+            Date.parse(m.createdAt) - Date.parse(prev.createdAt) < GROUP_MS;
+        if (run && joins) {
+            run.messages.push(m);
+        } else {
+            run = { kind: 'run', key: item.key, messages: [m] };
+            blocks.push(run);
+        }
+    }
+    return blocks;
+}

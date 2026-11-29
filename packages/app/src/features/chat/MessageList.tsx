@@ -8,8 +8,9 @@ import { prefs } from '#app/lib/prefs';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { targetLabel, type ChatTarget } from '#app/lib/target';
-import { buildTimeline } from '#app/lib/timeline';
+import { buildTimeline, toRuns, type TimelineBlock, type TimelineItem } from '#app/lib/timeline';
 import { MessageLine, type LineActions } from './MessageLine';
+import { MessageRun } from './MessageRun';
 
 const NEAR_BOTTOM_PX = 120;
 
@@ -42,7 +43,8 @@ export function MessageList({
     const { data, isLoading, error } = useQuery(timelineQuery(api, scope));
     const inThread = !!scope.threadId;
     const lines = systemLines.use();
-    const showPreviews = prefs.use().density === 'cozy';
+    const { density, messageLayout: layout } = prefs.use();
+    const showPreviews = density !== 'dense';
     const scroller = useRef<HTMLDivElement>(null);
     const stick = useRef(true);
     const anchor = useRef<{ height: number; top: number } | null>(null);
@@ -58,6 +60,12 @@ export function MessageList({
             ),
         [data?.messages, lines, target.channelId, lastReadId, meId, inThread],
     );
+
+    const blocks: Array<TimelineItem | TimelineBlock> = useMemo(
+        () => (layout === 'inline' ? timeline : toRuns(timeline)),
+        [timeline, layout],
+    );
+    const lineProps = { meId, role: target.role, displayName, showPreviews, actions };
 
     const last = data?.messages.at(-1);
     useLayoutEffect(() => {
@@ -133,15 +141,11 @@ export function MessageList({
                 </div>
             ) : data?.root ? (
                 <div className="border-b border-line pb-2">
-                    <MessageLine
-                        message={data.root}
-                        cont={false}
-                        meId={meId}
-                        role={target.role}
-                        displayName={displayName}
-                        showPreviews={showPreviews}
-                        actions={actions}
-                    />
+                    {layout === 'inline' ? (
+                        <MessageLine message={data.root} layout={layout} {...lineProps} />
+                    ) : (
+                        <MessageRun messages={[data.root]} layout={layout} {...lineProps} />
+                    )}
                     <p className="mt-1 px-[2ch] text-dim">
                         ── {data.messages.length ? 'replies' : 'no replies yet'} ──
                     </p>
@@ -149,7 +153,7 @@ export function MessageList({
             ) : (
                 <p className="py-2 text-center text-dim">── {startOf(target, meId)} ──</p>
             )}
-            {timeline.map((item) => {
+            {blocks.map((item) => {
                 switch (item.kind) {
                     case 'day':
                         return (
@@ -179,14 +183,19 @@ export function MessageList({
                             <div key={item.key} className="animate-slide-in">
                                 <MessageLine
                                     message={item.message}
-                                    cont={item.cont}
-                                    meId={meId}
-                                    role={target.role}
-                                    displayName={displayName}
-                                    showPreviews={showPreviews}
-                                    actions={actions}
+                                    layout="inline"
+                                    {...lineProps}
                                 />
                             </div>
+                        );
+                    case 'run':
+                        return (
+                            <MessageRun
+                                key={item.key}
+                                messages={item.messages}
+                                layout={layout === 'inline' ? 'tree' : layout}
+                                {...lineProps}
+                            />
                         );
                 }
             })}

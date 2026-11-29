@@ -48,10 +48,13 @@ const baseComponents: Components = {
         </pre>
     ),
     blockquote: ({ children }) => (
-        <blockquote className="border-l-2 border-line pl-[1ch] text-dim">{children}</blockquote>
+        <blockquote className="flow-root border-l-2 border-line pl-[1ch] text-dim">
+            {children}
+        </blockquote>
     ),
-    ul: ({ children }) => <ul className="list-['-_'] pl-[2ch]">{children}</ul>,
-    ol: ({ children }) => <ol className="list-decimal pl-[3ch]">{children}</ol>,
+    // flow-root keeps block content beside the inline layout's floated author name.
+    ul: ({ children }) => <ul className="flow-root list-['-_'] pl-[2ch]">{children}</ul>,
+    ol: ({ children }) => <ol className="flow-root list-decimal pl-[3ch]">{children}</ol>,
     hr: () => <hr className="my-1 border-line" />,
     h1: heading,
     h2: heading,

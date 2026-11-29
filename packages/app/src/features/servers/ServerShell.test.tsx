@@ -1,0 +1,103 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { vi } from 'vitest';
+import type { Channel, Member, MemberRole, ServerDetail } from '@petal/protocol';
+import { Root } from '../../Root';
+import { createAppRouter } from '../../router';
+import { createServices } from '../../lib/services';
+import { ada, fakeApi, fakeAuth, platform, sockets } from '../../test/fakes';
+
+vi.mock('../../lib/socket', async () => (await import('../../test/fakes')).mockSocketModule());
+
+const general: Channel = {
+    id: 'c1',
+    serverId: 's1',
+    type: 'text',
+    name: 'general',
+    topic: 'say hi',
+    position: 0,
+};
+const lounge: Channel = {
+    id: 'c2',
+    serverId: 's1',
+    type: 'voice',
+    name: 'Lounge',
+    topic: null,
+    position: 0,
+};
+
+const member = (userId: string, name: string, role: MemberRole): Member => ({
+    userId,
+    name,
+    role,
+    image: null,
+    nickname: null,
+    joinedAt: '2026-01-01T00:00:00.000Z',
+});
+
+function setup(role: MemberRole) {
+    const server = { id: 's1', name: 'Garden', icon: null, ownerId: 'owner' };
+    const detail: ServerDetail = { server, role, channels: [general, lounge] };
+    const api = fakeApi({
+        'GET /api/me': ada,
+        'GET /api/servers': [{ ...server, role }],
+        'GET /api/servers/s1': detail,
+        'GET /api/servers/s1/members': [
+            member('owner', 'Olive', 'owner'),
+            member('u1', 'Ada', role),
+        ],
+    });
+    const services = createServices(platform, { api, auth: fakeAuth() });
+    const router = createAppRouter(
+        services,
+        createMemoryHistory({ initialEntries: ['/servers/s1'] }),
+    );
+    render(<Root services={services} router={router} />);
+    return router;
+}
+
+it('opens the first text channel with channels and members', async () => {
+    const router = setup('member');
+    expect(await screen.findByRole('heading', { name: 'general' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/servers/s1/c1');
+    expect(screen.getByText('say hi')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Lounge/ })).toBeInTheDocument();
+    expect(await screen.findByText('Olive')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create text channel' })).not.toBeInTheDocument();
+});
+
+it('shows channel management to admins', async () => {
+    setup('admin');
+    expect(await screen.findByRole('button', { name: 'Create text channel' })).toBeInTheDocument();
+});
+
+it('applies realtime channel and member events to the cache', async () => {
+    setup('member');
+    await screen.findByRole('heading', { name: 'general' });
+    const socket = sockets.at(-1)!;
+
+    act(() =>
+        socket.fire('channel:upserted', {
+            ...general,
+            id: 'c3',
+            name: 'announcements',
+            position: 1,
+        }),
+    );
+    expect(await screen.findByRole('link', { name: /announcements/ })).toBeInTheDocument();
+
+    act(() =>
+        socket.fire('member:upserted', { serverId: 's1', member: member('u1', 'Ada', 'admin') }),
+    );
+    expect(await screen.findByRole('button', { name: 'Create text channel' })).toBeInTheDocument();
+    const admins = screen.getByText(/Admins/).closest('section')!;
+    expect(within(admins).getByText('Ada')).toBeInTheDocument();
+});
+
+it('leaves the server view when the user is removed', async () => {
+    const router = setup('member');
+    await screen.findByRole('heading', { name: 'general' });
+    act(() => sockets.at(-1)!.fire('server:removed', { serverId: 's1', reason: 'kicked' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText('You were removed from Garden')).toBeInTheDocument();
+});

@@ -15,10 +15,15 @@ import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
 import { SignInPage } from './features/auth/SignInPage';
 import { SignUpPage } from './features/auth/SignUpPage';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
+import { HomeLayout } from './features/home/HomeLayout';
 import { HomePage } from './features/home/HomePage';
+import { InvitePage } from './features/invite/InvitePage';
+import { ChannelPage } from './features/servers/ChannelPage';
+import { ServerIndexPage } from './features/servers/ServerIndexPage';
+import { ServerLayout } from './features/servers/ServerLayout';
 import { ProfilePage } from './features/settings/ProfilePage';
 import { AppLayout } from './features/shell/AppLayout';
-import { meQuery } from './lib/queries';
+import { meQuery, serverQuery, serversQuery } from './lib/queries';
 import type { Services } from './lib/services';
 
 const rootRoute = createRootRouteWithContext<Services>()({ component: Outlet });
@@ -27,9 +32,10 @@ const guestRoute = createRoute({
     getParentRoute: () => rootRoute,
     id: 'guest',
     component: AuthLayout,
-    beforeLoad: async ({ context }) => {
+    beforeLoad: async ({ context, search }) => {
         if (await context.queryClient.ensureQueryData(meQuery(context.api))) {
-            throw redirect({ to: '/' });
+            const target = (search as { redirect?: string }).redirect;
+            throw redirect({ to: target?.startsWith('/') ? target : '/' });
         }
     },
 });
@@ -40,6 +46,7 @@ export const signInRoute = createRoute({
     validateSearch: z.object({
         notice: z.enum(['password-reset', 'signed-out']).optional(),
         error: z.string().optional(),
+        redirect: z.string().optional(),
     }),
     component: SignInPage,
 });
@@ -63,14 +70,14 @@ const forgotPasswordRoute = createRoute({
     component: ForgotPasswordPage,
 });
 
-const resetLayoutRoute = createRoute({
+const publicRoute = createRoute({
     getParentRoute: () => rootRoute,
-    id: 'reset',
+    id: 'public',
     component: AuthLayout,
 });
 
 export const resetPasswordRoute = createRoute({
-    getParentRoute: () => resetLayoutRoute,
+    getParentRoute: () => publicRoute,
     path: '/reset-password',
     validateSearch: z.object({ token: z.string().optional(), error: z.string().optional() }),
     component: ResetPasswordPage,
@@ -80,28 +87,82 @@ export const appRoute = createRoute({
     getParentRoute: () => rootRoute,
     id: 'app',
     component: AppLayout,
-    beforeLoad: async ({ context }) => {
+    beforeLoad: async ({ context, location }) => {
         const me = await context.queryClient.ensureQueryData(meQuery(context.api));
-        if (!me) throw redirect({ to: '/sign-in' });
+        if (!me) {
+            throw redirect({
+                to: '/sign-in',
+                search: location.pathname === '/' ? {} : { redirect: location.href },
+            });
+        }
     },
+    loader: ({ context }) => context.queryClient.ensureQueryData(serversQuery(context.api)),
+});
+
+const homeLayoutRoute = createRoute({
+    getParentRoute: () => appRoute,
+    id: 'home',
+    component: HomeLayout,
 });
 
 const homeRoute = createRoute({
-    getParentRoute: () => appRoute,
+    getParentRoute: () => homeLayoutRoute,
     path: '/',
     component: HomePage,
 });
 
-const profileRoute = createRoute({
+export const serverRoute = createRoute({
     getParentRoute: () => appRoute,
+    path: '/servers/$serverId',
+    component: ServerLayout,
+    loader: ({ context, params }) =>
+        context.queryClient.ensureQueryData(serverQuery(context.api, params.serverId)),
+});
+
+export const serverIndexRoute = createRoute({
+    getParentRoute: () => serverRoute,
+    path: '/',
+    component: ServerIndexPage,
+    beforeLoad: async ({ context, params }) => {
+        const detail = await context.queryClient.ensureQueryData(
+            serverQuery(context.api, params.serverId),
+        );
+        const first = detail.channels.find((c) => c.type === 'text') ?? detail.channels[0];
+        if (first) {
+            throw redirect({
+                to: '/servers/$serverId/$channelId',
+                params: { serverId: params.serverId, channelId: first.id },
+                replace: true,
+            });
+        }
+    },
+});
+
+export const channelRoute = createRoute({
+    getParentRoute: () => serverRoute,
+    path: '/$channelId',
+    component: ChannelPage,
+});
+
+export const inviteRoute = createRoute({
+    getParentRoute: () => publicRoute,
+    path: '/invite/$code',
+    component: InvitePage,
+});
+
+const profileRoute = createRoute({
+    getParentRoute: () => homeLayoutRoute,
     path: '/settings/profile',
     component: ProfilePage,
 });
 
 const routeTree = rootRoute.addChildren([
     guestRoute.addChildren([signInRoute, signUpRoute, verifyEmailRoute, forgotPasswordRoute]),
-    resetLayoutRoute.addChildren([resetPasswordRoute]),
-    appRoute.addChildren([homeRoute, profileRoute]),
+    publicRoute.addChildren([resetPasswordRoute, inviteRoute]),
+    appRoute.addChildren([
+        homeLayoutRoute.addChildren([homeRoute, profileRoute]),
+        serverRoute.addChildren([serverIndexRoute, channelRoute]),
+    ]),
 ]);
 
 export function createAppRouter(services: Services, history?: RouterHistory) {

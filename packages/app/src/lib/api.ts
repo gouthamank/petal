@@ -39,6 +39,7 @@ export function createApi(platform: Platform, tokens: TokenStore) {
                 data?.error.message ?? res.statusText,
             );
         }
+        if (res.status === 204) return undefined as T;
         return (await res.json()) as T;
     }
 
@@ -46,6 +47,8 @@ export function createApi(platform: Platform, tokens: TokenStore) {
         get: <T>(path: string) => request<T>('GET', path),
         post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
         patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
+        put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
+        delete: <T = void>(path: string) => request<T>('DELETE', path),
         assetUrl: (src: string | null) => (src?.startsWith('/') ? url(src) : src),
     };
 }

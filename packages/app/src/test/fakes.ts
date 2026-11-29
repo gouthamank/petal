@@ -1,0 +1,73 @@
+import { vi } from 'vitest';
+import type { Me } from '@petal/protocol';
+import { ApiError, createApi, type Api } from '../lib/api';
+import type { PetalAuth } from '../lib/auth';
+import { createTokenStore } from '../lib/tokens';
+import type { Platform } from '../platform/types';
+
+export const platform: Platform = {
+    kind: 'web',
+    serverUrl: '',
+    os: 'mac',
+    auth: { mode: 'cookie' },
+    router: 'browser',
+    openExternal: () => {},
+};
+
+export const ada: Me = {
+    id: 'u1',
+    name: 'Ada',
+    email: 'ada@example.com',
+    image: null,
+    emailVerified: true,
+};
+
+export type Routes = Record<string, unknown | (() => unknown)>;
+
+export function fakeApi(routes: Routes): Api {
+    const api = createApi(platform, createTokenStore(platform));
+    const resolve = async (method: string, path: string) => {
+        const key = `${method} ${path}`;
+        if (!(key in routes)) throw new Error(`unexpected ${key}`);
+        const value = routes[key];
+        const result = typeof value === 'function' ? (value as () => unknown)() : value;
+        if (result instanceof ApiError) throw result;
+        return result;
+    };
+    return {
+        ...api,
+        get: ((path: string) => resolve('GET', path)) as Api['get'],
+        post: ((path: string) => resolve('POST', path)) as Api['post'],
+        patch: ((path: string) => resolve('PATCH', path)) as Api['patch'],
+        put: ((path: string) => resolve('PUT', path)) as Api['put'],
+        delete: ((path: string) => resolve('DELETE', path)) as Api['delete'],
+    };
+}
+
+export const unauthorized = () => new ApiError(401, 'UNAUTHORIZED', 'Sign in required');
+
+export class FakeSocket {
+    handlers = new Map<string, Array<(payload: unknown) => void>>();
+    on(event: string, handler: (payload: unknown) => void) {
+        this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
+        return this;
+    }
+    close() {}
+    fire(event: string, payload?: unknown) {
+        for (const handler of this.handlers.get(event) ?? []) handler(payload);
+    }
+}
+
+export const fakeAuth = (overrides: object = {}) => overrides as unknown as PetalAuth;
+
+export const sockets: FakeSocket[] = [];
+
+export function mockSocketModule() {
+    return {
+        createSocket: vi.fn(() => {
+            const socket = new FakeSocket();
+            sockets.push(socket);
+            return socket;
+        }),
+    };
+}

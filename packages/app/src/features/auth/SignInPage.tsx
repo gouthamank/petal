@@ -35,7 +35,7 @@ export function SignInPage() {
             return;
         }
         await refreshMe(services);
-        await navigate({ to: '/' });
+        await navigate({ to: search.redirect?.startsWith('/') ? search.redirect : '/' });
     };
 
     return (

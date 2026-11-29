@@ -13,8 +13,13 @@ export async function signOut(services: Services, router: AnyRouter) {
     await router.navigate({ to: '/sign-in', search: { notice: 'signed-out' } });
 }
 
-export async function completeDesktopOAuth(services: Services, router: AnyRouter, url: string) {
+export async function handleDeepLink(services: Services, router: AnyRouter, url: string) {
     const link = new URL(url);
+    const invite = link.host === 'invite' ? link.pathname.split('/').filter(Boolean)[0] : null;
+    if (invite) {
+        await router.navigate({ to: '/invite/$code', params: { code: invite } });
+        return;
+    }
     if (link.host !== 'auth' || link.pathname !== '/callback') return;
     const token = link.searchParams.get('ott');
     const result = token ? await services.auth.oneTimeToken.verify({ token }) : null;

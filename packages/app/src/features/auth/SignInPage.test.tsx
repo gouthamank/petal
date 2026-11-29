@@ -2,50 +2,23 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { vi } from 'vitest';
-import type { Me } from '@petal/protocol';
 import { Root } from '../../Root';
-import { ApiError, createApi } from '../../lib/api';
-import type { PetalAuth } from '../../lib/auth';
 import { createAppRouter } from '../../router';
 import { createServices } from '../../lib/services';
-import { createTokenStore } from '../../lib/tokens';
-import type { Platform } from '../../platform/types';
+import { ada, fakeApi, fakeAuth, platform, unauthorized } from '../../test/fakes';
 
-vi.mock('../home/useServerStatus', () => ({
-    useServerStatus: () => ({ state: 'connecting' }),
-}));
-
-const platform: Platform = {
-    kind: 'web',
-    serverUrl: '',
-    os: 'mac',
-    auth: { mode: 'cookie' },
-    router: 'browser',
-    openExternal: () => {},
-};
-
-const me: Me = {
-    id: 'u1',
-    name: 'Ada',
-    email: 'ada@example.com',
-    image: null,
-    emailVerified: true,
-};
+vi.mock('../../lib/socket', async () => (await import('../../test/fakes')).mockSocketModule());
 
 type SignInResult = { error: { code?: string; message?: string } | null };
 
 function setup(signIn: () => SignInResult) {
     let signedIn = false;
-    const api = createApi(platform, createTokenStore(platform));
-    api.get = (async (path: string) => {
-        if (path === '/api/config') return { providers: [], appUrl: 'http://localhost:5173' };
-        if (path === '/api/me') {
-            if (signedIn) return me;
-            throw new ApiError(401, 'UNAUTHORIZED', 'Sign in required');
-        }
-        throw new Error(`unexpected ${path}`);
-    }) as typeof api.get;
-    const auth = {
+    const api = fakeApi({
+        'GET /api/config': { providers: [], appUrl: 'http://localhost:5173' },
+        'GET /api/me': () => (signedIn ? ada : unauthorized()),
+        'GET /api/servers': [],
+    });
+    const auth = fakeAuth({
         signIn: {
             email: async () => {
                 const result = signIn();
@@ -53,8 +26,7 @@ function setup(signIn: () => SignInResult) {
                 return result;
             },
         },
-    } as unknown as PetalAuth;
-
+    });
     const services = createServices(platform, { api, auth });
     const router = createAppRouter(services, createMemoryHistory({ initialEntries: ['/'] }));
     render(<Root services={services} router={router} />);

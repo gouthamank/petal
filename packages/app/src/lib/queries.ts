@@ -1,10 +1,28 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { Me, PublicConfig } from '@petal/protocol';
+import type {
+    Invite,
+    InvitePreview,
+    Me,
+    Member,
+    PublicConfig,
+    ServerDetail,
+    ServerSummary,
+} from '@petal/protocol';
 import { ApiError, type Api } from './api';
+
+export const keys = {
+    me: ['me'] as const,
+    config: ['config'] as const,
+    servers: ['servers'] as const,
+    server: (id: string) => ['server', id] as const,
+    members: (id: string) => ['members', id] as const,
+    invites: (id: string) => ['invites', id] as const,
+    invite: (code: string) => ['invite', code] as const,
+};
 
 export const meQuery = (api: Api) =>
     queryOptions({
-        queryKey: ['me'],
+        queryKey: keys.me,
         queryFn: () =>
             api.get<Me>('/api/me').catch((err: unknown) => {
                 if (err instanceof ApiError && err.status === 401) return null;
@@ -15,7 +33,41 @@ export const meQuery = (api: Api) =>
 
 export const configQuery = (api: Api) =>
     queryOptions({
-        queryKey: ['config'],
+        queryKey: keys.config,
         queryFn: () => api.get<PublicConfig>('/api/config'),
         staleTime: Infinity,
+    });
+
+export const serversQuery = (api: Api) =>
+    queryOptions({
+        queryKey: keys.servers,
+        queryFn: () => api.get<ServerSummary[]>('/api/servers'),
+        staleTime: Infinity,
+    });
+
+export const serverQuery = (api: Api, serverId: string) =>
+    queryOptions({
+        queryKey: keys.server(serverId),
+        queryFn: () => api.get<ServerDetail>(`/api/servers/${serverId}`),
+        staleTime: Infinity,
+    });
+
+export const membersQuery = (api: Api, serverId: string) =>
+    queryOptions({
+        queryKey: keys.members(serverId),
+        queryFn: () => api.get<Member[]>(`/api/servers/${serverId}/members`),
+        staleTime: Infinity,
+    });
+
+export const invitesQuery = (api: Api, serverId: string) =>
+    queryOptions({
+        queryKey: keys.invites(serverId),
+        queryFn: () => api.get<Invite[]>(`/api/servers/${serverId}/invites`),
+    });
+
+export const invitePreviewQuery = (api: Api, code: string) =>
+    queryOptions({
+        queryKey: keys.invite(code),
+        queryFn: () => api.get<InvitePreview>(`/api/invites/${code}`),
+        retry: false,
     });

@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import type { Platform } from './platform/types';
 import { createAppRouter, type AppRouter } from './router';
-import { completeDesktopOAuth } from './lib/session';
+import { handleDeepLink } from './lib/session';
 import { createServices, ServicesProvider, type Services } from './lib/services';
 
 export function Root({ services, router }: { services: Services; router: AppRouter }) {
@@ -28,6 +28,6 @@ export async function mount(element: HTMLElement, platform: Platform): Promise<v
     const services = createServices(platform);
     await services.tokens.load();
     const router = createAppRouter(services);
-    platform.onDeepLink?.((url) => void completeDesktopOAuth(services, router, url));
+    platform.onDeepLink?.((url) => void handleDeepLink(services, router, url));
     createRoot(element).render(<Root services={services} router={router} />);
 }

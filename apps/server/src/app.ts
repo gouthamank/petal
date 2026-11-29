@@ -85,6 +85,11 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
 
     const io: AppServer = new Server(http.server, {
         cors: { origin: env.CORS_ORIGINS, credentials: true },
+        // CORS does not cover WebSocket upgrades; browsers always send Origin, native clients may not.
+        allowRequest: (req, done) => {
+            const origin = req.headers.origin;
+            done(null, !origin || env.CORS_ORIGINS.includes(origin));
+        },
     });
     const realtime = createRealtime(io);
     const servers = createServerService(database.db);

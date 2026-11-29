@@ -12,7 +12,7 @@ const envSchema = z.object({
     PORT: z.coerce.number().int().default(3000),
     CORS_ORIGINS: z
         .string()
-        .default('http://localhost:5173,http://localhost:5174')
+        .default('http://localhost:5173,http://localhost:5174,app://petal')
         .transform((s) =>
             s
                 .split(',')

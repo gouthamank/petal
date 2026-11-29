@@ -31,6 +31,27 @@ describe('server', () => {
         socket.close();
     });
 
+    it('rejects sockets from origins outside the allowlist', async () => {
+        const socket = connect(t.url, {
+            transports: ['websocket'],
+            auth: { token },
+            reconnection: false,
+            extraHeaders: { origin: 'https://evil.example' },
+        });
+        await new Promise((resolve) => socket.on('connect_error', resolve));
+        expect(socket.connected).toBe(false);
+        socket.close();
+
+        const allowed = connect(t.url, {
+            transports: ['websocket'],
+            auth: { token },
+            reconnection: false,
+            extraHeaders: { origin: 'app://petal' },
+        });
+        await new Promise((resolve) => allowed.on('hello', resolve));
+        allowed.close();
+    });
+
     it('accepts bearer sockets and validates payloads', async () => {
         const socket = open({ token });
         await new Promise((resolve) => socket.on('hello', resolve));

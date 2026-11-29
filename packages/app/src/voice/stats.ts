@@ -173,7 +173,7 @@ export async function sampleInspector(
 
     return {
         at,
-        device: session.device
+        device: session.device?.loaded
             ? {
                   handler: session.device.handlerName,
                   audio: session.device.canProduce('audio'),

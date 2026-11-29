@@ -11,7 +11,9 @@ import { voice } from '#app/voice/store';
 import { useServices } from '#app/lib/services';
 import { inspectorOpen, inspectorPopped, toggleInspector } from '#app/voice/ui';
 import { DevicesMenu } from './DevicesMenu';
+import { prefs } from '#app/lib/prefs';
 import { useCallInfo } from './useCallInfo';
+import { keyLabel } from './usePushToTalk';
 
 export function CallBar() {
     const v = voice.use();
@@ -19,6 +21,7 @@ export function CallBar() {
     const popped = inspectorPopped.use();
     const inspecting = docked || popped;
     const call = useCallInfo();
+    const { pushToTalk: ptt, pttKey } = prefs.use();
     const { platform } = useServices();
     if (v.status === 'idle' || v.status === 'error') return null;
     const toggle = (
@@ -60,7 +63,16 @@ export function CallBar() {
                 </span>
             )}
             <span className={cn('ml-auto flex flex-wrap items-center gap-x-[2ch]')}>
-                {toggle(v.muted, v.muted ? 'unmute' : 'mute', 'm', () => void toggleMute(), true)}
+                {ptt ? (
+                    <span
+                        aria-live="polite"
+                        className={cn('px-[1ch]', v.muted ? 'text-dim' : 'bg-ok/20 text-ok')}
+                    >
+                        {v.muted ? `hold ${keyLabel(pttKey)} to talk` : '● talking'}
+                    </span>
+                ) : (
+                    toggle(v.muted, v.muted ? 'unmute' : 'mute', 'm', () => void toggleMute(), true)
+                )}
                 {toggle(
                     v.deafened,
                     v.deafened ? 'undeafen' : 'deafen',

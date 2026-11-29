@@ -17,9 +17,11 @@ import { StatusLine } from './StatusLine';
 import { TitleBar } from './TitleBar';
 import { useMe } from './useMe';
 import { useShortcuts } from './useShortcuts';
+import { usePushToTalk } from '#app/features/voice/usePushToTalk';
 
 function Shortcuts() {
     useShortcuts();
+    usePushToTalk();
     return null;
 }
 

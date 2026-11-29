@@ -31,3 +31,40 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm turbo run typecheck lint test build
+
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: petal
+          POSTGRES_PASSWORD: petal
+          POSTGRES_DB: petal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U petal"
+          --health-interval 2s
+          --health-retries 15
+      mailpit:
+        image: axllent/mailpit
+        ports:
+          - 1025:1025
+          - 8025:8025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @petal/app build:worklet
+      - run: pnpm --filter @petal/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @petal/e2e e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: e2e/test-results

@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { AVATAR_MAX_BYTES, AVATAR_TYPES, type Me } from '@petal/protocol';
 import {
@@ -14,6 +14,8 @@ import {
     Spinner,
 } from '@petal/ui';
 import { useMediaDevices } from '#app/features/voice/devices';
+import { keyLabel } from '#app/features/voice/usePushToTalk';
+import { setPushToTalk } from '#app/voice/controller';
 import { errorMessage } from '#app/lib/errors';
 import { notificationsSupported, requestNotifications } from '#app/lib/notify';
 import { prefs, updatePrefs } from '#app/lib/prefs';
@@ -210,6 +212,7 @@ function DevicesBox() {
                     · rnnoise in an audio worklet, applies on next join
                 </span>
             </Check>
+            <PushToTalk />
             {!mics.length && (
                 <p className="text-dim">
                     device names appear after you allow microphone access once.
@@ -247,6 +250,41 @@ function NotificationsBox() {
             <p className="text-dim">do not disturb silences them.</p>
             {platform.version && <p className="text-dim">petal {platform.version}</p>}
         </Box>
+    );
+}
+
+function PushToTalk() {
+    const p = prefs.use();
+    const [listening, setListening] = useState(false);
+
+    useEffect(() => {
+        if (!listening) return;
+        const pick = (e: KeyboardEvent) => {
+            e.preventDefault();
+            if (e.code !== 'Escape') updatePrefs({ pttKey: e.code });
+            setListening(false);
+        };
+        window.addEventListener('keydown', pick, { once: true });
+        return () => window.removeEventListener('keydown', pick);
+    }, [listening]);
+
+    return (
+        <div className="flex flex-wrap items-center gap-x-[2ch]">
+            <Check
+                checked={p.pushToTalk}
+                onChange={(pushToTalk) => {
+                    updatePrefs({ pushToTalk });
+                    void setPushToTalk(pushToTalk);
+                }}
+            >
+                push to talk <span className="text-dim">· mic is live only while you hold</span>
+            </Check>
+            {p.pushToTalk && (
+                <Button variant="ghost" onClick={() => setListening(true)}>
+                    {listening ? 'press a key… (esc cancels)' : `key: ${keyLabel(p.pttKey)}`}
+                </Button>
+            )}
+        </div>
     );
 }
 

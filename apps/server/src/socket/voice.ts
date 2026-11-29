@@ -1,11 +1,12 @@
 import type { types } from 'mediasoup';
+import type { DmService } from '#server/services/dms';
 import type { VoiceService } from '#server/voice/service';
 import type { Realtime } from './realtime';
 import { handle, type AppSocket } from './register';
 
 export function registerVoiceHandlers(
     socket: AppSocket,
-    { voice, realtime }: { voice: VoiceService; realtime: Realtime },
+    { voice, realtime, dms }: { voice: VoiceService; realtime: Realtime; dms: DmService },
 ) {
     const me = () => socket.data.user.id;
     const room = () => voice.current(me(), socket.id);
@@ -13,6 +14,10 @@ export function registerVoiceHandlers(
     handle(socket, 'voice:join', async ({ channelId }) => {
         const { ring, ...ack } = await voice.join(me(), socket.id, channelId);
         if (ring.length) {
+            // A 1:1 stays hidden for the recipient until first contact; a call counts.
+            for (const userId of await dms.reveal(channelId)) {
+                realtime.toUser(userId).emit('dm:upserted', await dms.getFor(userId, channelId));
+            }
             realtime
                 .toUsers(ring)
                 .emit('call:ring', { channelId, userId: me(), name: socket.data.user.name });

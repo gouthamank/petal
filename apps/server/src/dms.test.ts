@@ -228,6 +228,7 @@ describe('dm calls', () => {
             name: 'Ada',
         });
         await until(() => b.events.some(([e]) => e === 'voice:participants'));
+        expect((b.events.find(([e]) => e === 'dm:upserted')?.[1] as Dm).id).toBe(dm.id);
         expect(c.events.some(([e]) => e === 'call:ring' || e === 'voice:participants')).toBe(false);
         expect((await c.socket.emitWithAck('voice:join', { channelId: dm.id })).ok).toBe(false);
 

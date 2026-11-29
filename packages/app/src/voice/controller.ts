@@ -31,6 +31,7 @@ export async function joinVoice(socket: PetalSocket, channelId: string, serverId
     session = s;
     try {
         await s.join(channelId, serverId);
+        if (session === s && prefs.get().pushToTalk) await s.setMuted(true);
     } catch (err) {
         if (session === s) {
             await s.leave(false);
@@ -88,7 +89,26 @@ async function run(fn: () => Promise<void>, denied?: string) {
     }
 }
 
-export const toggleMute = () => run(async () => session?.setMuted(!voice.get().muted));
+export const toggleMute = () =>
+    run(async () => {
+        if (prefs.get().pushToTalk) return;
+        await session?.setMuted(!voice.get().muted);
+    });
+
+let talking = false;
+
+export function pushToTalk(held: boolean) {
+    if (held === talking || !session || voice.get().status !== 'connected') return;
+    if (held && voice.get().deafened) return;
+    talking = held;
+    void run(async () => session?.setMuted(!held));
+}
+
+export const setPushToTalk = (on: boolean) =>
+    run(async () => {
+        talking = false;
+        if (session && voice.get().status === 'connected') await session.setMuted(on);
+    });
 
 export const toggleDeafen = () =>
     run(async () => {

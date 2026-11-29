@@ -10,6 +10,8 @@ export interface Prefs {
     speakerId: string | null;
     noiseSuppression: boolean;
     notifications: boolean;
+    pushToTalk: boolean;
+    pttKey: string;
 }
 
 const KEY = 'petal.prefs';
@@ -23,6 +25,8 @@ const defaults: Prefs = {
     speakerId: null,
     noiseSuppression: true,
     notifications: true,
+    pushToTalk: false,
+    pttKey: 'Backquote',
 };
 
 function load(): Prefs {

@@ -1,10 +1,12 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, desktopCapturer, ipcMain, session, shell } from 'electron';
 import { join, resolve } from 'node:path';
 import { DEEP_LINK_SCHEME, IPC } from '../shared';
 import { secureDelete, secureGet, secureSet } from './secure-store';
 
 app.setName('Petal');
-app.setPath('userData', join(app.getPath('appData'), 'Petal'));
+// Dev only: a profile suffix gives a second instance its own session, so two users can be tested side by side.
+const profile = process.env.PETAL_PROFILE ? `-${process.env.PETAL_PROFILE}` : '';
+app.setPath('userData', join(app.getPath('appData'), `Petal${profile}`));
 
 let mainWindow: BrowserWindow | null = null;
 let rendererReady = false;
@@ -97,6 +99,26 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     void app.whenReady().then(() => {
+        session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+            callback(
+                ['media', 'display-capture', 'clipboard-sanitized-write', 'fullscreen'].includes(
+                    permission,
+                ),
+            );
+        });
+        session.defaultSession.setDisplayMediaRequestHandler(
+            (_request, callback) => {
+                void desktopCapturer.getSources({ types: ['screen'] }).then((sources) => {
+                    const screen = sources[0];
+                    if (!screen) return callback({});
+                    callback({
+                        video: screen,
+                        audio: process.platform === 'win32' ? 'loopback' : undefined,
+                    });
+                });
+            },
+            { useSystemPicker: true },
+        );
         createWindow();
         const initial = process.argv.find((arg) => arg.startsWith(`${DEEP_LINK_SCHEME}://`));
         if (initial) deliverDeepLink(initial);

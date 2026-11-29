@@ -2,11 +2,42 @@ appId: app.petal.desktop
 productName: Petal
 directories:
   output: release
+  buildResources: build
 files:
   - out/**
+  - package.json
+extraResources:
+  - from: resources
+    to: .
+    filter: ['*.png']
+protocols:
+  - name: Petal
+    schemes: [petal]
 mac:
-  target: dmg
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    # Squirrel.Mac updates from the zip, not the dmg.
+    - target: zip
+      arch: [arm64, x64]
   category: public.app-category.social-networking
   hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: true
+  extendInfo:
+    NSMicrophoneUsageDescription: Petal uses your microphone for voice calls.
+    NSCameraUsageDescription: Petal uses your camera for video calls.
 win:
-  target: nsis
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+nsis:
+  oneClick: true
+  perMachine: false
+publish:
+  provider: github
+  owner: gouthamank
+  repo: petal
+  releaseType: draft

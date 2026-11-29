@@ -142,6 +142,21 @@ it('moves a conversation up and flashes when a message arrives elsewhere', async
     );
 });
 
+it('shakes once for a live nudge and does not replay it on return', async () => {
+    const animate = vi.fn();
+    HTMLElement.prototype.animate = animate as never;
+    const router = setup('/dm/d1');
+    await screen.findByRole('heading', { name: 'June' });
+    act(() => sockets.at(-1)!.fire('nudge', { channelId: 'd1', userId: 'u2', name: 'June' }));
+    expect(animate).toHaveBeenCalledTimes(1);
+
+    await act(() => router.navigate({ to: '/dm/$channelId', params: { channelId: 'd2' } }));
+    await screen.findByRole('heading', { name: 'plot' });
+    await act(() => router.navigate({ to: '/dm/$channelId', params: { channelId: 'd1' } }));
+    await screen.findByRole('heading', { name: 'June' });
+    expect(animate).toHaveBeenCalledTimes(1);
+});
+
 it('stays quiet in do not disturb', async () => {
     setup('/dm/d2', { 'GET /api/me': { ...ada, status: 'dnd' } });
     await screen.findByRole('heading', { name: 'plot' });

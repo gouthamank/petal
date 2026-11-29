@@ -8,7 +8,7 @@ export interface SystemLine {
 }
 
 export const systemLines = createStore<SystemLine[]>([]);
-export const nudges = createStore<{ channelId: string; at: number } | null>(null);
+const nudgeListeners = new Set<(channelId: string) => void>();
 
 let seq = 0;
 
@@ -17,6 +17,12 @@ export function addSystemLine(channelId: string, text: string) {
     systemLines.set([...systemLines.get().slice(-50), line]);
 }
 
+// A nudge is an event, not state: remounting a channel must not replay the last one.
 export function noteNudge(channelId: string) {
-    nudges.set({ channelId, at: Date.now() });
+    for (const listener of nudgeListeners) listener(channelId);
+}
+
+export function onNudge(listener: (channelId: string) => void): () => void {
+    nudgeListeners.add(listener);
+    return () => nudgeListeners.delete(listener);
 }

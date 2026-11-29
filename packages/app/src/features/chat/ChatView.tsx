@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@petal/ui';
-import { nudges } from '#app/lib/ephemeral';
+import { onNudge } from '#app/lib/ephemeral';
 import { messagesQuery, type ChatMessage } from '#app/lib/messages';
 import { noteRead } from '#app/lib/reads';
 import { useRealtime } from '#app/lib/realtime';
@@ -43,12 +43,14 @@ export function ChatView({
     }, [readId, lastReadId]);
     const root = useRef<HTMLDivElement>(null);
     const dropFiles = useRef<(files: File[]) => void>(() => {});
-    const nudge = nudges.use();
-
-    useEffect(() => {
-        if (nudge?.channelId === channelId)
-            root.current?.animate?.(SHAKE, { duration: 450, easing: 'linear' });
-    }, [nudge, channelId]);
+    useEffect(
+        () =>
+            onNudge((id) => {
+                if (id === channelId)
+                    root.current?.animate?.(SHAKE, { duration: 450, easing: 'linear' });
+            }),
+        [channelId],
+    );
 
     const { data } = useQuery(messagesQuery(api, channelId));
     const lastId = data?.messages.findLast((m) => !m.pending && !m.failed)?.id;

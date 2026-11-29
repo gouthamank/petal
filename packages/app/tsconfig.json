@@ -1,0 +1,8 @@
+{
+    "extends": "@petal/config/tsconfig.react.json",
+    "compilerOptions": {
+        "types": ["vite/client", "vitest/globals"]
+    },
+    "include": ["src", "vitest.config.ts"],
+    "exclude": ["src/audio/denoise-worklet.js"]
+}

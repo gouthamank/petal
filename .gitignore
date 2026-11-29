@@ -1,5 +1,11 @@
 node_modules/
-client/dist/
-client/public/
-server/.env
+dist/
+out/
+release/
+.turbo/
+*.tsbuildinfo
+.env
+.env.local
+packages/app/public/denoise-worklet.js
 .DS_Store
+.playwright-mcp/

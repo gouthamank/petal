@@ -1,0 +1,20 @@
+{
+    "name": "@petal/protocol",
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "test": "vitest run",
+        "typecheck": "tsc",
+        "lint": "eslint ."
+    },
+    "dependencies": {
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@petal/config": "workspace:*",
+        "vitest": "^5.1.2"
+    }
+}

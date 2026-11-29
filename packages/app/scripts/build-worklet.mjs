@@ -1,13 +1,16 @@
 import esbuild from 'esbuild';
-import { mkdirSync } from 'fs';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-mkdirSync('public', { recursive: true });
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+mkdirSync(resolve(root, 'public'), { recursive: true });
 
 await esbuild.build({
-  entryPoints: ['src/audio/denoise-worklet.js'],
-  bundle: true,
-  format: 'iife',
-  platform: 'browser',
-  outfile: 'public/denoise-worklet.js',
-  loader: { '.wasm': 'binary' },
+    entryPoints: [resolve(root, 'src/audio/denoise-worklet.js')],
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    outfile: resolve(root, 'public/denoise-worklet.js'),
+    loader: { '.wasm': 'binary' },
 });

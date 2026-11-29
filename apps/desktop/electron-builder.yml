@@ -1,0 +1,12 @@
+appId: app.petal.desktop
+productName: Petal
+directories:
+  output: release
+files:
+  - out/**
+mac:
+  target: dmg
+  category: public.app-category.social-networking
+  hardenedRuntime: true
+win:
+  target: nsis

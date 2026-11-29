@@ -1,0 +1,13 @@
+pnpm-lock.yaml
+dist
+out
+release
+.turbo
+packages/app/src/audio/denoise-worklet.js
+packages/app/public
+
+CLAUDE.md
+DEPLOY.md
+GHCR.md
+.claude
+docker-compose.yml

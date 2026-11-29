@@ -1,0 +1,98 @@
+/* Explicit [data-theme] wins, otherwise follow the OS. */
+@import '@fontsource-variable/figtree';
+
+:root {
+    --petal-bg: #fbf8f5;
+    --petal-surface: #ffffff;
+    --petal-surface-2: #f4efea;
+    --petal-line: #e8e1da;
+    --petal-ink: #1f1a24;
+    --petal-muted: #6e6673;
+    --petal-accent: #d95f6e;
+    --petal-accent-soft: #fbe4e6;
+    --petal-on-accent: #ffffff;
+    --petal-success: #3f9b74;
+    --petal-danger: #c8463d;
+    color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+        --petal-bg: #16131a;
+        --petal-surface: #1e1a22;
+        --petal-surface-2: #27222c;
+        --petal-line: #332d38;
+        --petal-ink: #f2edf0;
+        --petal-muted: #a39aa6;
+        --petal-accent: #f08a95;
+        --petal-accent-soft: #3a2429;
+        --petal-on-accent: #1f1a24;
+        --petal-success: #5cc196;
+        --petal-danger: #e8746b;
+        color-scheme: dark;
+    }
+}
+
+:root[data-theme='dark'] {
+    --petal-bg: #16131a;
+    --petal-surface: #1e1a22;
+    --petal-surface-2: #27222c;
+    --petal-line: #332d38;
+    --petal-ink: #f2edf0;
+    --petal-muted: #a39aa6;
+    --petal-accent: #f08a95;
+    --petal-accent-soft: #3a2429;
+    --petal-on-accent: #1f1a24;
+    --petal-success: #5cc196;
+    --petal-danger: #e8746b;
+    color-scheme: dark;
+}
+
+@theme inline {
+    --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+    --color-bg: var(--petal-bg);
+    --color-surface: var(--petal-surface);
+    --color-surface-2: var(--petal-surface-2);
+    --color-line: var(--petal-line);
+    --color-ink: var(--petal-ink);
+    --color-muted: var(--petal-muted);
+    --color-accent: var(--petal-accent);
+    --color-accent-soft: var(--petal-accent-soft);
+    --color-on-accent: var(--petal-on-accent);
+    --color-success: var(--petal-success);
+    --color-danger: var(--petal-danger);
+    --radius-petal: 14px;
+
+    --animate-tile-enter: tile-enter 250ms ease-out both;
+    --animate-tile-exit: tile-exit 250ms ease-in both;
+
+    @keyframes tile-enter {
+        from {
+            opacity: 0;
+            transform: scale(0.93);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+    @keyframes tile-exit {
+        from {
+            opacity: 1;
+            transform: scale(1);
+        }
+        to {
+            opacity: 0;
+            transform: scale(0.93);
+        }
+    }
+}
+
+@layer base {
+    body {
+        background: var(--color-bg);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+    }
+}

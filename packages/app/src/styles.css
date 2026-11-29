@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import '@petal/ui/tokens.css';
+
+/* Tailwind skips symlinked node_modules. */
+@source '../../ui/src';
+@source './';

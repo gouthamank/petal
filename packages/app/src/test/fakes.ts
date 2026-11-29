@@ -46,13 +46,27 @@ export function fakeApi(routes: Routes): Api {
 
 export const unauthorized = () => new ApiError(401, 'UNAUTHORIZED', 'Sign in required');
 
+export type AckHandler = (payload: never) => unknown;
+
 export class FakeSocket {
     handlers = new Map<string, Array<(payload: unknown) => void>>();
+    emitted: Array<[string, unknown]> = [];
+    acks: Record<string, AckHandler> = {};
     on(event: string, handler: (payload: unknown) => void) {
         this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
         return this;
     }
     close() {}
+    timeout() {
+        return this;
+    }
+    async emitWithAck(event: string, payload: unknown) {
+        this.emitted.push([event, payload]);
+        const handler = this.acks[event];
+        return handler
+            ? { ok: true, data: await handler(payload as never) }
+            : { ok: true, data: {} };
+    }
     fire(event: string, payload?: unknown) {
         for (const handler of this.handlers.get(event) ?? []) handler(payload);
     }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
     closestCenter,
@@ -22,6 +22,7 @@ import { cn, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger
 import { moveChannel } from '../../lib/channels';
 import { errorMessage } from '../../lib/errors';
 import { keys, membersQuery } from '../../lib/queries';
+import { isUnread, readsQuery } from '../../lib/reads';
 import { useServices } from '../../lib/services';
 import { flash } from '../../lib/status';
 import { CreateChannelDialog } from '../servers/dialogs/CreateChannelDialog';
@@ -48,6 +49,8 @@ export function ServerNav() {
     const { server, role, channels } = useServer();
     const me = useMe();
     const myMember = useQuery(membersQuery(api, server.id)).data?.find((m) => m.userId === me.id);
+    const reads = useQuery(readsQuery(api, server.id)).data;
+    const { channelId: activeId } = useParams({ strict: false });
     const [dialog, setDialog] = useState<DialogState>(null);
     const close = (open: boolean) => !open && setDialog(null);
     const manage = can(role, 'channel:manage');
@@ -141,6 +144,15 @@ export function ServerNav() {
             <ChannelRow
                 key={channel.id}
                 channel={channel}
+                unread={
+                    channel.id !== activeId &&
+                    isUnread(reads?.find((r) => r.channelId === channel.id))
+                }
+                mentions={
+                    channel.id === activeId
+                        ? 0
+                        : (reads?.find((r) => r.channelId === channel.id)?.mentionCount ?? 0)
+                }
                 sortable={manage}
                 onEdit={() => setDialog({ kind: 'edit-channel', channel })}
             />
@@ -222,10 +234,14 @@ export function ServerNav() {
 
 function ChannelRow({
     channel,
+    unread,
+    mentions,
     sortable,
     onEdit,
 }: {
     channel: Channel;
+    unread: boolean;
+    mentions: number;
     sortable: boolean;
     onEdit(): void;
 }) {
@@ -251,7 +267,23 @@ function ChannelRow({
                 activeProps={{ className: activeRowClass }}
             >
                 <span className="w-[1ch] text-accent">{channel.type === 'text' ? '#' : '♪'}</span>
-                <span className="flex-1 truncate">{channel.name}</span>
+                <span className={cn('flex-1 truncate', unread && 'font-bold text-fg')}>
+                    {channel.name}
+                </span>
+                {mentions > 0 ? (
+                    <span
+                        className="rounded-[3px] bg-accent px-[0.5ch] text-accent-ink"
+                        aria-label={`${mentions} unread mentions`}
+                    >
+                        @{mentions}
+                    </span>
+                ) : (
+                    unread && (
+                        <span className="text-accent" aria-label="unread">
+                            •
+                        </span>
+                    )
+                )}
                 {sortable && (
                     <span
                         role="button"

@@ -9,7 +9,15 @@ export { Field, type FieldProps } from './Field';
 export { IconButton, type IconButtonProps } from './IconButton';
 export { Input } from './Input';
 export { Kbd } from './Kbd';
-export { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './Menu';
+export {
+    Menu,
+    MenuContent,
+    MenuGrid,
+    MenuGridItem,
+    MenuItem,
+    MenuSeparator,
+    MenuTrigger,
+} from './Menu';
 export { nameColor } from './nameColor';
 export { Notice } from './Notice';
 export { PetalMark } from './PetalMark';

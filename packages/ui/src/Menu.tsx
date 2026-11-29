@@ -61,3 +61,43 @@ export function MenuItem({
 export function MenuSeparator() {
     return <DropdownMenu.Separator className="my-1 h-px bg-line" />;
 }
+
+export function MenuGrid({
+    children,
+    align = 'end',
+}: {
+    children: ReactNode;
+    align?: 'start' | 'center' | 'end';
+}) {
+    return (
+        <DropdownMenu.Portal>
+            <DropdownMenu.Content
+                align={align}
+                sideOffset={4}
+                className="z-50 grid grid-cols-4 gap-0.5 rounded-box border border-line bg-bg-2 p-1 data-[state=open]:animate-drop data-[state=closed]:animate-fade-out"
+            >
+                {children}
+            </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+    );
+}
+
+export function MenuGridItem({
+    children,
+    onSelect,
+    label,
+}: {
+    children: ReactNode;
+    onSelect(): void;
+    label: string;
+}) {
+    return (
+        <DropdownMenu.Item
+            onSelect={onSelect}
+            aria-label={label}
+            className="flex h-[2em] w-[3ch] cursor-default items-center justify-center rounded-[3px] outline-none select-none data-[highlighted]:bg-select"
+        >
+            {children}
+        </DropdownMenu.Item>
+    );
+}

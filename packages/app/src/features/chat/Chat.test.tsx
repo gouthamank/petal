@@ -1,0 +1,281 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { describe, vi } from 'vitest';
+import type { Channel, ChannelRead, Member, Message } from '@petal/protocol';
+import { Root } from '../../Root';
+import { createAppRouter } from '../../router';
+import { createServices } from '../../lib/services';
+import { ada, fakeApi, fakeAuth, platform, sockets } from '../../test/fakes';
+
+vi.mock('../../lib/socket', async () => (await import('../../test/fakes')).mockSocketModule());
+
+const general: Channel = {
+    id: 'c1',
+    serverId: 's1',
+    type: 'text',
+    name: 'general',
+    topic: null,
+    position: 0,
+};
+const random: Channel = {
+    id: 'c2',
+    serverId: 's1',
+    type: 'text',
+    name: 'random',
+    topic: null,
+    position: 1,
+};
+
+const member = (userId: string, name: string, nickname: string | null = null): Member => ({
+    userId,
+    name,
+    nickname,
+    role: 'member',
+    image: null,
+    joinedAt: '2026-01-01T00:00:00.000Z',
+});
+
+let seq = 0;
+const message = (
+    authorId: string,
+    authorName: string,
+    content: string,
+    at: string,
+    extra: Partial<Message> = {},
+): Message => ({
+    id: `0190000${String(seq++).padStart(5, '0')}`,
+    channelId: 'c1',
+    authorId,
+    authorName,
+    authorImage: null,
+    content,
+    replyTo: null,
+    mentions: [],
+    attachments: [],
+    reactions: [],
+    editedAt: null,
+    deletedAt: null,
+    createdAt: at,
+    ...extra,
+});
+
+function setup(history: Message[], reads: ChannelRead[] = []) {
+    const server = { id: 's1', name: 'Garden', icon: null, ownerId: 'olive' };
+    const api = fakeApi({
+        'GET /api/me': ada,
+        'GET /api/servers': [{ ...server, role: 'member' }],
+        'GET /api/servers/s1': { server, role: 'member', channels: [general, random] },
+        'GET /api/servers/s1/members': [
+            member('u1', 'Ada'),
+            member('olive', 'Olive Hart', 'Gardener'),
+        ],
+        'GET /api/servers/s1/reads': reads,
+        'GET /api/channels/c1/messages?limit=50': { messages: history, hasMore: false },
+    });
+    const services = createServices(platform, { api, auth: fakeAuth() });
+    const router = createAppRouter(
+        services,
+        createMemoryHistory({ initialEntries: ['/servers/s1/c1'] }),
+    );
+    render(<Root services={services} router={router} />);
+    return { router, socket: () => sockets.at(-1)! };
+}
+
+const log = () => screen.getByRole('log', { name: 'Messages in general' });
+
+it('renders history as grouped log lines with nicknames and a new divider', async () => {
+    const first = message('olive', 'Olive Hart', 'morning', '2026-11-28T09:00:00Z');
+    setup(
+        [
+            first,
+            message('olive', 'Olive Hart', 'tea is ready', '2026-11-28T09:01:00Z'),
+            message('olive', 'Olive Hart', 'anyone?', '2026-11-28T09:02:00Z'),
+        ],
+        [{ channelId: 'c1', lastReadId: first.id, lastMessageId: null, mentionCount: 0 }],
+    );
+    expect(await within(await screen.findByRole('log')).findByText('morning')).toBeInTheDocument();
+    expect(within(log()).getAllByText('Gardener')).toHaveLength(3);
+    expect(within(log()).getByText('new')).toBeInTheDocument();
+});
+
+it('sends a message optimistically and replaces it with the server copy', async () => {
+    const { socket } = setup([]);
+    await screen.findByRole('log');
+    let resolve!: (m: Message) => void;
+    socket().acks['message:send'] = () => new Promise<Message>((r) => (resolve = r));
+    await userEvent.type(
+        screen.getByRole('textbox', { name: 'Message general' }),
+        'hello **world**{Enter}',
+    );
+    const pending = await within(log()).findByText('world');
+    expect(pending.tagName).toBe('STRONG');
+    expect(socket().emitted.find(([e]) => e === 'message:send')?.[1]).toMatchObject({
+        channelId: 'c1',
+        content: 'hello **world**',
+    });
+    await act(async () =>
+        resolve(message('u1', 'Ada', 'hello **world**', new Date().toISOString())),
+    );
+    expect(await within(log()).findByText('world')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Message general' })).toHaveValue('');
+});
+
+it('offers slash commands and renders /me as an action', async () => {
+    const { socket } = setup([]);
+    await screen.findByRole('log');
+    socket().acks['message:send'] = (input: { content: string }) =>
+        message('u1', 'Ada', input.content, new Date().toISOString());
+    const box = screen.getByRole('textbox', { name: 'Message general' });
+    await userEvent.type(box, '/');
+    expect(screen.getByRole('listbox', { name: 'Commands' })).toHaveTextContent('/me <action>');
+    await userEvent.type(box, 'm{Tab}waves hello{Enter}');
+    expect(await within(log()).findByText(/waves hello/)).toBeInTheDocument();
+    expect(within(log()).getByText('*', { exact: false })).toBeInTheDocument();
+});
+
+it('shows live messages, typing and unread markers for other channels', async () => {
+    const { socket } = setup([]);
+    await screen.findByRole('log');
+    act(() => socket().fire('hello', { serverVersion: 'test' }));
+    act(() => socket().fire('typing', { channelId: 'c1', userId: 'olive', name: 'Olive Hart' }));
+    expect(await screen.findByText('Gardener is typing')).toBeInTheDocument();
+    act(() =>
+        socket().fire(
+            'message:created',
+            message('olive', 'Olive Hart', 'live one', new Date().toISOString()),
+        ),
+    );
+    expect(await within(log()).findByText('live one')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Gardener is typing')).not.toBeInTheDocument());
+
+    act(() =>
+        socket().fire(
+            'message:created',
+            message('olive', 'Olive Hart', 'over here', new Date().toISOString(), {
+                channelId: 'c2',
+            }),
+        ),
+    );
+    const randomLink = screen.getByRole('link', { name: /random/ });
+    expect(await within(randomLink).findByLabelText('unread')).toBeInTheDocument();
+});
+
+it('never renders raw html or javascript links from markdown', async () => {
+    setup([
+        message(
+            'olive',
+            'Olive Hart',
+            '<img src=x onerror=alert(1)> [click](javascript:alert(1)) [ok](https://example.com)',
+            '2026-11-28T09:00:00Z',
+        ),
+    ]);
+    await screen.findByRole('log');
+    expect(log().querySelector('img')).toBeNull();
+    expect(within(log()).getByRole('link', { name: 'ok' })).toHaveAttribute(
+        'href',
+        'https://example.com',
+    );
+    expect(within(log()).getByText('click').closest('a')?.getAttribute('href') ?? '').not.toMatch(
+        /javascript/i,
+    );
+});
+
+it('edits the last own message with the up arrow', async () => {
+    const mine = message('u1', 'Ada', 'tpyo', '2026-11-28T09:00:00Z');
+    const { socket } = setup([mine]);
+    await screen.findByRole('log');
+    socket().acks['message:edit'] = (input: { content: string }) => ({
+        ...mine,
+        content: input.content,
+        editedAt: new Date().toISOString(),
+    });
+    const box = screen.getByRole('textbox', { name: 'Message general' });
+    await userEvent.click(box);
+    await userEvent.keyboard('{ArrowUp}');
+    expect(box).toHaveValue('tpyo');
+    expect(screen.getByText('✎ editing message')).toBeInTheDocument();
+    await userEvent.clear(box);
+    await userEvent.type(box, 'typo{Enter}');
+    expect(socket().emitted.find(([e]) => e === 'message:edit')?.[1]).toEqual({
+        messageId: mine.id,
+        content: 'typo',
+    });
+    expect(await within(log()).findByText('(edited)')).toBeInTheDocument();
+});
+
+describe('mentions', () => {
+    it('completes @names from members and sends a mention token', async () => {
+        const { socket } = setup([]);
+        await screen.findByRole('log');
+        socket().acks['message:send'] = (input: { content: string }) =>
+            message('u1', 'Ada', input.content, new Date().toISOString(), { mentions: ['olive'] });
+        const box = screen.getByRole('textbox', { name: 'Message general' });
+        await userEvent.type(box, 'hey @gar');
+        expect(screen.getByRole('listbox', { name: 'Mention someone' })).toHaveTextContent(
+            '@Gardener',
+        );
+        await userEvent.keyboard('{Tab}');
+        expect(box).toHaveValue('hey @Gardener ');
+        await userEvent.type(box, 'look{Enter}');
+        expect(socket().emitted.find(([e]) => e === 'message:send')?.[1]).toMatchObject({
+            content: 'hey <@olive> look',
+        });
+        expect(await within(log()).findByText('@Gardener')).toBeInTheDocument();
+    });
+
+    it('highlights lines that mention me and counts mentions elsewhere', async () => {
+        const { socket } = setup([
+            message('olive', 'Olive Hart', '<@u1> look at this', '2026-11-28T09:00:00Z', {
+                mentions: ['u1'],
+            }),
+        ]);
+        await screen.findByRole('log');
+        const chip = within(log()).getByText('@Ada');
+        expect(chip.closest('[data-message-id]')).toHaveClass('bg-accent/10');
+
+        act(() =>
+            socket().fire(
+                'message:created',
+                message('olive', 'Olive Hart', 'over here <@u1>', new Date().toISOString(), {
+                    channelId: 'c2',
+                    mentions: ['u1'],
+                }),
+            ),
+        );
+        const randomLink = screen.getByRole('link', { name: /random/ });
+        expect(await within(randomLink).findByLabelText('1 unread mentions')).toHaveTextContent(
+            '@1',
+        );
+        expect(await screen.findByText('Gardener mentioned you in #random')).toBeInTheDocument();
+    });
+});
+
+describe('image viewer', () => {
+    const image = (id: string, name: string) => ({
+        id,
+        name,
+        size: 2048,
+        mime: 'image/png',
+        url: `/api/files/${name}`,
+    });
+
+    it('opens from a preview, steps through images and closes', async () => {
+        setup([
+            message('olive', 'Olive Hart', 'first', '2026-11-28T09:00:00Z', {
+                attachments: [image('a1', 'cover.png')],
+            }),
+            message('olive', 'Olive Hart', 'second', '2026-11-28T09:01:00Z', {
+                attachments: [image('a2', 'back.png')],
+            }),
+        ]);
+        await screen.findByRole('log');
+        await userEvent.click(screen.getByRole('button', { name: 'View cover.png' }));
+        const dialog = await screen.findByRole('dialog', { name: 'cover.png' });
+        expect(dialog).toHaveTextContent('1 / 2');
+        await userEvent.keyboard('{ArrowRight}');
+        expect(await screen.findByRole('dialog', { name: 'back.png' })).toHaveTextContent('2 / 2');
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+});

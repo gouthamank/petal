@@ -1,9 +1,10 @@
 import { Suspense, type ReactNode } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQueries, useSuspenseQuery } from '@tanstack/react-query';
 import { Avatar, cn } from '@petal/ui';
 import { openOverlay } from '../../lib/overlays';
 import { serversQuery } from '../../lib/queries';
+import { isUnread, readsQuery } from '../../lib/reads';
 import { useServices } from '../../lib/services';
 import { useMe } from '../shell/useMe';
 import { ServerNav } from './ServerNav';
@@ -26,6 +27,16 @@ export function NavPane() {
     const me = useMe();
     const servers = useSuspenseQuery(serversQuery(api)).data;
     const { serverId } = useParams({ strict: false });
+    const reads = useQueries({ queries: servers.map((s) => readsQuery(api, s.id)) });
+    const unread = new Set(
+        servers.filter((_, i) => reads[i]?.data?.some(isUnread)).map((s) => s.id),
+    );
+    const mentions = new Map(
+        servers.map((s, i) => [
+            s.id,
+            (reads[i]?.data ?? []).reduce((n, r) => n + r.mentionCount, 0),
+        ]),
+    );
 
     return (
         <nav
@@ -50,7 +61,29 @@ export function NavPane() {
                         className={cn(rowClass, s.id === serverId && activeRowClass)}
                     >
                         <span className="w-[1ch] text-accent">{s.id === serverId ? '▸' : ''}</span>
-                        <span className="truncate">{s.name}</span>
+                        <span
+                            className={cn(
+                                'truncate',
+                                unread.has(s.id) && s.id !== serverId && 'font-bold text-fg',
+                            )}
+                        >
+                            {s.name}
+                        </span>
+                        {s.id !== serverId && (mentions.get(s.id) ?? 0) > 0 ? (
+                            <span
+                                className="ml-auto rounded-[3px] bg-accent px-[0.5ch] text-accent-ink"
+                                aria-label={`${mentions.get(s.id)} unread mentions`}
+                            >
+                                @{mentions.get(s.id)}
+                            </span>
+                        ) : (
+                            unread.has(s.id) &&
+                            s.id !== serverId && (
+                                <span className="ml-auto text-accent" aria-label="unread">
+                                    •
+                                </span>
+                            )
+                        )}
                     </Link>
                 ))}
                 <button

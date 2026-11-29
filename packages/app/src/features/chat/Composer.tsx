@@ -1,0 +1,452 @@
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ClipboardEvent,
+    type KeyboardEvent,
+} from 'react';
+import type { Attachment, Channel, Member, MemberRole } from '@petal/protocol';
+import { cn, IconButton, Spinner } from '@petal/ui';
+import { errorMessage } from '../../lib/errors';
+import type { ChatMessage } from '../../lib/messages';
+import { decodeMentions, encodeMentions, memberLabel, mentionQuery } from '../../lib/mentions';
+import { useServices } from '../../lib/services';
+import type { PetalSocket } from '../../lib/socket';
+import { flash } from '../../lib/status';
+import { findCommand, matchCommands } from './commands';
+import { fileSize, plainText } from './format';
+
+const TYPING_INTERVAL_MS = 3000;
+
+interface Upload {
+    key: string;
+    file: File;
+    attachment?: Attachment;
+    error?: string;
+}
+
+export interface ComposerProps {
+    channel: Channel;
+    role: MemberRole;
+    meId: string;
+    members: Member[];
+    socket: PetalSocket | null;
+    replyTo: ChatMessage | null;
+    editing: ChatMessage | null;
+    displayName(userId: string | null, fallback: string): string;
+    onSend(content: string, attachmentIds: string[]): void;
+    onEditSave(message: ChatMessage, content: string): void;
+    onEditLast(): void;
+    onCancel(): void;
+    registerFileDrop(fn: (files: File[]) => void): void;
+}
+
+export function Composer({
+    channel,
+    role,
+    meId,
+    members,
+    socket,
+    replyTo,
+    editing,
+    displayName,
+    onSend,
+    onEditSave,
+    onEditLast,
+    onCancel,
+    registerFileDrop,
+}: ComposerProps) {
+    const services = useServices();
+    const [value, setValue] = useState('');
+    const [sel, setSel] = useState(0);
+    const [uploads, setUploads] = useState<Upload[]>([]);
+    const [caret, setCaret] = useState(0);
+    const [mentionSel, setMentionSel] = useState(0);
+    const [mentionDismissed, setMentionDismissed] = useState(false);
+    const input = useRef<HTMLTextAreaElement>(null);
+    const fileInput = useRef<HTMLInputElement>(null);
+    const lastTyping = useRef(0);
+    const pendingCaret = useRef<number | null>(null);
+    const matches = matchCommands(value);
+    const current = Math.min(sel, Math.max(0, matches.length - 1));
+    const uploading = uploads.some((u) => !u.attachment && !u.error);
+    const label = (id: string) => displayName(id, 'unknown');
+    const labelRef = useRef(label);
+    labelRef.current = label;
+    const mention = !matches.length && !mentionDismissed ? mentionQuery(value, caret) : null;
+    const q = mention?.query.toLowerCase() ?? '';
+    const mentionMatches = mention
+        ? members
+              .filter((m) => m.userId !== meId)
+              .filter(
+                  (m) =>
+                      memberLabel(m).toLowerCase().includes(q) || m.name.toLowerCase().includes(q),
+              )
+              .sort(
+                  (a, b) =>
+                      Number(!memberLabel(a).toLowerCase().startsWith(q)) -
+                      Number(!memberLabel(b).toLowerCase().startsWith(q)),
+              )
+              .slice(0, 8)
+        : [];
+    const currentMention = Math.min(mentionSel, Math.max(0, mentionMatches.length - 1));
+
+    const insertMention = (m: Member) => {
+        if (!mention) return;
+        const text = `${value.slice(0, mention.start)}@${memberLabel(m)} ${value.slice(caret)}`;
+        const at = mention.start + memberLabel(m).length + 2;
+        setValue(text);
+        setCaret(at);
+        setMentionSel(0);
+        pendingCaret.current = at;
+    };
+
+    useLayoutEffect(() => {
+        if (pendingCaret.current === null) return;
+        input.current?.setSelectionRange(pendingCaret.current, pendingCaret.current);
+        pendingCaret.current = null;
+    });
+
+    useEffect(() => {
+        if (editing) {
+            setValue(decodeMentions(editing.content ?? '', labelRef.current));
+            requestAnimationFrame(() => {
+                input.current?.focus();
+                input.current?.setSelectionRange(
+                    input.current.value.length,
+                    input.current.value.length,
+                );
+            });
+        }
+    }, [editing]);
+
+    useEffect(() => {
+        if (replyTo) input.current?.focus();
+    }, [replyTo]);
+
+    useEffect(() => {
+        const el = input.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = `${Math.min(el.scrollHeight, window.innerHeight * 0.4)}px`;
+    }, [value]);
+
+    const addFiles = (files: File[]) => {
+        for (const file of files) {
+            const key = `${file.name}-${file.size}-${Math.random()}`;
+            setUploads((u) => [...u, { key, file }]);
+            const form = new FormData();
+            form.append('file', file);
+            services.api
+                .post<Attachment>(`/api/channels/${channel.id}/attachments`, form)
+                .then((attachment) =>
+                    setUploads((u) => u.map((x) => (x.key === key ? { ...x, attachment } : x))),
+                )
+                .catch((err: unknown) =>
+                    setUploads((u) =>
+                        u.map((x) => (x.key === key ? { ...x, error: errorMessage(err) } : x)),
+                    ),
+                );
+        }
+    };
+
+    useEffect(() => {
+        registerFileDrop(addFiles);
+    });
+
+    const reset = () => {
+        setValue('');
+        setUploads([]);
+        setSel(0);
+    };
+
+    const submit = async () => {
+        const text = value.trim();
+        if (editing) {
+            const encoded = encodeMentions(text, members);
+            if (encoded && encoded !== editing.content) onEditSave(editing, encoded);
+            onCancel();
+            reset();
+            return;
+        }
+        const command = text.startsWith('/') ? findCommand(text) : null;
+        if (command) {
+            reset();
+            try {
+                await command.command.run({
+                    args: command.args,
+                    channel,
+                    role,
+                    services,
+                    socket,
+                    send: (content) => onSend(encodeMentions(content, members), []),
+                });
+            } catch (err) {
+                flash(errorMessage(err), 'error');
+            }
+            return;
+        }
+        if (
+            text.startsWith('/') &&
+            !text.startsWith('//') &&
+            text.split(/\s/)[0]!.length > 1 &&
+            !uploads.length
+        ) {
+            flash(`unknown command ${text.split(/\s/)[0]} · type / to see them`, 'error');
+            return;
+        }
+        const ids = uploads.flatMap((u) => (u.attachment ? [u.attachment.id] : []));
+        if (!text && !ids.length) return;
+        onSend(encodeMentions(text.startsWith('//') ? text.slice(1) : text, members), ids);
+        reset();
+    };
+
+    const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (mentionMatches.length) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const step = e.key === 'ArrowDown' ? 1 : mentionMatches.length - 1;
+                setMentionSel((currentMention + step) % mentionMatches.length);
+                return;
+            }
+            if (e.key === 'Tab' || e.key === 'Enter') {
+                e.preventDefault();
+                insertMention(mentionMatches[currentMention]!);
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                setMentionDismissed(true);
+                return;
+            }
+        }
+        if (matches.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault();
+            setSel((current + (e.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length);
+            return;
+        }
+        if (matches.length && (e.key === 'Tab' || (e.key === 'Enter' && !findCommand(value)))) {
+            e.preventDefault();
+            setValue(`${matches[current]!.name} `);
+            return;
+        }
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (!uploading) void submit();
+            return;
+        }
+        if (e.key === 'Escape') {
+            if (editing || replyTo) {
+                e.preventDefault();
+                onCancel();
+                if (editing) reset();
+            } else {
+                input.current?.blur();
+            }
+            return;
+        }
+        if (e.key === 'ArrowUp' && !value && !editing) {
+            e.preventDefault();
+            onEditLast();
+        }
+    };
+
+    const onChange = (next: string, at: number) => {
+        setValue(next);
+        setCaret(at);
+        setSel(0);
+        setMentionSel(0);
+        setMentionDismissed(false);
+        if (
+            next &&
+            !next.startsWith('/') &&
+            !editing &&
+            socket &&
+            Date.now() - lastTyping.current > TYPING_INTERVAL_MS
+        ) {
+            lastTyping.current = Date.now();
+            void socket.emitWithAck('typing', { channelId: channel.id });
+        }
+    };
+
+    const onPaste = (e: ClipboardEvent) => {
+        const files = Array.from(e.clipboardData.files);
+        if (files.length) {
+            e.preventDefault();
+            addFiles(files);
+        }
+    };
+
+    return (
+        <div className="relative px-[2ch] pb-2">
+            {matches.length > 0 && (
+                <ul
+                    role="listbox"
+                    aria-label="Commands"
+                    className="absolute right-[2ch] bottom-full left-[2ch] mb-1 animate-drop rounded-box border border-line bg-bg-2 py-1"
+                >
+                    {matches.map((c, i) => (
+                        <li
+                            key={c.name}
+                            role="option"
+                            aria-selected={i === current}
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                setValue(`${c.name} `);
+                                input.current?.focus();
+                            }}
+                            className={cn(
+                                'grid cursor-default grid-cols-[2ch_18ch_1fr] px-[1ch]',
+                                i === current && 'bg-select',
+                            )}
+                        >
+                            <span className="text-accent">{i === current ? '›' : ''}</span>
+                            <span className="text-accent">{c.usage}</span>
+                            <span className="truncate text-dim">{c.hint}</span>
+                        </li>
+                    ))}
+                    <li className="border-t border-line px-[1ch] pt-1 text-dim">
+                        ↑↓ choose · tab complete · enter run
+                    </li>
+                </ul>
+            )}
+            {mentionMatches.length > 0 && (
+                <ul
+                    role="listbox"
+                    aria-label="Mention someone"
+                    className="absolute right-[2ch] bottom-full left-[2ch] mb-1 animate-drop rounded-box border border-line bg-bg-2 py-1"
+                >
+                    {mentionMatches.map((m, i) => (
+                        <li
+                            key={m.userId}
+                            role="option"
+                            aria-selected={i === currentMention}
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                insertMention(m);
+                            }}
+                            className={cn(
+                                'flex cursor-default gap-[1ch] px-[1ch]',
+                                i === currentMention && 'bg-select',
+                            )}
+                        >
+                            <span className="w-[1ch] text-accent">
+                                {i === currentMention ? '›' : ''}
+                            </span>
+                            <span className="text-accent">@{memberLabel(m)}</span>
+                            {m.nickname && <span className="text-dim">{m.name}</span>}
+                        </li>
+                    ))}
+                    <li className="border-t border-line px-[1ch] pt-1 text-dim">
+                        ↑↓ choose · tab insert · esc dismiss
+                    </li>
+                </ul>
+            )}
+            {(replyTo || editing) && (
+                <div className="flex animate-fade-in gap-[1ch] px-[1ch] text-dim">
+                    {editing ? (
+                        <span className="text-accent">✎ editing message</span>
+                    ) : (
+                        <span className="min-w-0 truncate">
+                            <span className="text-accent">↪</span> replying to{' '}
+                            <span className="text-fg">
+                                {displayName(replyTo!.authorId, replyTo!.authorName)}
+                            </span>
+                            {replyTo!.content
+                                ? `: ${plainText(decodeMentions(replyTo!.content, label))}`
+                                : ''}
+                        </span>
+                    )}
+                    <span className="ml-auto shrink-0">esc cancel</span>
+                </div>
+            )}
+            {uploads.length > 0 && (
+                <div className="flex flex-wrap gap-[1ch] px-[1ch] pb-1">
+                    {uploads.map((u) => (
+                        <span
+                            key={u.key}
+                            className={cn(
+                                'inline-flex max-w-[40ch] animate-slide-in gap-[1ch] rounded-[4px] border px-[1ch]',
+                                u.error ? 'border-err/60 text-err' : 'border-line text-dim',
+                            )}
+                        >
+                            {u.attachment ? (
+                                <span className="text-accent">▣</span>
+                            ) : u.error ? (
+                                '✗'
+                            ) : (
+                                <Spinner />
+                            )}
+                            <span className="truncate">{u.file.name}</span>
+                            <span>{u.error ?? fileSize(u.file.size)}</span>
+                            <button
+                                type="button"
+                                aria-label={`Remove ${u.file.name}`}
+                                onClick={() => {
+                                    setUploads((list) => list.filter((x) => x.key !== u.key));
+                                    if (u.attachment) {
+                                        services.api
+                                            .delete(`/api/attachments/${u.attachment.id}`)
+                                            .catch(() => {});
+                                    }
+                                }}
+                                className="hover:text-fg"
+                            >
+                                ×
+                            </button>
+                        </span>
+                    ))}
+                </div>
+            )}
+            <div
+                className={cn(
+                    'flex items-start gap-[1ch] rounded-box border px-[1ch] py-1.5 transition-colors focus-within:border-accent',
+                    editing ? 'border-accent' : 'border-line',
+                )}
+            >
+                <span className="font-bold text-accent">{editing ? '✎' : '›'}</span>
+                <textarea
+                    ref={input}
+                    rows={1}
+                    value={value}
+                    aria-label={`Message ${channel.name}`}
+                    placeholder={`message #${channel.name}`}
+                    onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
+                    onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+                    onKeyDown={onKeyDown}
+                    onPaste={onPaste}
+                    className="min-h-[1.55em] flex-1 resize-none bg-transparent caret-accent outline-none placeholder:text-dim"
+                />
+                <IconButton label="Attach files" onClick={() => fileInput.current?.click()}>
+                    + file
+                </IconButton>
+                <input
+                    ref={fileInput}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                        addFiles(Array.from(e.target.files ?? []));
+                        e.target.value = '';
+                    }}
+                />
+            </div>
+            <div className="flex justify-between px-[0.5ch] pt-1 text-dim">
+                <span>
+                    <span className="text-fg">/</span> commands · <span className="text-fg">↑</span>{' '}
+                    edit last · <span className="text-fg">shift+enter</span> newline
+                </span>
+                <span>
+                    {uploading ? (
+                        'uploading…'
+                    ) : (
+                        <>
+                            <span className="text-fg">?</span> keys
+                        </>
+                    )}
+                </span>
+            </div>
+        </div>
+    );
+}

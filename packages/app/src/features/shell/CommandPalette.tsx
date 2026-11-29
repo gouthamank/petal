@@ -18,7 +18,7 @@ export function CommandPalette() {
     const { api, queryClient } = useServices();
     const navigate = useNavigate();
     const open = overlay.use() === 'palette';
-    const servers = useQuery(serversQuery(api)).data ?? [];
+    const servers = useQuery(serversQuery(api)).data;
     const [query, setQuery] = useState('');
     const [sel, setSel] = useState(0);
 
@@ -61,7 +61,7 @@ export function CommandPalette() {
                 run: () => openOverlay('join-server'),
             },
         ];
-        for (const s of servers as ServerSummary[]) {
+        for (const s of (servers ?? []) as ServerSummary[]) {
             list.push({
                 key: `s:${s.id}`,
                 label: s.name,

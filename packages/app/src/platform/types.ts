@@ -12,5 +12,6 @@ export interface Platform {
     auth: { mode: 'cookie' } | { mode: 'bearer'; store: SecureStore };
     router: 'browser' | 'hash';
     openExternal(url: string): void;
+    shakeWindow?(): void;
     onDeepLink?(listener: (url: string) => void): () => void;
 }

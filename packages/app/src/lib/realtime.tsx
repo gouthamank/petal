@@ -2,6 +2,10 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useRouter } from '@tanstack/react-router';
 import type { Member, ServerDetail, ServerSummary } from '@petal/protocol';
 import { sortChannels, upsertBy } from './channels';
+import { addSystemLine, noteNudge } from './ephemeral';
+import { markDeleted, setReactions, upsertMessage } from './messages';
+import { noteMessage, serverIdForChannel } from './reads';
+import { clearTyping, noteTyping } from './typing';
 import { keys } from './queries';
 import { useServices } from './services';
 import { createSocket, type PetalSocket } from './socket';
@@ -39,6 +43,16 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             qc.setQueryData<ServerSummary[]>(keys.servers, (list) => (list ? fn(list) : list));
         const params = () =>
             router.state.matches.at(-1)?.params as { serverId?: string; channelId?: string };
+
+        const memberName = (channelId: string, userId: string, fallback: string) => {
+            const serverId = serverIdForChannel(qc, channelId);
+            const member = serverId
+                ? qc
+                      .getQueryData<Member[]>(keys.members(serverId))
+                      ?.find((m) => m.userId === userId)
+                : undefined;
+            return member?.nickname ?? member?.name ?? fallback;
+        };
 
         socket.on('hello', () => {
             if (connectedOnce) void qc.invalidateQueries();
@@ -109,10 +123,51 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             ),
         );
 
+        socket.on('message:created', (message) => {
+            upsertMessage(qc, message);
+            const mine = message.authorId === meId;
+            const mentionsMe = !mine && message.mentions.includes(meId);
+            noteMessage(qc, message.channelId, message.id, mine, mentionsMe);
+            if (message.authorId) clearTyping(message.channelId, message.authorId);
+            if (mentionsMe && params().channelId !== message.channelId) {
+                const serverId = serverIdForChannel(qc, message.channelId);
+                const channel = serverId
+                    ? qc
+                          .getQueryData<ServerDetail>(keys.server(serverId))
+                          ?.channels.find((c) => c.id === message.channelId)
+                    : undefined;
+                const who = message.authorId
+                    ? memberName(message.channelId, message.authorId, message.authorName)
+                    : message.authorName;
+                flash(`${who} mentioned you${channel ? ` in #${channel.name}` : ''}`);
+            }
+        });
+        socket.on('message:updated', (message) => upsertMessage(qc, message));
+        socket.on('message:deleted', ({ channelId, messageId }) =>
+            markDeleted(qc, channelId, messageId),
+        );
+        socket.on('reaction:updated', ({ channelId, messageId, reactions }) =>
+            setReactions(qc, channelId, messageId, reactions),
+        );
+
+        socket.on('typing', ({ channelId, userId, name }) => {
+            if (userId !== meId) noteTyping(channelId, userId, memberName(channelId, userId, name));
+        });
+        socket.on('nudge', ({ channelId, userId, name: rawName }) => {
+            const name = memberName(channelId, userId, rawName);
+            addSystemLine(channelId, `${name} sent a nudge`);
+            if (params().channelId === channelId) {
+                noteNudge(channelId);
+                platform.shakeWindow?.();
+            } else if (serverIdForChannel(qc, channelId)) {
+                flash(`${name} nudged you`);
+            }
+        });
+
         return () => {
             socket.close();
         };
-    }, [platform.serverUrl, tokens, qc, router, meId]);
+    }, [platform, tokens, qc, router, meId]);
 
     return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;
 }

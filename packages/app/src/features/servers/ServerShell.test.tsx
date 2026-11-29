@@ -48,6 +48,8 @@ function setup(role: MemberRole) {
             member('owner', 'Olive', 'owner'),
             member('u1', 'Ada', role),
         ],
+        'GET /api/servers/s1/reads': [],
+        'GET /api/channels/c1/messages?limit=50': { messages: [], hasMore: false },
     });
     const services = createServices(platform, { api, auth: fakeAuth() });
     const router = createAppRouter(

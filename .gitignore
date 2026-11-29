@@ -10,3 +10,6 @@ packages/app/public/denoise-worklet.js
 .DS_Store
 .playwright-mcp/
 storage/
+.env.prod
+test-results/
+playwright-report/

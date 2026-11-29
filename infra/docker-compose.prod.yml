@@ -1,0 +1,78 @@
+name: petal
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: petal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: petal
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U petal']
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  server:
+    image: ${PETAL_IMAGE_PREFIX:-ghcr.io/gouthamank/petal}-server:${PETAL_VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+    env_file: .env.prod
+    environment:
+      DATABASE_URL: postgres://petal:${POSTGRES_PASSWORD}@postgres:5432/petal
+      STORAGE_DIR: /app/storage
+    volumes:
+      - storage:/app/storage
+    ports:
+      # One WebRtcServer per worker listens on RTC_PORT + i; keep this range in sync with RTC_WORKERS.
+      - '40000-40003:40000-40003/udp'
+      - '40000-40003:40000-40003/tcp'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    image: ${PETAL_IMAGE_PREFIX:-ghcr.io/gouthamank/petal}-web:${PETAL_VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    environment:
+      PETAL_DOMAIN: ${PETAL_DOMAIN:?set PETAL_DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  coturn:
+    image: coturn/coturn:4.6
+    profiles: [turn]
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:-}
+      - --realm=${PETAL_DOMAIN}
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  storage:
+  caddy_data:
+  caddy_config:

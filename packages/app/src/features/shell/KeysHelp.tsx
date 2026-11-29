@@ -5,6 +5,9 @@ import { prefs } from '../../lib/prefs';
 const base: Array<[string, string]> = [
     ['ctrl+k', 'jump to a server, channel or setting'],
     ['alt+↑ / alt+↓', 'previous / next channel'],
+    ['ctrl+shift+m', 'mute / unmute in a call'],
+    ['ctrl+shift+d', 'deafen / undeafen'],
+    ['ctrl+shift+i', 'webrtc inspector'],
     ['?', 'this help'],
     ['esc', 'close dialogs and menus'],
 ];

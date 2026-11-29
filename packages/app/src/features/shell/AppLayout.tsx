@@ -4,6 +4,8 @@ import { closeOverlay, overlay } from '../../lib/overlays';
 import { RealtimeProvider } from '../../lib/realtime';
 import { useServices } from '../../lib/services';
 import { NavPane } from '../nav/NavPane';
+import { CallBar } from '../voice/CallBar';
+import { RemoteAudio } from '../voice/RemoteAudio';
 import { CreateServerDialog } from '../servers/dialogs/CreateServerDialog';
 import { CommandPalette } from './CommandPalette';
 import { KeysHelp } from './KeysHelp';
@@ -45,8 +47,10 @@ export function AppLayout() {
                             <Outlet />
                         </div>
                     </div>
+                    <CallBar />
                     <StatusLine />
                 </div>
+                <RemoteAudio />
                 <Shortcuts />
                 <CommandPalette />
                 <KeysHelp />

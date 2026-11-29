@@ -5,10 +5,23 @@ export interface Prefs {
     density: 'cozy' | 'compact';
     font: 'bundled' | 'system';
     vimKeys: boolean;
+    micId: string | null;
+    cameraId: string | null;
+    speakerId: string | null;
+    noiseSuppression: boolean;
 }
 
 const KEY = 'petal.prefs';
-const defaults: Prefs = { theme: 'system', density: 'cozy', font: 'bundled', vimKeys: false };
+const defaults: Prefs = {
+    theme: 'system',
+    density: 'cozy',
+    font: 'bundled',
+    vimKeys: false,
+    micId: null,
+    cameraId: null,
+    speakerId: null,
+    noiseSuppression: true,
+};
 
 function load(): Prefs {
     try {

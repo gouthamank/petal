@@ -1,0 +1,208 @@
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { TransportStats } from '@petal/protocol';
+import { cn, IconButton, nameColor } from '@petal/ui';
+import { membersQuery } from '../../lib/queries';
+import { useServices } from '../../lib/services';
+import { currentSession, voiceSocket } from '../../voice/controller';
+import {
+    formatKbps,
+    inspector,
+    sampleInspector,
+    sparkline,
+    type StreamStats,
+} from '../../voice/stats';
+import { signalingLog, voice } from '../../voice/store';
+import { inspectorOpen } from '../../voice/ui';
+import { time } from '../chat/format';
+
+const SAMPLE_MS = 1000;
+
+function useSampler() {
+    useEffect(() => {
+        let alive = true;
+        let server: TransportStats[] = [];
+        let tick = 0;
+        const run = async () => {
+            const session = currentSession();
+            const socket = voiceSocket();
+            if (!session || !alive) return;
+            if (tick++ % 2 === 0 && socket) {
+                const res = await socket.emitWithAck('voice:stats', {}).catch(() => null);
+                if (res?.ok) server = res.data;
+            }
+            const snapshot = await sampleInspector(session, server);
+            if (alive) inspector.set(snapshot);
+        };
+        void run();
+        const t = setInterval(() => void run(), SAMPLE_MS);
+        return () => {
+            alive = false;
+            clearInterval(t);
+        };
+    }, []);
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+    return (
+        <section className="mb-3">
+            <h3 className="text-dim">── {title}</h3>
+            <div className="px-[1ch]">{children}</div>
+        </section>
+    );
+}
+
+function Stream({ s, who }: { s: StreamStats; who?: string }) {
+    return (
+        <div className="mb-1">
+            <div className="flex gap-[1ch]">
+                {who && <span className={cn('truncate', nameColor(s.userId ?? ''))}>{who}</span>}
+                <span className="text-accent">{s.label}</span>
+                <span className="text-dim">{s.codec}</span>
+                <span className="ml-auto">
+                    {s.paused ? <span className="text-warn">paused</span> : formatKbps(s.kbps)}
+                </span>
+            </div>
+            <div className="flex gap-[1ch] text-dim">
+                <span className={s.kind === 'audio' ? 'text-cyan' : 'text-magenta'}>
+                    {sparkline(s.history)}
+                </span>
+                <span className="truncate">{s.detail}</span>
+            </div>
+        </div>
+    );
+}
+
+export function Inspector() {
+    useSampler();
+    const { api } = useServices();
+    const snap = inspector.use();
+    const log = signalingLog.use();
+    const v = voice.use();
+    const members =
+        useQuery({ ...membersQuery(api, v.serverId ?? ''), enabled: !!v.serverId }).data ?? [];
+    const name = (id?: string) => {
+        const m = members.find((x) => x.userId === id);
+        return m?.nickname ?? m?.name ?? id?.slice(0, 6) ?? '?';
+    };
+
+    return (
+        <aside
+            aria-label="WebRTC inspector"
+            className="flex w-[52ch] shrink-0 animate-slide-in flex-col overflow-hidden border-l border-line"
+        >
+            <div className="flex items-center justify-between border-b border-line px-[1ch] py-1">
+                <span>
+                    <span className="text-accent">⌁</span> webrtc inspector
+                </span>
+                <IconButton label="Close inspector" onClick={() => inspectorOpen.set(false)}>
+                    esc
+                </IconButton>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto py-2">
+                {!snap ? (
+                    <p className="px-[1ch] text-dim">
+                        join a voice channel to see live transport stats.
+                    </p>
+                ) : (
+                    <>
+                        <Section title="device">
+                            {snap.device ? (
+                                <span>
+                                    {snap.device.handler} · audio {snap.device.audio ? '✓' : '✗'} ·
+                                    video {snap.device.video ? '✓' : '✗'}
+                                </span>
+                            ) : (
+                                <span className="text-dim">not loaded</span>
+                            )}
+                        </Section>
+                        <Section title="transports">
+                            {snap.transports.map((t) => {
+                                const server = snap.server.find((s) => s.direction === t.direction);
+                                return (
+                                    <div key={t.direction} className="mb-1">
+                                        <div className="flex gap-[1ch]">
+                                            <span className="w-[5ch] text-accent">
+                                                {t.direction}
+                                            </span>
+                                            <span
+                                                className={
+                                                    t.state === 'connected'
+                                                        ? 'text-ok'
+                                                        : 'text-warn'
+                                                }
+                                            >
+                                                {t.state}
+                                            </span>
+                                            {server && (
+                                                <span className="text-dim">
+                                                    · ice {server.iceState} · dtls{' '}
+                                                    {server.dtlsState}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {t.pair && (
+                                            <div className="truncate text-dim">
+                                                {t.pair.protocol} {t.pair.local} ⇄ {t.pair.remote} ·{' '}
+                                                {t.pair.type}
+                                                {t.pair.rttMs !== null &&
+                                                    ` · rtt ${t.pair.rttMs} ms`}
+                                            </div>
+                                        )}
+                                        {server && (
+                                            <div className="text-dim">
+                                                server sees ↑{' '}
+                                                {formatKbps(Math.round(server.recvBitrate / 1000))}{' '}
+                                                ↓{' '}
+                                                {formatKbps(Math.round(server.sendBitrate / 1000))}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </Section>
+                        <Section title={`producers ${snap.producers.length}`}>
+                            {snap.producers.length ? (
+                                snap.producers.map((s) => <Stream key={s.key} s={s} />)
+                            ) : (
+                                <span className="text-dim">none</span>
+                            )}
+                        </Section>
+                        <Section title={`consumers ${snap.consumers.length}`}>
+                            {snap.consumers.length ? (
+                                snap.consumers.map((s) => (
+                                    <Stream key={s.key} s={s} who={name(s.userId)} />
+                                ))
+                            ) : (
+                                <span className="text-dim">none</span>
+                            )}
+                        </Section>
+                    </>
+                )}
+                <Section title={`signaling ${log.length}`}>
+                    <div className="flex flex-col">
+                        {log.slice(-60).map((l) => (
+                            <div key={l.id} className={cn('truncate', l.error && 'text-err')}>
+                                <span className="text-dim">
+                                    {time(new Date(l.at).toISOString())}
+                                </span>{' '}
+                                <span
+                                    className={
+                                        l.dir === '→'
+                                            ? 'text-warn'
+                                            : l.dir === '←'
+                                              ? 'text-cyan'
+                                              : 'text-magenta'
+                                    }
+                                >
+                                    {l.dir}
+                                </span>{' '}
+                                <span>{l.event}</span> <span className="text-dim">{l.detail}</span>
+                            </div>
+                        ))}
+                    </div>
+                </Section>
+            </div>
+        </aside>
+    );
+}

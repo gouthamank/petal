@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { openOverlay, overlay } from '../../lib/overlays';
 import { prefs } from '../../lib/prefs';
+import { toggleDeafen, toggleMute } from '../../voice/controller';
+import { toggleInspector } from '../../voice/ui';
 import { useChannelNav } from './useChannelNav';
 
 export const isTyping = (el: Element | null) =>
@@ -21,6 +23,22 @@ export function useShortcuts() {
                 e.preventDefault();
                 openOverlay(overlay.get() === 'palette' ? null : 'palette');
                 return;
+            }
+            if (mod && e.shiftKey) {
+                const key = e.key.toLowerCase();
+                const action =
+                    key === 'm'
+                        ? toggleMute
+                        : key === 'd'
+                          ? toggleDeafen
+                          : key === 'i'
+                            ? toggleInspector
+                            : null;
+                if (action) {
+                    e.preventDefault();
+                    void action();
+                    return;
+                }
             }
             if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
                 e.preventDefault();

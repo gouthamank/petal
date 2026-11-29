@@ -6,6 +6,8 @@ import { addSystemLine, noteNudge } from './ephemeral';
 import { markDeleted, setReactions, upsertMessage } from './messages';
 import { noteMessage, serverIdForChannel } from './reads';
 import { clearTyping, noteTyping } from './typing';
+import { endVoice, voiceDisconnected, voiceReconnected } from '../voice/controller';
+import { participants, setParticipants } from '../voice/store';
 import { keys } from './queries';
 import { useServices } from './services';
 import { createSocket, type PetalSocket } from './socket';
@@ -55,11 +57,22 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         };
 
         socket.on('hello', () => {
-            if (connectedOnce) void qc.invalidateQueries();
+            participants.set({});
+            if (connectedOnce) {
+                void qc.invalidateQueries();
+                void voiceReconnected(socket);
+            }
             connectedOnce = true;
             setState('online');
         });
-        socket.on('disconnect', () => setState('offline'));
+        socket.on('disconnect', () => {
+            setState('offline');
+            voiceDisconnected();
+        });
+        socket.on('voice:participants', ({ channelId, participants: list }) =>
+            setParticipants(channelId, list),
+        );
+        socket.on('voice:ended', ({ reason }) => void endVoice(reason));
         socket.on('connect_error', () => setState('offline'));
 
         socket.on('server:joined', (summary) =>

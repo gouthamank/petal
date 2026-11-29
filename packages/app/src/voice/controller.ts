@@ -1,0 +1,124 @@
+import { prefs } from '../lib/prefs';
+import type { PetalSocket } from '../lib/socket';
+import { flash } from '../lib/status';
+import { VoiceSession, type SessionOptions } from './session';
+import { idleVoice, logSignal, patchVoice, voice } from './store';
+
+let session: VoiceSession | null = null;
+let socketRef: PetalSocket | null = null;
+let sessionOptions: Omit<SessionOptions, 'noiseSuppression' | 'micId' | 'cameraId'> = {};
+
+export const currentSession = () => session;
+
+export function configureVoice(options: typeof sessionOptions) {
+    sessionOptions = options;
+}
+
+const errorText = (err: unknown) =>
+    (err instanceof Error ? err.message : String(err)).toLowerCase();
+
+export async function joinVoice(socket: PetalSocket, channelId: string, serverId: string) {
+    if (voice.get().channelId === channelId && voice.get().status === 'connected') return;
+    await leaveVoice();
+    socketRef = socket;
+    const p = prefs.get();
+    const s = new VoiceSession(socket, {
+        ...sessionOptions,
+        noiseSuppression: p.noiseSuppression,
+        micId: p.micId,
+        cameraId: p.cameraId,
+    });
+    session = s;
+    try {
+        await s.join(channelId, serverId);
+    } catch (err) {
+        if (session === s) {
+            await s.leave(false);
+            session = null;
+            patchVoice({ ...idleVoice, status: 'error', error: errorText(err) });
+            flash(`could not join voice: ${errorText(err)}`, 'error');
+        }
+    }
+}
+
+export async function leaveVoice() {
+    const s = session;
+    session = null;
+    if (s) await s.leave();
+    patchVoice(idleVoice);
+}
+
+export async function endVoice(reason: string) {
+    const s = session;
+    session = null;
+    if (s) await s.leave(false);
+    patchVoice(idleVoice);
+    flash(
+        reason === 'moved' ? 'voice moved to another window' : 'you were disconnected from voice',
+        'error',
+    );
+}
+
+export function voiceDisconnected() {
+    if (voice.get().status === 'connected') {
+        patchVoice({ status: 'reconnecting' });
+        logSignal('·', 'socket', 'disconnected, will rejoin', true);
+    }
+}
+
+export async function voiceReconnected(socket: PetalSocket) {
+    const { status, channelId, serverId, muted, deafened } = voice.get();
+    if (status !== 'reconnecting' || !channelId || !serverId) return;
+    const old = session;
+    session = null;
+    await old?.leave(false);
+    await joinVoice(socket, channelId, serverId);
+    if (session && (muted || deafened)) {
+        await run(() => session!.setDeafened(deafened));
+        await run(() => session!.setMuted(muted));
+    }
+}
+
+async function run(fn: () => Promise<void>) {
+    try {
+        await fn();
+    } catch (err) {
+        flash(errorText(err), 'error');
+    }
+}
+
+export const toggleMute = () => run(async () => session?.setMuted(!voice.get().muted));
+
+export const toggleDeafen = () =>
+    run(async () => {
+        if (!session) return;
+        const next = !voice.get().deafened;
+        await session.setDeafened(next);
+        if (!next && voice.get().muted) await session.setMuted(false);
+    });
+
+export const toggleCamera = () =>
+    run(async () => {
+        if (!session) return;
+        if (voice.get().local.camera) await session.disableCamera();
+        else await session.enableCamera(prefs.get().cameraId);
+    });
+
+export const toggleScreen = () =>
+    run(async () => {
+        if (!session) return;
+        if (voice.get().local.screen) await session.stopScreen();
+        else await session.startScreen();
+    });
+
+export const switchMic = (deviceId: string | null) => run(async () => session?.switchMic(deviceId));
+
+export const switchCamera = (deviceId: string | null) =>
+    run(async () => {
+        if (session && voice.get().local.camera) await session.enableCamera(deviceId);
+    });
+
+export const preferWidth = (consumerId: string, width: number) =>
+    void session?.setPreferredWidth(consumerId, width);
+
+export const voiceSocket = () => socketRef;

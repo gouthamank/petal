@@ -1,0 +1,390 @@
+import { Device, types } from 'mediasoup-client';
+import {
+    layerForWidth,
+    type Ack,
+    type ClientEventAck,
+    type ClientEventInput,
+    type ClientEventName,
+    type ConsumerOptionsDto,
+    type MediaSource,
+    type RemoteProducer,
+} from '@petal/protocol';
+import { createDenoisedStream, type DenoisedStream } from '../audio/denoiseAudio';
+import type { PetalSocket } from '../lib/socket';
+import { idleVoice, logSignal, patchVoice, voice } from './store';
+
+export interface MediaProvider {
+    getUserMedia(constraints: MediaStreamConstraints): Promise<MediaStream>;
+    getDisplayMedia(constraints: DisplayMediaStreamOptions): Promise<MediaStream>;
+}
+
+export interface SessionOptions {
+    media?: MediaProvider;
+    createDevice?: () => Promise<Device>;
+    noiseSuppression?: boolean;
+    micId?: string | null;
+    cameraId?: string | null;
+}
+
+const CAMERA_ENCODINGS: types.RtpEncodingParameters[] = [
+    { rid: 'r0', maxBitrate: 150_000, scaleResolutionDownBy: 4 },
+    { rid: 'r1', maxBitrate: 450_000, scaleResolutionDownBy: 2 },
+    { rid: 'r2', maxBitrate: 1_200_000, scaleResolutionDownBy: 1 },
+];
+
+interface ConsumerEntry {
+    consumer: types.Consumer;
+    userId: string;
+    source: MediaSource;
+    layer?: number;
+}
+
+export class VoiceSession {
+    device?: Device;
+    send?: types.Transport;
+    recv?: types.Transport;
+    readonly producers = new Map<MediaSource, types.Producer>();
+    readonly consumers = new Map<string, ConsumerEntry>();
+    private denoised?: DenoisedStream;
+    private rawMic?: MediaStreamTrack;
+    private offs: Array<() => void> = [];
+    private closed = false;
+    private readonly media: MediaProvider;
+
+    constructor(
+        private readonly socket: PetalSocket,
+        private readonly opts: SessionOptions = {},
+    ) {
+        this.media = opts.media ?? {
+            getUserMedia: (c) => navigator.mediaDevices.getUserMedia(c),
+            getDisplayMedia: (c) => navigator.mediaDevices.getDisplayMedia(c),
+        };
+    }
+
+    private async request<E extends ClientEventName>(
+        event: E,
+        input: ClientEventInput<E>,
+    ): Promise<ClientEventAck<E>> {
+        logSignal('→', event, input);
+        // Socket.io's typings can't follow the generic event name, so the ack is cast back to its known shape.
+        const timed = this.socket.timeout(15_000);
+        const emit = timed.emitWithAck as unknown as (
+            event: string,
+            input: unknown,
+        ) => Promise<Ack<ClientEventAck<E>>>;
+        const res = await emit.call(timed, event, input);
+        if (!res.ok) {
+            logSignal('←', event, res.error.message, true);
+            throw new Error(res.error.message);
+        }
+        logSignal('←', event, res.data);
+        return res.data;
+    }
+
+    private listen<
+        E extends
+            | 'voice:producer:new'
+            | 'voice:producer:closed'
+            | 'voice:producer:paused'
+            | 'voice:consumer:closed'
+            | 'voice:speakers',
+    >(event: E, handler: (payload: never) => void) {
+        const wrapped = (payload: unknown) => {
+            logSignal('←', event, payload);
+            handler(payload as never);
+        };
+        this.socket.on(event, wrapped as never);
+        this.offs.push(() => this.socket.off(event, wrapped as never));
+    }
+
+    async join(channelId: string, serverId: string) {
+        patchVoice({ ...idleVoice, status: 'joining', channelId, serverId });
+        const ack = await this.request('voice:join', { channelId });
+        this.device = await (this.opts.createDevice ?? (() => Device.factory()))();
+        await this.device.load({
+            routerRtpCapabilities: ack.routerRtpCapabilities as unknown as types.RtpCapabilities,
+        });
+        logSignal('·', 'device.load', {
+            handler: this.device.handlerName,
+            audio: this.device.canProduce('audio'),
+            video: this.device.canProduce('video'),
+        });
+
+        this.listen('voice:producer:new', (p: RemoteProducer) => void this.consume(p));
+        this.listen('voice:consumer:closed', ({ consumerId }: { consumerId: string }) =>
+            this.dropConsumer(consumerId),
+        );
+        this.listen('voice:producer:closed', ({ producerId }: { producerId: string }) => {
+            for (const [id, entry] of this.consumers)
+                if (entry.consumer.producerId === producerId) this.dropConsumer(id);
+        });
+        this.listen(
+            'voice:producer:paused',
+            ({ producerId, paused }: { producerId: string; paused: boolean }) => {
+                for (const entry of this.consumers.values()) {
+                    if (entry.consumer.producerId === producerId) this.setRemote(entry, { paused });
+                }
+            },
+        );
+        this.listen(
+            'voice:speakers',
+            ({ speakers }: { speakers: Array<{ userId: string; volume: number }> }) =>
+                patchVoice({
+                    speaking: Object.fromEntries(speakers.map((s) => [s.userId, s.volume])),
+                }),
+        );
+
+        this.send = await this.createTransport('send');
+        this.recv = await this.createTransport('recv');
+        patchVoice({ status: 'connected' });
+        await Promise.all(ack.producers.map((p) => this.consume(p)));
+        try {
+            await this.startMic();
+        } catch (err) {
+            logSignal('·', 'getUserMedia', (err as Error).message, true);
+            patchVoice({ error: 'microphone unavailable, you can still listen' });
+        }
+    }
+
+    private async createTransport(direction: 'send' | 'recv') {
+        const opts = await this.request('voice:transport:create', { direction });
+        const transport =
+            direction === 'send'
+                ? this.device!.createSendTransport(opts as unknown as types.TransportOptions)
+                : this.device!.createRecvTransport(opts as unknown as types.TransportOptions);
+        transport.on('connect', ({ dtlsParameters }, done, fail) => {
+            this.request('voice:transport:connect', {
+                transportId: transport.id,
+                dtlsParameters: dtlsParameters as unknown as Record<string, unknown>,
+            }).then(() => done(), fail);
+        });
+        if (direction === 'send') {
+            transport.on('produce', ({ kind, rtpParameters, appData }, done, fail) => {
+                this.request('voice:produce', {
+                    transportId: transport.id,
+                    kind,
+                    rtpParameters: rtpParameters as unknown as Record<string, unknown>,
+                    source: appData.source as MediaSource,
+                }).then(({ producerId }) => done({ id: producerId }), fail);
+            });
+        }
+        transport.on('connectionstatechange', (state) =>
+            logSignal('·', `${direction}.connectionState`, state),
+        );
+        return transport;
+    }
+
+    private async consume(p: RemoteProducer) {
+        if (!this.recv || !this.device) return;
+        const opts: ConsumerOptionsDto = await this.request('voice:consume', {
+            producerId: p.producerId,
+            rtpCapabilities: this.device.recvRtpCapabilities as unknown as Record<string, unknown>,
+        });
+        const consumer = await this.recv.consume({
+            id: opts.id,
+            producerId: opts.producerId,
+            kind: opts.kind,
+            rtpParameters: opts.rtpParameters as unknown as types.RtpParameters,
+        });
+        const entry: ConsumerEntry = { consumer, userId: opts.userId, source: opts.source };
+        this.consumers.set(consumer.id, entry);
+        this.setRemote(entry, { paused: opts.producerPaused });
+        await this.request('voice:consumer:resume', { consumerId: consumer.id });
+    }
+
+    private setRemote(entry: ConsumerEntry, extra: { paused?: boolean } = {}) {
+        patchVoice((s) => {
+            const user = { ...s.remotes[entry.userId] };
+            const prev = user[entry.source];
+            user[entry.source] = {
+                consumerId: entry.consumer.id,
+                producerId: entry.consumer.producerId,
+                track: entry.consumer.track,
+                paused: extra.paused ?? prev?.paused ?? false,
+            };
+            return { remotes: { ...s.remotes, [entry.userId]: user } };
+        });
+    }
+
+    private dropConsumer(consumerId: string) {
+        const entry = this.consumers.get(consumerId);
+        if (!entry) return;
+        entry.consumer.close();
+        this.consumers.delete(consumerId);
+        patchVoice((s) => {
+            const user = { ...s.remotes[entry.userId] };
+            if (user[entry.source]?.consumerId === consumerId) delete user[entry.source];
+            const remotes = { ...s.remotes, [entry.userId]: user };
+            if (!Object.keys(user).length) delete remotes[entry.userId];
+            return { remotes };
+        });
+    }
+
+    private async micTrack(deviceId?: string | null): Promise<MediaStreamTrack> {
+        const stream = await this.media.getUserMedia({
+            audio: {
+                deviceId: deviceId ? { exact: deviceId } : undefined,
+                echoCancellation: true,
+                autoGainControl: true,
+                noiseSuppression: !this.opts.noiseSuppression,
+            },
+        });
+        const raw = stream.getAudioTracks()[0]!;
+        this.rawMic?.stop();
+        this.rawMic = raw;
+        if (!this.opts.noiseSuppression) return raw;
+        try {
+            if (this.denoised) {
+                this.denoised.replaceSource(raw);
+                return this.denoised.processedTrack;
+            }
+            this.denoised = await createDenoisedStream(raw);
+            logSignal('·', 'rnnoise', 'denoising mic');
+            return this.denoised.processedTrack;
+        } catch (err) {
+            logSignal('·', 'rnnoise', `unavailable: ${(err as Error).message}`, true);
+            return raw;
+        }
+    }
+
+    async startMic() {
+        const track = await this.micTrack(this.opts.micId);
+        const producer = await this.send!.produce({
+            track,
+            codecOptions: { opusStereo: false, opusDtx: true, opusFec: true },
+            appData: { source: 'mic' },
+        });
+        this.producers.set('mic', producer);
+        patchVoice((s) => ({ local: { ...s.local, mic: track } }));
+        if (voice.get().muted) await this.setMuted(true);
+    }
+
+    async switchMic(deviceId: string | null) {
+        this.opts.micId = deviceId;
+        const producer = this.producers.get('mic');
+        if (!producer) return;
+        const track = await this.micTrack(deviceId);
+        if (producer.track !== track) await producer.replaceTrack({ track });
+    }
+
+    async setMuted(muted: boolean) {
+        const producer = this.producers.get('mic');
+        if (producer) {
+            if (muted) producer.pause();
+            else producer.resume();
+            await this.request('voice:producer:pause', { producerId: producer.id, paused: muted });
+        }
+        patchVoice({ muted });
+        await this.request('voice:state', { muted, deafened: voice.get().deafened });
+    }
+
+    async setDeafened(deafened: boolean) {
+        patchVoice({ deafened });
+        if (deafened && !voice.get().muted) await this.setMuted(true);
+        else await this.request('voice:state', { muted: voice.get().muted, deafened });
+    }
+
+    async enableCamera(deviceId: string | null = this.opts.cameraId ?? null) {
+        this.opts.cameraId = deviceId;
+        const stream = await this.media.getUserMedia({
+            video: {
+                deviceId: deviceId ? { exact: deviceId } : undefined,
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+                frameRate: { ideal: 30 },
+            },
+        });
+        const track = stream.getVideoTracks()[0]!;
+        const existing = this.producers.get('camera');
+        if (existing) {
+            existing.track?.stop();
+            await existing.replaceTrack({ track });
+        } else {
+            const producer = await this.send!.produce({
+                track,
+                encodings: CAMERA_ENCODINGS,
+                codecOptions: { videoGoogleStartBitrate: 1000 },
+                appData: { source: 'camera' },
+            });
+            this.producers.set('camera', producer);
+        }
+        patchVoice((s) => ({ local: { ...s.local, camera: track } }));
+    }
+
+    async disableCamera() {
+        await this.closeProducer('camera');
+    }
+
+    async startScreen() {
+        const stream = await this.media.getDisplayMedia({
+            video: { frameRate: { ideal: 30 } },
+            audio: true,
+        });
+        const video = stream.getVideoTracks()[0]!;
+        video.contentHint = 'detail';
+        const producer = await this.send!.produce({
+            track: video,
+            encodings: [{ maxBitrate: 2_500_000 }],
+            appData: { source: 'screen' },
+        });
+        this.producers.set('screen', producer);
+        video.addEventListener('ended', () => void this.stopScreen());
+        const audio = stream.getAudioTracks()[0];
+        if (audio) {
+            this.producers.set(
+                'screen-audio',
+                await this.send!.produce({ track: audio, appData: { source: 'screen-audio' } }),
+            );
+        }
+        patchVoice((s) => ({ local: { ...s.local, screen: video } }));
+    }
+
+    async stopScreen() {
+        await this.closeProducer('screen-audio');
+        await this.closeProducer('screen');
+    }
+
+    private async closeProducer(source: MediaSource) {
+        const producer = this.producers.get(source);
+        if (!producer) return;
+        this.producers.delete(source);
+        producer.track?.stop();
+        producer.close();
+        patchVoice((s) => {
+            const local = { ...s.local };
+            delete local[source];
+            return { local };
+        });
+        if (!this.closed)
+            await this.request('voice:producer:close', { producerId: producer.id }).catch(() => {});
+    }
+
+    async setPreferredWidth(consumerId: string, width: number) {
+        const entry = this.consumers.get(consumerId);
+        if (!entry || entry.consumer.kind !== 'video' || entry.source !== 'camera') return;
+        const layer = layerForWidth(width);
+        if (entry.layer === layer) return;
+        entry.layer = layer;
+        await this.request('voice:consumer:layers', { consumerId, spatialLayer: layer }).catch(
+            () => {},
+        );
+    }
+
+    async leave(notify = true) {
+        if (this.closed) return;
+        this.closed = true;
+        this.offs.forEach((off) => off());
+        for (const producer of this.producers.values()) {
+            producer.track?.stop();
+            producer.close();
+        }
+        this.producers.clear();
+        this.rawMic?.stop();
+        this.denoised?.cleanup();
+        this.consumers.forEach((c) => c.consumer.close());
+        this.consumers.clear();
+        this.send?.close();
+        this.recv?.close();
+        if (notify) await this.request('voice:leave', {}).catch(() => {});
+    }
+}

@@ -1,7 +1,19 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { AVATAR_MAX_BYTES, AVATAR_TYPES, type Me } from '@petal/protocol';
-import { Avatar, Box, Button, Check, Choice, Field, Input, Notice, Spinner } from '@petal/ui';
+import {
+    Avatar,
+    Box,
+    Button,
+    Check,
+    Choice,
+    Field,
+    Input,
+    Notice,
+    Select,
+    Spinner,
+} from '@petal/ui';
+import { useMediaDevices } from '../voice/devices';
 import { errorMessage } from '../../lib/errors';
 import { prefs, updatePrefs } from '../../lib/prefs';
 import { meQuery } from '../../lib/queries';
@@ -19,6 +31,7 @@ export function SettingsPage() {
                 </h1>
                 <ProfileBox />
                 <AppearanceBox />
+                <DevicesBox />
                 <KeysBox />
                 <AccountBox />
             </div>
@@ -154,6 +167,52 @@ function AppearanceBox() {
                     ]}
                 />
             </Field>
+        </Box>
+    );
+}
+
+function DevicesBox() {
+    const p = prefs.use();
+    const { mics, cameras, speakers } = useMediaDevices();
+    const picker = (
+        label: string,
+        list: Array<{ id: string; label: string }>,
+        value: string | null,
+        key: 'micId' | 'cameraId' | 'speakerId',
+    ) => (
+        <Field label={label}>
+            <Select
+                value={value ?? ''}
+                onChange={(e) => updatePrefs({ [key]: e.target.value || null })}
+            >
+                <option value="">system default</option>
+                {list.map((d) => (
+                    <option key={d.id} value={d.id}>
+                        {d.label}
+                    </option>
+                ))}
+            </Select>
+        </Field>
+    );
+    return (
+        <Box title="voice & video" className="flex flex-col gap-3">
+            {picker('microphone', mics, p.micId, 'micId')}
+            {picker('camera', cameras, p.cameraId, 'cameraId')}
+            {speakers.length > 0 && picker('speaker', speakers, p.speakerId, 'speakerId')}
+            <Check
+                checked={p.noiseSuppression}
+                onChange={(noiseSuppression) => updatePrefs({ noiseSuppression })}
+            >
+                noise suppression{' '}
+                <span className="text-dim">
+                    · rnnoise in an audio worklet, applies on next join
+                </span>
+            </Check>
+            {!mics.length && (
+                <p className="text-dim">
+                    device names appear after you allow microphone access once.
+                </p>
+            )}
         </Box>
     );
 }

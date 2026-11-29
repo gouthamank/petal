@@ -4,6 +4,8 @@ export interface DenoisedStream {
     cleanup(): void;
 }
 
+const READY_TIMEOUT_MS = 3000;
+
 export async function createDenoisedStream(
     rawAudioTrack: MediaStreamTrack,
 ): Promise<DenoisedStream> {
@@ -13,6 +15,24 @@ export async function createDenoisedStream(
 
     let sourceNode = ctx.createMediaStreamSource(new MediaStream([rawAudioTrack]));
     const workletNode = new AudioWorkletNode(ctx, 'denoise-processor');
+    if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+    try {
+        await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(
+                () => reject(new Error('rnnoise did not start')),
+                READY_TIMEOUT_MS,
+            );
+            workletNode.port.onmessage = (e: MessageEvent<{ type: string; message?: string }>) => {
+                clearTimeout(timer);
+                if (e.data.type === 'ready') resolve();
+                else reject(new Error(e.data.message ?? 'rnnoise failed'));
+            };
+        });
+    } catch (err) {
+        workletNode.disconnect();
+        void ctx.close();
+        throw err;
+    }
     const destNode = ctx.createMediaStreamDestination();
 
     sourceNode.connect(workletNode).connect(destNode);

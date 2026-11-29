@@ -55,12 +55,17 @@ class DenoiseProcessor extends AudioWorkletProcessor {
   }
 
   async _init() {
-    const exp = await loadRNNoise();
-    this._memory = exp.c;
-    this._state = exp.f(0);                  // _rnnoise_create(model=0)
-    this._inputPtr = exp.g(FRAME_SIZE * 4);  // _malloc
-    this._outputPtr = exp.g(FRAME_SIZE * 4); // _malloc
-    this._exports = exp;
+    try {
+      const exp = await loadRNNoise();
+      this._memory = exp.c;
+      this._state = exp.f(0);                  // _rnnoise_create(model=0)
+      this._inputPtr = exp.g(FRAME_SIZE * 4);  // _malloc
+      this._outputPtr = exp.g(FRAME_SIZE * 4); // _malloc
+      this._exports = exp;
+      this.port.postMessage({ type: 'ready' });
+    } catch (err) {
+      this.port.postMessage({ type: 'error', message: String(err && err.message || err) });
+    }
   }
 
   _destroy() {

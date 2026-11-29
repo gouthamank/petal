@@ -1,15 +1,21 @@
 import { useState } from 'react';
 import { useParams } from '@tanstack/react-router';
 import { cn, IconButton, Tooltip } from '@petal/ui';
+import { voice } from '../../voice/store';
+import { inspectorOpen } from '../../voice/ui';
 import { ChatView } from '../chat/ChatView';
+import { Inspector } from '../voice/Inspector';
+import { VoiceStage } from '../voice/VoiceStage';
 import { MemberList } from './MemberList';
 import { useServer } from './useServer';
 
 export function ChannelPage() {
-    const { channels, server } = useServer();
+    const { channels } = useServer();
     const { channelId } = useParams({ from: '/app/servers/$serverId/$channelId' });
     const channel = channels.find((c) => c.id === channelId);
     const [showMembers, setShowMembers] = useState(true);
+    const inspecting = inspectorOpen.use();
+    const v = voice.use();
 
     if (!channel) return <div className="m-auto text-dim">this channel no longer exists.</div>;
 
@@ -37,16 +43,11 @@ export function ChannelPage() {
                     {channel.type === 'text' ? (
                         <ChatView channel={channel} />
                     ) : (
-                        <div className="m-auto flex flex-col gap-1 px-[2ch] text-center text-dim">
-                            <p>
-                                ── ♪ {channel.name} in {server.name} ──
-                            </p>
-                            <p>voice and video arrive in the next phase.</p>
-                        </div>
+                        <VoiceStage channel={channel} />
                     )}
                 </div>
             </div>
-            {showMembers && <MemberList />}
+            {inspecting && v.status !== 'idle' ? <Inspector /> : showMembers && <MemberList />}
         </div>
     );
 }

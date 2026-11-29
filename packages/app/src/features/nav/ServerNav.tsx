@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -18,7 +18,18 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { can, type Channel, type ChannelType, type ServerDetail } from '@petal/protocol';
-import { cn, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@petal/ui';
+import {
+    cn,
+    IconButton,
+    Menu,
+    MenuContent,
+    MenuItem,
+    MenuSeparator,
+    MenuTrigger,
+    nameColor,
+} from '@petal/ui';
+import { participants, voice } from '../../voice/store';
+import { levelBars } from '../../voice/ui';
 import { moveChannel } from '../../lib/channels';
 import { errorMessage } from '../../lib/errors';
 import { keys, membersQuery } from '../../lib/queries';
@@ -50,6 +61,14 @@ export function ServerNav() {
     const me = useMe();
     const myMember = useQuery(membersQuery(api, server.id)).data?.find((m) => m.userId === me.id);
     const reads = useQuery(readsQuery(api, server.id)).data;
+    const voiceHere = participants.use();
+    const speaking = voice.use().speaking;
+    const memberNames = new Map(
+        (useQuery(membersQuery(api, server.id)).data ?? []).map((m) => [
+            m.userId,
+            m.nickname ?? m.name,
+        ]),
+    );
     const { channelId: activeId } = useParams({ strict: false });
     const [dialog, setDialog] = useState<DialogState>(null);
     const close = (open: boolean) => !open && setDialog(null);
@@ -155,7 +174,33 @@ export function ServerNav() {
                 }
                 sortable={manage}
                 onEdit={() => setDialog({ kind: 'edit-channel', channel })}
-            />
+            >
+                {channel.type === 'voice' &&
+                    (voiceHere[channel.id] ?? []).map((p) => (
+                        <div
+                            key={p.userId}
+                            className="flex animate-slide-in items-center gap-[1ch] pr-[1ch] pl-[3ch] text-dim"
+                        >
+                            <span
+                                className={
+                                    speaking[p.userId] !== undefined && !p.muted ? 'text-ok' : ''
+                                }
+                            >
+                                {levelBars(p.muted ? undefined : speaking[p.userId])}
+                            </span>
+                            <span
+                                className={cn('truncate', nameColor(p.userId, p.userId === me.id))}
+                            >
+                                {memberNames.get(p.userId) ?? 'someone'}
+                            </span>
+                            <span className="ml-auto text-err">
+                                {p.deafened ? '⊘d' : p.muted ? '⊘' : ''}
+                            </span>
+                            {p.camera && <span>▣</span>}
+                            {p.screen && <span>⧉</span>}
+                        </div>
+                    ))}
+            </ChannelRow>
         ));
         return (
             <>
@@ -238,12 +283,14 @@ function ChannelRow({
     mentions,
     sortable,
     onEdit,
+    children,
 }: {
     channel: Channel;
     unread: boolean;
     mentions: number;
     sortable: boolean;
     onEdit(): void;
+    children?: ReactNode;
 }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
         id: channel.id,
@@ -308,6 +355,7 @@ function ChannelRow({
                     </span>
                 )}
             </Link>
+            {children}
         </div>
     );
 }

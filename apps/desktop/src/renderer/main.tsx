@@ -1,12 +1,14 @@
-import { createRoot } from 'react-dom/client';
-import { Root, type Platform } from '@petal/app';
+import { mount, type Platform } from '@petal/app';
 import '@petal/app/styles.css';
 
 const platform: Platform = {
     kind: 'desktop',
     serverUrl: import.meta.env.VITE_SERVER_URL ?? 'http://localhost:3000',
     os: window.petal.os,
+    auth: { mode: 'bearer', store: window.petal.secureStore },
+    router: 'hash',
     openExternal: (url) => window.petal.openExternal(url),
+    onDeepLink: (listener) => window.petal.onDeepLink(listener),
 };
 
-createRoot(document.getElementById('root')!).render(<Root platform={platform} />);
+void mount(document.getElementById('root')!, platform);

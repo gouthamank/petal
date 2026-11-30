@@ -10,7 +10,7 @@ export function Tabs<T extends string>({
     tabs: Array<{ value: NoInfer<T>; label: string }>;
 }) {
     return (
-        <div role="tablist" className="flex flex-wrap gap-x-[1ch]">
+        <div role="tablist" className="petal-tabs flex flex-wrap gap-x-[1ch]">
             {tabs.map((t) => (
                 <button
                     key={t.value}
@@ -19,7 +19,7 @@ export function Tabs<T extends string>({
                     aria-selected={t.value === value}
                     onClick={() => onChange(t.value)}
                     className={cn(
-                        'px-[1ch] outline-none',
+                        'petal-tab px-[1ch] outline-none',
                         t.value === value
                             ? 'bg-accent text-accent-ink'
                             : 'text-dim hover:text-fg focus-visible:text-accent',

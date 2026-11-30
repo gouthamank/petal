@@ -1,12 +1,16 @@
 import { createStore } from './store';
+import { defaultTheme, skinPalettes, skins, themeFor, type Scheme, type Skin } from './themes';
 
 export type MessageLayout = 'inline' | 'grouped' | 'boxed' | 'tree';
 
 export interface Prefs {
-    theme: 'system' | 'ink' | 'paper';
+    skin: Skin;
+    themeMode: 'system' | 'dark' | 'light';
+    darkTheme: string;
+    lightTheme: string;
     density: 'cozy' | 'compact' | 'dense';
     messageLayout: MessageLayout;
-    font: 'bundled' | 'system';
+    font: Font;
     vimKeys: boolean;
     micId: string | null;
     cameraId: string | null;
@@ -17,12 +21,25 @@ export interface Prefs {
     pttKey: string;
 }
 
+export const fonts = [
+    { value: 'jetbrains', label: 'jetbrains mono' },
+    { value: 'fira', label: 'fira code' },
+    { value: 'geist', label: 'geist mono' },
+    { value: 'cascadia', label: 'cascadia code' },
+    { value: 'source', label: 'source code pro' },
+    { value: 'system', label: 'system default' },
+] as const;
+export type Font = (typeof fonts)[number]['value'];
+
 const KEY = 'petal.prefs';
 const defaults: Prefs = {
-    theme: 'system',
+    skin: 'tui',
+    themeMode: 'system',
+    darkTheme: defaultTheme.dark,
+    lightTheme: defaultTheme.light,
     density: 'cozy',
     messageLayout: 'tree',
-    font: 'bundled',
+    font: 'jetbrains',
     vimKeys: false,
     micId: null,
     cameraId: null,
@@ -33,16 +50,28 @@ const defaults: Prefs = {
     pttKey: 'Backquote',
 };
 
-// v2 added a roomier cozy; the old compact is now called dense.
-const VERSION = 2;
+// v2 added a roomier cozy (old compact is now dense); v3 split theme into a mode plus a theme per scheme.
+const VERSION = 3;
 
 function load(): Prefs {
     try {
         const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs> & {
             v?: number;
+            theme?: string;
         };
-        if ((stored.v ?? 1) < 2 && stored.density === 'compact') stored.density = 'dense';
+        const version = stored.v ?? 1;
+        if (version < 2 && stored.density === 'compact') stored.density = 'dense';
+        if (version < 3 && stored.theme) {
+            stored.themeMode =
+                stored.theme === 'ink' ? 'dark' : stored.theme === 'paper' ? 'light' : 'system';
+        }
+        // Styles other than tui are dev only for now.
+        if (!import.meta.env.DEV || (stored.skin && !skins.includes(stored.skin)))
+            delete stored.skin;
+        if ((stored.font as string) === 'bundled') stored.font = 'jetbrains';
+        if (stored.font && !fonts.some((f) => f.value === stored.font)) delete stored.font;
         delete stored.v;
+        delete stored.theme;
         return { ...defaults, ...stored };
     } catch {
         return defaults;
@@ -51,13 +80,45 @@ function load(): Prefs {
 
 export const prefs = createStore<Prefs>(load());
 
+export const layoutsFor = (skin: Skin): MessageLayout[] =>
+    skin === 'tui' ? ['tree', 'grouped', 'boxed', 'inline'] : ['grouped', 'inline'];
+
+// Tree and boxed are terminal layouts; other styles fall back without overwriting the tui choice.
+export const activeLayout = (p: Pick<Prefs, 'skin' | 'messageLayout'>): MessageLayout =>
+    layoutsFor(p.skin).includes(p.messageLayout) ? p.messageLayout : 'grouped';
+
+const darkQuery = () =>
+    typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+
+export const resolveScheme = (p: Pick<Prefs, 'themeMode'>): Scheme =>
+    p.themeMode === 'system' ? (darkQuery()?.matches ? 'dark' : 'light') : p.themeMode;
+
+export const activeScheme = createStore<Scheme>(resolveScheme(prefs.get()));
+
 export function applyPrefs(p: Prefs = prefs.get()) {
     const root = document.documentElement;
-    if (p.theme === 'system') delete root.dataset.theme;
-    else root.dataset.theme = p.theme;
+    const skinPalette = p.skin === 'tui' ? undefined : skinPalettes[p.skin];
+    const scheme: Scheme = resolveScheme(p);
+    const theme = themeFor(scheme, scheme === 'dark' ? p.darkTheme : p.lightTheme);
+    const colors = skinPalette ? skinPalette[scheme] : theme.colors;
+    root.dataset.skin = p.skin;
+    root.dataset.theme = skinPalette ? `${p.skin}-${scheme}` : theme.id;
+    root.dataset.scheme = scheme;
+    root.toggleAttribute('data-glow', !skinPalette && !!theme.glow);
+    root.style.colorScheme = scheme;
+    for (const [token, value] of Object.entries(colors)) {
+        root.style.setProperty(`--petal-${token}`, value);
+    }
     root.dataset.density = p.density;
     root.dataset.font = p.font;
+    if (activeScheme.get() !== scheme) activeScheme.set(scheme);
 }
+
+darkQuery()?.addEventListener('change', () => {
+    if (prefs.get().themeMode === 'system') applyPrefs();
+});
 
 export function updatePrefs(patch: Partial<Prefs>) {
     const next = { ...prefs.get(), ...patch };

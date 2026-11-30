@@ -129,8 +129,8 @@ export function MemberList() {
             defaultWidth="28ch"
             min={180}
             max={420}
-            className="border-l border-line"
-            bodyClassName="overflow-y-auto py-2"
+            className="petal-sidebar border-l border-line"
+            bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
             {groups.map(({ role: groupRole, label }) => {
                 const list = members
@@ -143,8 +143,9 @@ export function MemberList() {
                 if (!list.length) return null;
                 return (
                     <section key={groupRole} className="mb-3">
-                        <h3 className="px-[1ch] text-dim">
-                            ── {label} {list.length}
+                        <h3 className="petal-section-head px-[1ch] text-dim">
+                            <span className="tui-only">── </span>
+                            {label} {list.length}
                         </h3>
                         {list.map((member) => {
                             const isMe = member.userId === me.id;

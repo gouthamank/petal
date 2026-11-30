@@ -26,14 +26,14 @@ export function Dialog({
                 <RadixDialog.Content
                     className={cn(
                         'fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[calc(100vw-2rem)] max-w-[64ch] -translate-x-1/2 -translate-y-1/2 flex-col gap-4',
-                        'rounded-box border border-accent bg-bg px-[2ch] pt-5 pb-4 outline-none data-[state=open]:animate-rise data-[state=closed]:animate-sink',
+                        'petal-dialog rounded-box border border-accent bg-bg px-[2ch] pt-5 pb-4 outline-none data-[state=open]:animate-rise data-[state=closed]:animate-sink',
                         className,
                     )}
                 >
-                    <RadixDialog.Title className="absolute -top-[0.8em] left-[1ch] bg-bg px-[0.5ch] font-bold text-accent">
+                    <RadixDialog.Title className="petal-dialog-title absolute -top-[0.8em] left-[1ch] bg-bg px-[0.5ch] font-bold text-accent">
                         {title}
                     </RadixDialog.Title>
-                    <RadixDialog.Close className="absolute -top-[0.8em] right-[1ch] bg-bg px-[0.5ch] text-dim outline-none hover:text-fg focus-visible:text-accent">
+                    <RadixDialog.Close className="petal-dialog-close absolute -top-[0.8em] right-[1ch] bg-bg px-[0.5ch] text-dim outline-none hover:text-fg focus-visible:text-accent">
                         esc
                     </RadixDialog.Close>
                     {description ? (

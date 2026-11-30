@@ -4,6 +4,7 @@ import {
     createRootRouteWithContext,
     createRoute,
     createRouter,
+    lazyRouteComponent,
     Outlet,
     redirect,
     type RouterHistory,
@@ -168,12 +169,25 @@ export const settingsRoute = createRoute({
     component: SettingsPage,
 });
 
+// Dev only: the dynamic import sits in a dead branch in production builds, so the page is never bundled.
+export const debugRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: '/debug',
+    beforeLoad: () => {
+        if (!import.meta.env.DEV) throw redirect({ to: '/' });
+    },
+    component: import.meta.env.DEV
+        ? lazyRouteComponent(() => import('./features/debug/DebugPage'), 'DebugPage')
+        : () => null,
+});
+
 const routeTree = rootRoute.addChildren([
     guestRoute.addChildren([signInRoute, signUpRoute, verifyEmailRoute, forgotPasswordRoute]),
     publicRoute.addChildren([resetPasswordRoute, inviteRoute]),
     appRoute.addChildren([
         homeRoute,
         settingsRoute,
+        debugRoute,
         dmRoute,
         serverRoute.addChildren([serverIndexRoute, channelRoute]),
     ]),

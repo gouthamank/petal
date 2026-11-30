@@ -17,11 +17,11 @@ export function Check({
             aria-checked={checked}
             onClick={() => onChange(!checked)}
             className={cn(
-                'text-left outline-none hover:text-fg focus-visible:text-accent',
+                'petal-check text-left outline-none hover:text-fg focus-visible:text-accent',
                 checked ? 'text-fg' : 'text-dim',
             )}
         >
-            <span className="text-accent">{checked ? '[x]' : '[ ]'}</span> {children}
+            <span className="tui-only text-accent">{checked ? '[x]' : '[ ]'}</span> {children}
         </button>
     );
 }

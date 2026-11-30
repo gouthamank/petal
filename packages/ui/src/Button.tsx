@@ -24,8 +24,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         <button
             ref={ref}
             type={type}
+            data-variant={variant}
             className={cn(
-                'group inline-flex items-center whitespace-nowrap outline-none select-none',
+                'petal-btn group inline-flex items-center whitespace-nowrap outline-none select-none',
                 'disabled:pointer-events-none disabled:text-dim',
                 tones[variant],
                 className,
@@ -33,13 +34,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
             {...props}
         >
             {bracket && (
-                <span aria-hidden className="opacity-60">
+                <span aria-hidden className="tui-only opacity-60">
                     [&nbsp;
                 </span>
             )}
             {children}
             {bracket && (
-                <span aria-hidden className="opacity-60">
+                <span aria-hidden className="tui-only opacity-60">
                     &nbsp;]
                 </span>
             )}

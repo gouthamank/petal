@@ -20,7 +20,7 @@ export function MenuContent({
                 align={align}
                 sideOffset={4}
                 className={cn(
-                    'z-50 min-w-[26ch] rounded-box border border-line bg-bg-2 py-1 data-[state=open]:animate-drop data-[state=closed]:animate-fade-out',
+                    'petal-menu z-50 min-w-[26ch] rounded-box border border-line bg-bg-2 py-1 data-[state=open]:animate-drop data-[state=closed]:animate-fade-out',
                     className,
                 )}
             >
@@ -45,11 +45,11 @@ export function MenuItem({
         <DropdownMenu.Item
             onSelect={onSelect}
             className={cn(
-                'group flex cursor-default items-center gap-[1ch] px-[1ch] outline-none select-none data-[highlighted]:bg-select',
+                'petal-menu-item group flex cursor-default items-center gap-[1ch] px-[1ch] outline-none select-none data-[highlighted]:bg-select',
                 tone === 'danger' ? 'text-err' : 'text-fg',
             )}
         >
-            <span className="w-[1ch] text-accent opacity-0 group-data-[highlighted]:opacity-100">
+            <span className="tui-only w-[1ch] text-accent opacity-0 group-data-[highlighted]:opacity-100">
                 ›
             </span>
             {icon !== undefined && <span className="w-[2ch] text-center text-dim">{icon}</span>}

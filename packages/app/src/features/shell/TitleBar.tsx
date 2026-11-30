@@ -22,7 +22,7 @@ export function TitleBar() {
 
     if (!visible) return null;
     return (
-        <div className="drag-region h-[env(titlebar-area-height)] shrink-0 border-b border-line text-center leading-[env(titlebar-area-height)] text-dim select-none">
+        <div className="petal-titlebar drag-region h-[env(titlebar-area-height)] shrink-0 border-b border-line text-center leading-[env(titlebar-area-height)] text-dim select-none">
             <span className="text-accent">✿</span> petal
         </div>
     );

@@ -80,7 +80,7 @@ export function StatusLine() {
 
     return (
         <footer
-            className="flex shrink-0 overflow-hidden border-t border-line whitespace-nowrap"
+            className="petal-statusline flex shrink-0 overflow-hidden border-t border-line whitespace-nowrap"
             aria-label="Status"
         >
             {vim && (

@@ -28,11 +28,13 @@ export function Choice<T extends string>({
                         aria-checked={on}
                         onClick={() => onChange(o.value)}
                         className={cn(
-                            'outline-none hover:text-fg focus-visible:text-accent',
+                            'petal-radio outline-none hover:text-fg focus-visible:text-accent',
                             on ? 'text-fg' : 'text-dim',
                         )}
                     >
-                        <span className={on ? 'text-accent' : ''}>{on ? '(•)' : '( )'}</span>{' '}
+                        <span className={cn('tui-only', on && 'text-accent')}>
+                            {on ? '(•)' : '( )'}
+                        </span>{' '}
                         {o.label}
                     </button>
                 );

@@ -60,6 +60,16 @@ export function CommandPalette() {
                 where: 'settings',
                 run: go(() => void navigate({ to: '/settings', search: { tab } })),
             })),
+            ...(import.meta.env.DEV
+                ? [
+                      {
+                          key: 'debug',
+                          label: '⚑ ui debug',
+                          where: 'dev',
+                          run: go(() => void navigate({ to: '/debug' })),
+                      },
+                  ]
+                : []),
             {
                 key: 'create',
                 label: '+ create a server',

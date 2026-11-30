@@ -11,7 +11,7 @@ export function Box({ title, aside, focus, className, children, ...props }: BoxP
     return (
         <section
             className={cn(
-                'relative rounded-box border px-[1.5ch] pt-4 pb-3',
+                'petal-box relative rounded-box border px-[1.5ch] pt-4 pb-3',
                 focus ? 'border-accent' : 'border-line',
                 className,
             )}
@@ -20,7 +20,7 @@ export function Box({ title, aside, focus, className, children, ...props }: BoxP
             {title && (
                 <span
                     className={cn(
-                        'absolute -top-[0.8em] left-[1ch] bg-bg px-[0.5ch]',
+                        'petal-box-title absolute -top-[0.8em] left-[1ch] bg-bg px-[0.5ch]',
                         focus ? 'text-accent' : 'text-dim',
                     )}
                 >

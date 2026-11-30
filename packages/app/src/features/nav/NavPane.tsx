@@ -7,13 +7,16 @@ import { ServerNav } from './ServerNav';
 import { ServerSwitcher } from './ServerSwitcher';
 
 export const rowClass =
-    'group flex items-center gap-[1ch] px-[1ch] py-[var(--row-pad)] whitespace-nowrap text-dim outline-none hover:bg-bg-2 hover:text-fg focus-visible:bg-select';
-export const activeRowClass = 'bg-select !text-fg font-bold';
+    'petal-row group flex items-center gap-[1ch] px-[1ch] py-[var(--row-pad)] whitespace-nowrap text-dim outline-none hover:bg-bg-2 hover:text-fg focus-visible:bg-select';
+export const activeRowClass = 'petal-row-active bg-select !text-fg font-bold';
 
 export function SectionHead({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
     return (
-        <div className="mt-4 mb-0.5 flex items-center justify-between px-[1ch] text-dim first:mt-0">
-            <span className="truncate">── {children}</span>
+        <div className="petal-section-head mt-4 mb-0.5 flex items-center justify-between px-[1ch] text-dim first:mt-0">
+            <span className="truncate">
+                <span className="tui-only">── </span>
+                {children}
+            </span>
             {aside}
         </div>
     );
@@ -32,8 +35,8 @@ export function NavPane() {
             defaultWidth="30ch"
             min={200}
             max={480}
-            className="border-r border-line"
-            bodyClassName="overflow-y-auto py-2"
+            className="petal-sidebar border-r border-line"
+            bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
             <div key={section.startsWith('server:') ? section : 'home'} className="animate-nav-in">
                 {serverId ? (

@@ -14,7 +14,7 @@ export function Avatar({ name, src, size = 20, className }: AvatarProps) {
     return (
         <span
             className={cn(
-                'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-bg-3 text-dim',
+                'petal-avatar inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-bg-3 text-dim',
                 className,
             )}
             style={{ width: size, height: size, fontSize: Math.max(10, size * 0.5) }}

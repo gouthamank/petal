@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+    useEffect,
+    useRef,
+    useState,
+    type ChangeEvent,
+    type ComponentProps,
+    type FormEvent,
+} from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { AVATAR_MAX_BYTES, AVATAR_TYPES, type Me } from '@petal/protocol';
 import {
@@ -19,7 +26,7 @@ import { keyLabel } from '#app/features/voice/usePushToTalk';
 import { setPushToTalk } from '#app/voice/controller';
 import { errorMessage } from '#app/lib/errors';
 import { notificationsSupported, requestNotifications } from '#app/lib/notify';
-import { prefs, updatePrefs } from '#app/lib/prefs';
+import { fonts, prefs, updatePrefs } from '#app/lib/prefs';
 import { meQuery } from '#app/lib/queries';
 import { signOut } from '#app/lib/session';
 import { useServices } from '#app/lib/services';
@@ -28,8 +35,17 @@ import { useMe } from '#app/features/shell/useMe';
 import { activeRowClass, rowClass } from '#app/features/nav/NavPane';
 import { settingsRoute, settingsTabs } from '#app/router';
 import { MessageLayoutPicker } from './MessageLayoutPicker';
+import { StylePicker } from './StylePicker';
+import { ThemePicker } from './ThemePicker';
 
 type SettingsTab = (typeof settingsTabs)[number];
+
+function Section({
+    title,
+    ...props
+}: Omit<ComponentProps<typeof Box>, 'title'> & { title: string }) {
+    return <Box {...props} title={<span className="font-bold text-fg">{title}</span>} />;
+}
 
 const tabs: Array<{ value: SettingsTab; label: string; glyph: string }> = [
     { value: 'profile', label: 'profile', glyph: '@' },
@@ -51,13 +67,17 @@ function TabContent({ tab }: { tab: SettingsTab }) {
         case 'appearance':
             return (
                 <>
+                    <Section title="theme" className="flex flex-col gap-4">
+                        {import.meta.env.DEV && <StylePicker />}
+                        <ThemePicker />
+                    </Section>
                     <AppearanceBox />
-                    <Box title="messages" className="flex flex-col gap-3">
+                    <Section title="messages" className="flex flex-col gap-3">
                         <p className="text-dim">
                             how conversations are laid out in channels and DMs.
                         </p>
                         <MessageLayoutPicker />
-                    </Box>
+                    </Section>
                 </>
             );
         case 'voice':
@@ -160,7 +180,7 @@ function ProfileBox() {
     };
 
     return (
-        <Box title="profile" className="flex flex-col gap-4">
+        <Section title="profile" className="flex flex-col gap-4">
             {error && <Notice tone="error">{error}</Notice>}
             <div className="flex items-center gap-[2ch]">
                 <Avatar name={me.name} src={api.assetUrl(me.image)} size={48} />
@@ -202,26 +222,14 @@ function ProfileBox() {
             <Field label="email">
                 <Input value={me.email} readOnly disabled />
             </Field>
-        </Box>
+        </Section>
     );
 }
 
 function AppearanceBox() {
     const p = prefs.use();
     return (
-        <Box title="look" className="flex flex-col gap-3">
-            <Field label="theme">
-                <Choice
-                    label="Theme"
-                    value={p.theme}
-                    onChange={(theme) => updatePrefs({ theme })}
-                    options={[
-                        { value: 'system', label: 'follow system' },
-                        { value: 'ink', label: 'ink' },
-                        { value: 'paper', label: 'paper' },
-                    ]}
-                />
-            </Field>
+        <Section title="text" className="flex flex-col gap-3">
             <Field label="density">
                 <Choice
                     label="Density"
@@ -234,18 +242,17 @@ function AppearanceBox() {
                     ]}
                 />
             </Field>
-            <Field label="font">
-                <Choice
-                    label="Font"
-                    value={p.font}
-                    onChange={(font) => updatePrefs({ font })}
-                    options={[
-                        { value: 'bundled', label: 'jetbrains mono' },
-                        { value: 'system', label: 'system mono' },
-                    ]}
-                />
-            </Field>
-        </Box>
+            {p.skin === 'tui' && (
+                <Field label="font">
+                    <Choice
+                        label="Font"
+                        value={p.font}
+                        onChange={(font) => updatePrefs({ font })}
+                        options={[...fonts]}
+                    />
+                </Field>
+            )}
+        </Section>
     );
 }
 
@@ -273,7 +280,7 @@ function DevicesBox() {
         </Field>
     );
     return (
-        <Box title="voice & video" className="flex flex-col gap-3">
+        <Section title="voice & video" className="flex flex-col gap-3">
             {picker('microphone', mics, p.micId, 'micId')}
             {picker('camera', cameras, p.cameraId, 'cameraId')}
             {speakers.length > 0 && picker('speaker', speakers, p.speakerId, 'speakerId')}
@@ -292,7 +299,7 @@ function DevicesBox() {
                     device names appear after you allow microphone access once.
                 </p>
             )}
-        </Box>
+        </Section>
     );
 }
 
@@ -311,7 +318,7 @@ function NotificationsBox() {
         updatePrefs({ notifications: on });
     };
     return (
-        <Box title="notifications" className="flex flex-col gap-1">
+        <Section title="notifications" className="flex flex-col gap-1">
             <Check
                 checked={p.notifications && permission === 'granted'}
                 onChange={(on) => void toggle(on)}
@@ -323,7 +330,7 @@ function NotificationsBox() {
             </Check>
             <p className="text-dim">do not disturb silences them.</p>
             {platform.version && <p className="text-dim">petal {platform.version}</p>}
-        </Box>
+        </Section>
     );
 }
 
@@ -365,7 +372,7 @@ function PushToTalk() {
 function KeysBox() {
     const p = prefs.use();
     return (
-        <Box title="keys" className="flex flex-col gap-1">
+        <Section title="keys" className="flex flex-col gap-1">
             <Check checked={p.vimKeys} onChange={(vimKeys) => updatePrefs({ vimKeys })}>
                 vim keys{' '}
                 <span className="text-dim">
@@ -373,7 +380,7 @@ function KeysBox() {
                 </span>
             </Check>
             <p className="text-dim">press ? anywhere for the full list.</p>
-        </Box>
+        </Section>
     );
 }
 
@@ -381,10 +388,10 @@ function AccountBox() {
     const services = useServices();
     const router = useRouter();
     return (
-        <Box title="account">
+        <Section title="account">
             <Button variant="danger" onClick={() => void signOut(services, router)}>
                 sign out
             </Button>
-        </Box>
+        </Section>
     );
 }

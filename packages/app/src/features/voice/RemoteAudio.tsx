@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { prefs } from '#app/lib/prefs';
 import { voice } from '#app/voice/store';
 
-function AudioSink({
+export function AudioSink({
     track,
     muted,
     sinkId,

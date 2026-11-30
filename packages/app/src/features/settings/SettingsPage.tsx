@@ -35,6 +35,7 @@ import {
     Spinner,
 } from '@petal/ui';
 import { useMediaDevices } from '#app/features/voice/devices';
+import { DeviceTest } from './DeviceTest';
 import { keyLabel } from '#app/features/voice/usePushToTalk';
 import { setPushToTalk } from '#app/voice/controller';
 import type { UpdateCheck } from '#app/platform/types';
@@ -399,20 +400,25 @@ function DevicesBox() {
         </Field>
     );
     return (
-        <Section title={s.voice.title} className="flex flex-col gap-3">
-            {picker(s.voice.microphone, mics, p.micId, 'micId')}
-            {picker(s.voice.camera, cameras, p.cameraId, 'cameraId')}
-            {speakers.length > 0 && picker(s.voice.speaker, speakers, p.speakerId, 'speakerId')}
-            <Check
-                checked={p.noiseSuppression}
-                onChange={(noiseSuppression) => updatePrefs({ noiseSuppression })}
-            >
-                {s.voice.noiseSuppression}{' '}
-                <span className="text-dim">· {s.voice.noiseSuppressionNote}</span>
-            </Check>
-            <PushToTalk />
-            {!mics.length && <p className="text-dim">{s.voice.devicesHint}</p>}
-        </Section>
+        <>
+            <Section title={s.voice.title} className="flex flex-col gap-3">
+                {picker(s.voice.microphone, mics, p.micId, 'micId')}
+                {picker(s.voice.camera, cameras, p.cameraId, 'cameraId')}
+                {speakers.length > 0 && picker(s.voice.speaker, speakers, p.speakerId, 'speakerId')}
+                <Check
+                    checked={p.noiseSuppression}
+                    onChange={(noiseSuppression) => updatePrefs({ noiseSuppression })}
+                >
+                    {s.voice.noiseSuppression}{' '}
+                    <span className="text-dim">· {s.voice.noiseSuppressionNote}</span>
+                </Check>
+                <PushToTalk />
+                {!mics.length && <p className="text-dim">{s.voice.devicesHint}</p>}
+            </Section>
+            <Section title={s.voice.test.title}>
+                <DeviceTest />
+            </Section>
+        </>
     );
 }
 

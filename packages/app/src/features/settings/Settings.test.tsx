@@ -239,3 +239,63 @@ it('saves privacy choices and unblocks people from the privacy tab', async () =>
     await user.click(screen.getByRole('button', { name: s.privacy.unblock }));
     await waitFor(() => expect(screen.getByText(s.privacy.noBlocked)).toBeInTheDocument());
 });
+
+describe('device test', () => {
+    const original = navigator.mediaDevices;
+    afterEach(() => {
+        Object.defineProperty(navigator, 'mediaDevices', { value: original, configurable: true });
+        updatePrefs({ micId: null, cameraId: null, noiseSuppression: false });
+    });
+
+    function fakeMedia(getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>) {
+        Object.defineProperty(navigator, 'mediaDevices', {
+            configurable: true,
+            value: {
+                getUserMedia: vi.fn(getUserMedia),
+                enumerateDevices: vi.fn(async () => []),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+            },
+        });
+        return navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    }
+
+    const stream = (stop: () => void) =>
+        ({
+            getAudioTracks: () => [{ stop }],
+            getTracks: () => [{ stop }],
+        }) as unknown as MediaStream;
+
+    it('opens the selected microphone and stops it on stop and when leaving the tab', async () => {
+        updatePrefs({ micId: 'mic-2', noiseSuppression: false });
+        const stop = vi.fn();
+        const gum = fakeMedia(async () => stream(stop));
+        const user = userEvent.setup();
+        const router = setup('/?settings=voice');
+
+        await user.click(await screen.findByRole('button', { name: s.voice.test.microphone }));
+        await waitFor(() => expect(gum).toHaveBeenCalled());
+        expect(gum.mock.calls[0]![0].audio.deviceId).toEqual({ exact: 'mic-2' });
+        expect(await screen.findByRole('meter', { name: s.voice.test.level })).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: s.voice.test.stopMicrophone }));
+        expect(stop).toHaveBeenCalledTimes(1);
+
+        await user.click(screen.getByRole('button', { name: s.voice.test.microphone }));
+        await waitFor(() => expect(gum).toHaveBeenCalledTimes(2));
+        await router.navigate({ to: '/', search: { settings: 'profile' } });
+        await waitFor(() => expect(stop).toHaveBeenCalledTimes(2));
+    });
+
+    it('explains a blocked camera', async () => {
+        fakeMedia(async () => {
+            throw Object.assign(new Error('denied'), { name: 'NotAllowedError' });
+        });
+        const user = userEvent.setup();
+        setup('/?settings=voice');
+
+        await user.click(await screen.findByRole('button', { name: s.voice.test.camera }));
+        expect(await screen.findByText(s.voice.test.cameraBlocked)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: s.voice.test.camera })).toBeInTheDocument();
+    });
+});

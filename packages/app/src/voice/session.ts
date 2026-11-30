@@ -20,6 +20,24 @@ const OPUS_OPTIONS = { opusStereo: false, opusDtx: true, opusFec: true };
 export const MIC_BLOCKED = strings.voice.errors.micBlocked;
 const MIC_UNAVAILABLE = strings.voice.errors.micUnavailable;
 
+// With RNNoise on, the browser's own suppression is turned off so the two don't stack.
+export const micConstraints = (
+    deviceId: string | null | undefined,
+    rnnoise: boolean,
+): MediaTrackConstraints => ({
+    deviceId: deviceId ? { exact: deviceId } : undefined,
+    echoCancellation: true,
+    autoGainControl: true,
+    noiseSuppression: !rnnoise,
+});
+
+export const cameraConstraints = (deviceId: string | null | undefined): MediaTrackConstraints => ({
+    deviceId: deviceId ? { exact: deviceId } : undefined,
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+    frameRate: { ideal: 30 },
+});
+
 export const isDenied = (err: unknown) =>
     (err as { name?: string } | null)?.name === 'NotAllowedError';
 
@@ -244,12 +262,7 @@ export class VoiceSession {
 
     private async micTrack(deviceId?: string | null): Promise<MediaStreamTrack> {
         const stream = await this.media.getUserMedia({
-            audio: {
-                deviceId: deviceId ? { exact: deviceId } : undefined,
-                echoCancellation: true,
-                autoGainControl: true,
-                noiseSuppression: !this.opts.noiseSuppression,
-            },
+            audio: micConstraints(deviceId, !!this.opts.noiseSuppression),
         });
         const raw = stream.getAudioTracks()[0]!;
         this.rawMic?.stop();
@@ -314,14 +327,7 @@ export class VoiceSession {
 
     async enableCamera(deviceId: string | null = this.opts.cameraId ?? null) {
         this.opts.cameraId = deviceId;
-        const stream = await this.media.getUserMedia({
-            video: {
-                deviceId: deviceId ? { exact: deviceId } : undefined,
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
-                frameRate: { ideal: 30 },
-            },
-        });
+        const stream = await this.media.getUserMedia({ video: cameraConstraints(deviceId) });
         const track = stream.getVideoTracks()[0]!;
         const existing = this.producers.get('camera');
         if (existing) {

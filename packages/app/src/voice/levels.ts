@@ -48,18 +48,27 @@ function syncProbes() {
     }
     for (const [userId, track] of wanted) {
         if (probes.has(userId) || !listeners.has(userId)) continue;
-        context ??= new AudioContext();
-        const source = context.createMediaStreamSource(new MediaStream([track]));
-        const analyser = context.createAnalyser();
-        analyser.fftSize = 512;
-        source.connect(analyser);
-        probes.set(userId, {
-            track,
-            analyser,
-            source,
-            buffer: new Float32Array(analyser.fftSize) as Float32Array<ArrayBuffer>,
-        });
+        probes.set(userId, createProbe(track));
     }
+}
+
+function createProbe(track: MediaStreamTrack): Probe {
+    context ??= new AudioContext();
+    const source = context.createMediaStreamSource(new MediaStream([track]));
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser);
+    return {
+        track,
+        analyser,
+        source,
+        buffer: new Float32Array(analyser.fftSize) as Float32Array<ArrayBuffer>,
+    };
+}
+
+function smooth(prev: number, goal: number): number {
+    const next = prev + (goal - prev) * (goal > prev ? ATTACK : RELEASE);
+    return next < 0.002 ? 0 : next;
 }
 
 function measure(probe: Probe): number {
@@ -81,9 +90,7 @@ function target(userId: string): number {
 function tick() {
     for (const [userId, set] of listeners) {
         const goal = target(userId);
-        const prev = smoothed.get(userId) ?? 0;
-        const next = prev + (goal - prev) * (goal > prev ? ATTACK : RELEASE);
-        const level = next < 0.002 ? 0 : next;
+        const level = smooth(smoothed.get(userId) ?? 0, goal);
         smoothed.set(userId, level);
         for (const listener of set) listener(level);
     }
@@ -111,6 +118,23 @@ export function watchLevel(userId: string, listener: Listener, self = false): ()
         frame = 0;
         unsubscribe?.();
         unsubscribe = null;
+    };
+}
+
+export function meter(track: MediaStreamTrack, listener: Listener): () => void {
+    if (typeof AudioContext === 'undefined') return () => {};
+    const probe = createProbe(track);
+    let level = 0;
+    let raf = 0;
+    const loop = () => {
+        level = smooth(level, measure(probe));
+        listener(level);
+        raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+        cancelAnimationFrame(raf);
+        probe.source.disconnect();
     };
 }
 

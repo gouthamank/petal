@@ -6,10 +6,15 @@ const opaque = z.record(z.string(), z.unknown());
 export const mediaSources = ['mic', 'camera', 'screen', 'screen-audio'] as const;
 export type MediaSource = (typeof mediaSources)[number];
 
+export const moderationActions = ['mute', 'unmute', 'deafen', 'undeafen'] as const;
+export type ModerationAction = (typeof moderationActions)[number];
+
 export const participantSchema = z.object({
     userId: z.string(),
     muted: z.boolean(),
     deafened: z.boolean(),
+    serverMuted: z.boolean(),
+    serverDeafened: z.boolean(),
     camera: z.boolean(),
     screen: z.boolean(),
 });

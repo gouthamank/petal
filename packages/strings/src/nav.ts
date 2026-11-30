@@ -14,7 +14,6 @@ export const nav = {
     server: {
         menu: 'Server menu',
         invite: 'Invite people',
-        profile: 'Edit server profile',
         settings: 'Server settings',
         createChannel: 'Create channel',
         delete: 'Delete server',

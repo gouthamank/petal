@@ -13,8 +13,14 @@ import { replacePresence, setPresence } from './presence';
 import { markDeleted, setReactions, upsertMessage } from './messages';
 import { noteMessage, serverIdForChannel } from './reads';
 import { clearTyping, noteTyping } from './typing';
-import { endVoice, voiceDisconnected, voiceReconnected } from '#app/voice/controller';
-import { participants, setParticipants } from '#app/voice/store';
+import {
+    endVoice,
+    moveVoice,
+    syncModeration,
+    voiceDisconnected,
+    voiceReconnected,
+} from '#app/voice/controller';
+import { participants, setParticipants, voice } from '#app/voice/store';
 import { keys } from './queries';
 import { useServices } from './services';
 import { createSocket, type PetalSocket } from './socket';
@@ -92,7 +98,7 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
                       .getQueryData<Member[]>(keys.members(serverId))
                       ?.find((m) => m.userId === userId)
                 : undefined;
-            return member?.nickname ?? member?.name ?? fallback;
+            return member?.name ?? fallback;
         };
 
         socket.on('hello', () => {
@@ -110,6 +116,8 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         });
         socket.on('voice:participants', ({ channelId, participants: list }) => {
             setParticipants(channelId, list);
+            if (voice.get().channelId === channelId)
+                syncModeration(list.find((p) => p.userId === meId));
             if (!list.length || list.some((p) => p.userId === meId)) stopRinging(channelId);
         });
         socket.on('presence', (entry) => {
@@ -141,6 +149,15 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             else flash(named(s.declined, { name: memberName(channelId, userId, s.someone) }));
         });
         socket.on('voice:ended', ({ reason }) => void endVoice(reason));
+        socket.on('voice:moved', ({ channelId, serverId }) => {
+            const viewing = params().channelId === voice.get().channelId;
+            void moveVoice(socket, channelId, serverId);
+            if (viewing)
+                void router.navigate({
+                    to: '/servers/$serverId/$channelId',
+                    params: { serverId, channelId },
+                });
+        });
         socket.on('connect_error', () => setState('offline'));
 
         socket.on('friend:upserted', (friend) => upsertFriend(qc, friend));
@@ -194,12 +211,24 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             qc.setQueryData<Member[]>(keys.members(serverId), (list) =>
                 list ? upsertBy(list, member, (m) => m.userId) : list,
             );
-            if (member.userId === meId) {
-                updateDetail(serverId, (d) => ({ ...d, role: member.role }));
-                updateList((list) =>
-                    list.map((s) => (s.id === serverId ? { ...s, role: member.role } : s)),
-                );
-            }
+            if (member.userId === meId)
+                void qc.invalidateQueries({ queryKey: keys.server(serverId) });
+        });
+
+        socket.on('server:refresh', async ({ serverId }) => {
+            await Promise.all([
+                qc.invalidateQueries({ queryKey: keys.server(serverId) }),
+                qc.invalidateQueries({ queryKey: keys.members(serverId) }),
+            ]);
+            const { serverId: here, channelId } = params();
+            const channels = qc.getQueryData<ServerDetail>(keys.server(serverId))?.channels;
+            if (
+                here === serverId &&
+                channelId &&
+                channels &&
+                !channels.some((c) => c.id === channelId)
+            )
+                void router.navigate({ to: '/servers/$serverId', params: { serverId } });
         });
 
         socket.on('member:removed', ({ serverId, userId }) =>

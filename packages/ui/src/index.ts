@@ -27,3 +27,4 @@ export { Select } from './Select';
 export { Spinner } from './Spinner';
 export { Tabs } from './Tabs';
 export { Tooltip, TooltipProvider } from './Tooltip';
+export { UnsavedBar, UnsavedConfirm } from './Unsaved';

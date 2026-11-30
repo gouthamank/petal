@@ -34,7 +34,7 @@ export function useCallInfo() {
         place: { text: detail?.server.name ?? '', content: true },
         name: (id?: string) => {
             const m = members?.find((x) => x.userId === id);
-            return m?.nickname ?? m?.name ?? id?.slice(0, 6) ?? '?';
+            return m?.name ?? id?.slice(0, 6) ?? '?';
         },
     };
 }

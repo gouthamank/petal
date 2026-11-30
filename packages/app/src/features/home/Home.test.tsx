@@ -2,12 +2,12 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { vi } from 'vitest';
-import type { Channel, Friend, ServerDetail } from '@petal/protocol';
+import type { Channel, Friend } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
-import { ada, fakeApi, fakeAuth, platform } from '#app/test/fakes';
+import { ada, fakeApi, fakeAuth, platform, serverDetail } from '#app/test/fakes';
 import { participants } from '#app/voice/store';
 
 vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
@@ -44,8 +44,8 @@ function setup() {
     const posted: string[] = [];
     const api = fakeApi({
         'GET /api/me': ada,
-        'GET /api/servers': [{ ...server, role: 'owner' }],
-        'GET /api/servers/s1': { server, role: 'owner', channels: [lounge] } satisfies ServerDetail,
+        'GET /api/servers': [server],
+        'GET /api/servers/s1': serverDetail(server, [lounge]),
         'GET /api/servers/s1/reads': [],
         'GET /api/friends': [
             friend('bea', 'Bea', 'friend'),
@@ -71,7 +71,17 @@ it('shows friends with their call, requests, and lets you join, accept and add',
     const { router, posted } = setup();
     act(() =>
         participants.set({
-            c2: [{ userId: 'bea', muted: false, deafened: false, camera: false, screen: false }],
+            c2: [
+                {
+                    userId: 'bea',
+                    muted: false,
+                    deafened: false,
+                    serverMuted: false,
+                    serverDeafened: false,
+                    camera: false,
+                    screen: false,
+                },
+            ],
         }),
     );
     const user = userEvent.setup();
@@ -114,7 +124,17 @@ it("leaves out a friend's call when they don't share activity", async () => {
     await screen.findByText('@bea');
     act(() =>
         participants.set({
-            c2: [{ userId: 'cy', muted: false, deafened: false, camera: false, screen: false }],
+            c2: [
+                {
+                    userId: 'cy',
+                    muted: false,
+                    deafened: false,
+                    serverMuted: false,
+                    serverDeafened: false,
+                    camera: false,
+                    screen: false,
+                },
+            ],
         }),
     );
     expect(screen.queryByRole('button', { name: s.join })).not.toBeInTheDocument();

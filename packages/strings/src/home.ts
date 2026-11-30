@@ -4,7 +4,7 @@ export const home = {
     createServer: 'Create a server',
     joinServer: 'Join with an invite',
     yourServers: 'Your servers',
-    roles: { owner: 'Owner', admin: 'Admin', member: 'Member' },
+    roles: { owner: 'Owner' },
     keys: {
         title: 'Keys',
         jump: 'Jump anywhere',

@@ -18,6 +18,8 @@ export interface VoiceState {
     since: number | null;
     muted: boolean;
     deafened: boolean;
+    serverMuted: boolean;
+    serverDeafened: boolean;
     local: Partial<Record<MediaSource, MediaStreamTrack>>;
     remotes: Record<string, Partial<Record<MediaSource, RemoteMedia>>>;
     speaking: Record<string, number>;
@@ -31,6 +33,8 @@ export const idleVoice: VoiceState = {
     since: null,
     muted: false,
     deafened: false,
+    serverMuted: false,
+    serverDeafened: false,
     local: {},
     remotes: {},
     speaking: {},

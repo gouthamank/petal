@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { fill, strings as allStrings } from '@petal/strings';
 import { Avatar, Button, cn, IconButton, nameColor } from '@petal/ui';
 import { useServices } from '#app/lib/services';
@@ -8,6 +8,7 @@ import { useSpeaking } from './useSpeaking';
 
 const s = allStrings.voice.tile;
 const st = allStrings.voice.stage;
+const sm = allStrings.voice.moderation;
 
 export interface TileProps {
     userId: string;
@@ -18,6 +19,8 @@ export interface TileProps {
     screen?: boolean;
     muted?: boolean;
     deafened?: boolean;
+    serverMuted?: boolean;
+    serverDeafened?: boolean;
     image?: string | null;
     isMe?: boolean;
     large?: boolean;
@@ -25,6 +28,7 @@ export interface TileProps {
     pinned?: boolean;
     onPin?(): void;
     onFullscreen?(): void;
+    actions?: ReactNode;
 }
 
 export function VideoTile({
@@ -36,6 +40,8 @@ export function VideoTile({
     screen,
     muted,
     deafened,
+    serverMuted,
+    serverDeafened,
     image,
     isMe,
     large,
@@ -43,6 +49,7 @@ export function VideoTile({
     pinned,
     onPin,
     onFullscreen,
+    actions,
 }: TileProps) {
     const { api } = useServices();
     const video = useRef<HTMLVideoElement>(null);
@@ -121,8 +128,8 @@ export function VideoTile({
                     </Button>
                 </div>
             )}
-            {(onPin || onFullscreen) && (
-                <div className="absolute top-1 right-1 flex gap-0.5 rounded-[3px] bg-bg/80 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-pressed=true]]:opacity-100">
+            {(onPin || onFullscreen || actions) && (
+                <div className="absolute top-1 right-1 flex gap-0.5 rounded-[3px] bg-bg/80 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-pressed=true]]:opacity-100 has-[[data-state=open]]:opacity-100">
                     {onPin && (
                         <IconButton
                             label={fill(pinned ? st.unpin : st.pin, { name })}
@@ -137,6 +144,7 @@ export function VideoTile({
                             ⤢
                         </IconButton>
                     )}
+                    {actions}
                 </div>
             )}
             <div className="absolute inset-x-0 bottom-0 flex items-center gap-[1ch] bg-bg/80 px-[1ch]">
@@ -146,7 +154,15 @@ export function VideoTile({
                 {isMe && !screen && <span className="text-dim">{s.you}</span>}
                 {screen && <span className="text-dim">· {s.screen}</span>}
                 <span className="ml-auto text-dim">
-                    {deafened ? (
+                    {serverDeafened ? (
+                        <span className="text-warn">
+                            <span aria-hidden>⊗</span> {sm.serverDeafened}
+                        </span>
+                    ) : serverMuted ? (
+                        <span className="text-warn">
+                            <span aria-hidden>⊗</span> {sm.serverMuted}
+                        </span>
+                    ) : deafened ? (
                         <span className="text-err">
                             <span aria-hidden>⊘</span> {s.deafened}
                         </span>

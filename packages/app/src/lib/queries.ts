@@ -4,6 +4,7 @@ import type {
     InvitePreview,
     Me,
     Member,
+    Override,
     PublicConfig,
     ServerDetail,
     ServerSummary,
@@ -17,6 +18,7 @@ export const keys = {
     server: (id: string) => ['server', id] as const,
     members: (id: string) => ['members', id] as const,
     invites: (id: string) => ['invites', id] as const,
+    overrides: (channelId: string) => ['overrides', channelId] as const,
     invite: (code: string) => ['invite', code] as const,
 };
 
@@ -70,4 +72,10 @@ export const invitePreviewQuery = (api: Api, code: string) =>
         queryKey: keys.invite(code),
         queryFn: () => api.get<InvitePreview>(`/api/invites/${code}`),
         retry: false,
+    });
+
+export const overridesQuery = (api: Api, channelId: string) =>
+    queryOptions({
+        queryKey: keys.overrides(channelId),
+        queryFn: () => api.get<Override[]>(`/api/channels/${channelId}/overrides`),
     });

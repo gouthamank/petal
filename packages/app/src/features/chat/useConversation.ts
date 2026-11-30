@@ -31,10 +31,7 @@ export function useConversation(
     const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
     const [editing, setEditing] = useState<ChatMessage | null>(null);
 
-    const names = useMemo(
-        () => new Map(members.map((m) => [m.userId, m.nickname ?? m.name])),
-        [members],
-    );
+    const names = useMemo(() => new Map(members.map((m) => [m.userId, m.name])), [members]);
     const displayName = useCallback(
         (userId: string | null, fallback: string) => (userId && names.get(userId)) || fallback,
         [names],

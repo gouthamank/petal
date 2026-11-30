@@ -12,15 +12,20 @@ import {
 import type { Auth } from '#server/auth';
 import { AppError } from '#server/errors';
 import { parseBody, requireUser } from '#server/http';
+import type { PermissionService } from '#server/services/permissions';
+import type { RoleService } from '#server/services/roles';
 import type { ServerService } from '#server/services/servers';
 import type { Storage } from '#server/services/storage';
 import type { Realtime } from '#server/socket/realtime';
 import type { VoiceService } from '#server/voice/service';
 import { deleteStoredFile, storeImageUpload } from './uploads';
 
-interface Deps {
+export interface ServerRouteDeps {
     auth: Auth;
     servers: ServerService;
+    permissions: PermissionService;
+    roles: RoleService;
+    refresh(serverId: string): Promise<void>;
     realtime: Realtime;
     storage: Storage;
     voice: VoiceService;
@@ -33,8 +38,11 @@ type InviteParams = { Params: { code: string } };
 
 export function registerServerRoutes(
     http: FastifyInstance,
-    { auth, servers, realtime, storage, voice }: Deps,
+    { auth, servers, permissions, roles, refresh, realtime, storage, voice }: ServerRouteDeps,
 ) {
+    const channelIds = async (serverId: string) =>
+        (await permissions.serverChannels(serverId)).map((c) => c.id);
+
     const user = (request: Parameters<typeof requireUser>[1]) => requireUser(auth, request);
 
     http.get('/api/servers', async (request) => servers.listForUser((await user(request)).id));
@@ -45,7 +53,11 @@ export function registerServerRoutes(
             me.id,
             parseBody(createServerInput, request.body).name,
         );
-        await realtime.subscribe(me.id, summary.id);
+        await realtime.subscribe(
+            me.id,
+            summary.id,
+            await permissions.visibleChannelIds(summary.id, me.id),
+        );
         realtime.toUser(me.id).emit('server:joined', summary);
         return reply.status(201).send(summary);
     });
@@ -68,7 +80,7 @@ export function registerServerRoutes(
     http.post<ServerParams>('/api/servers/:serverId/icon', async (request) => {
         const me = await user(request);
         const { serverId } = request.params;
-        await servers.requireRole(serverId, me.id, 'server:manage');
+        await permissions.requireServer(serverId, me.id, 'manageServer');
         const previous = (await servers.detail(serverId, me.id)).server.icon;
         const icon = await storeImageUpload(request, storage, `server-icons/${serverId}`);
         const server = await servers.update(serverId, me.id, { icon });
@@ -79,13 +91,14 @@ export function registerServerRoutes(
 
     http.delete<ServerParams>('/api/servers/:serverId', async (request, reply) => {
         const me = await user(request);
+        const ids = await channelIds(request.params.serverId);
         const server = await servers.remove(request.params.serverId, me.id);
         await deleteStoredFile(storage, server.icon);
         realtime
             .toServer(server.id)
             .emit('server:removed', { serverId: server.id, reason: 'deleted' });
         await voice.closeServer(server.id);
-        realtime.closeServer(server.id);
+        realtime.closeServer(server.id, ids);
         return reply.status(204).send();
     });
 
@@ -94,7 +107,7 @@ export function registerServerRoutes(
         const { serverId } = request.params;
         await servers.leave(serverId, me.id);
         await voice.removeMember(serverId, me.id);
-        await realtime.unsubscribe(me.id, serverId);
+        await realtime.unsubscribe(me.id, serverId, await channelIds(serverId));
         realtime.toServer(serverId).emit('member:removed', { serverId, userId: me.id });
         realtime.toUser(me.id).emit('server:removed', { serverId, reason: 'left' });
         return reply.status(204).send();
@@ -107,7 +120,7 @@ export function registerServerRoutes(
             me.id,
             parseBody(createChannelInput, request.body),
         );
-        realtime.toServer(channel.serverId).emit('channel:upserted', channel);
+        await refresh(channel.serverId);
         return reply.status(201).send(channel);
     });
 
@@ -119,7 +132,7 @@ export function registerServerRoutes(
             me.id,
             parseBody(reorderChannelsInput, request.body).channelIds,
         );
-        realtime.toServer(serverId).emit('channels:reordered', { serverId, channels });
+        await refresh(serverId);
         return channels;
     });
 
@@ -134,7 +147,7 @@ export function registerServerRoutes(
         }
         if (input.topic !== undefined) patch.topic = input.topic || null;
         const channel = await servers.updateChannel(channelId, me.id, patch);
-        realtime.toServer(channel.serverId).emit('channel:upserted', channel);
+        await refresh(channel.serverId);
         return channel;
     });
 
@@ -142,9 +155,8 @@ export function registerServerRoutes(
         const me = await user(request);
         const channel = await servers.deleteChannel(request.params.channelId, me.id);
         await voice.closeChannel(channel.id);
-        realtime
-            .toServer(channel.serverId)
-            .emit('channel:deleted', { serverId: channel.serverId, channelId: channel.id });
+        realtime.closeChannel(channel.id);
+        await refresh(channel.serverId);
         return reply.status(204).send();
     });
 
@@ -157,11 +169,10 @@ export function registerServerRoutes(
         const { serverId } = request.params;
         const userId = request.params.userId === 'me' ? me.id : request.params.userId;
         const input = parseBody(updateMemberInput, request.body);
-        let member = input.role ? await servers.setRole(serverId, me.id, userId, input.role) : null;
-        if (input.nickname !== undefined) {
-            member = await servers.setNickname(serverId, me.id, userId, input.nickname);
-        }
-        realtime.toServer(serverId).emit('member:upserted', { serverId, member: member! });
+        await roles.setMemberRoles(serverId, me.id, userId, input.roleIds);
+        const member = await servers.getMember(serverId, userId);
+        realtime.toServer(serverId).emit('member:upserted', { serverId, member });
+        await refresh(serverId);
         return member;
     });
 
@@ -170,7 +181,7 @@ export function registerServerRoutes(
         const { serverId, userId } = request.params;
         await servers.kick(serverId, me.id, userId);
         await voice.removeMember(serverId, userId);
-        await realtime.unsubscribe(userId, serverId);
+        await realtime.unsubscribe(userId, serverId, await channelIds(serverId));
         realtime.toServer(serverId).emit('member:removed', { serverId, userId });
         realtime.toUser(userId).emit('server:removed', { serverId, reason: 'kicked' });
         return reply.status(204).send();
@@ -205,7 +216,11 @@ export function registerServerRoutes(
         if (joined) {
             const member = await servers.getMember(server.id, me.id);
             realtime.toServer(server.id).emit('member:upserted', { serverId: server.id, member });
-            await realtime.subscribe(me.id, server.id);
+            await realtime.subscribe(
+                me.id,
+                server.id,
+                await permissions.visibleChannelIds(server.id, me.id),
+            );
             realtime.toUser(me.id).emit('server:joined', server);
         }
         return server;

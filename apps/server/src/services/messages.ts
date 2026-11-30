@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import {
-    can,
+    has,
     mentionedIds,
     MESSAGE_PAGE_SIZE,
     PENDING_UPLOAD_BYTES_MAX,
@@ -17,7 +17,7 @@ import { AppError } from '#server/errors';
 import { rooms } from '#server/socket/realtime';
 import type { DmService } from './dms';
 import { FILES_PREFIX } from './storage';
-import type { ServerService } from './servers';
+import type { PermissionService } from './permissions';
 import { uuidv7 } from './uuidv7';
 import { strings } from '@petal/strings';
 import type { FriendService } from './friends';
@@ -41,7 +41,7 @@ const toAttachment = (a: AttachmentRow): Attachment => ({
 
 export function createMessageService(
     db: Db,
-    servers: ServerService,
+    permissions: PermissionService,
     dms: DmService,
     friends: FriendService,
 ) {
@@ -52,16 +52,19 @@ export function createMessageService(
             const { participantIds } = await dms.requireParticipant(channelId, userId);
             return {
                 channel,
-                role: null,
+                perms: null,
                 participantIds,
                 audience: participantIds.map(rooms.user),
             };
         }
-        const role = await servers.requireRole(channel.serverId!, userId);
-        return { channel, role, participantIds: null, audience: [rooms.server(channel.serverId!)] };
+        const { permissions: perms } = await permissions.requireChannel(channelId, userId);
+        return { channel, perms, participantIds: null, audience: [rooms.channel(channel.id)] };
     }
 
     type Access = Awaited<ReturnType<typeof channelFor>>;
+
+    const allowed = (access: Access, key: Parameters<typeof has>[1]) =>
+        access.perms === null || has(access.perms, key);
 
     async function messageFor(messageId: string, userId: string) {
         const [row] = await db.select().from(messages).where(eq(messages.id, messageId));
@@ -274,6 +277,10 @@ export function createMessageService(
             }
             if (channel.type === 'voice')
                 throw new AppError('BAD_REQUEST', 'Messages can only be sent in text channels');
+            if (!allowed(access, 'sendMessages'))
+                throw new AppError('FORBIDDEN', 'You cannot send messages in this channel');
+            if (input.attachmentIds.length && !allowed(access, 'attachFiles'))
+                throw new AppError('FORBIDDEN', 'You cannot attach files in this channel');
             const threadId = input.threadId ?? null;
             if (threadId) {
                 const [root] = await db.select().from(messages).where(eq(messages.id, threadId));
@@ -356,8 +363,9 @@ export function createMessageService(
         },
 
         async remove(userId: string, messageId: string) {
-            const { row, role, audience } = await messageFor(messageId, userId);
-            if (row.authorId !== userId && !(role && can(role, 'message:manage'))) {
+            const { row, ...access } = await messageFor(messageId, userId);
+            const { audience } = access;
+            if (row.authorId !== userId && !(access.perms && has(access.perms, 'manageMessages'))) {
                 throw new AppError('FORBIDDEN', 'You cannot delete this message');
             }
             const files = await db.transaction(async (tx) => {
@@ -381,7 +389,8 @@ export function createMessageService(
         },
 
         async toggleReaction(userId: string, messageId: string, emoji: string) {
-            const { row, audience } = await messageFor(messageId, userId);
+            const { row, ...access } = await messageFor(messageId, userId);
+            const { audience } = access;
             if (row.deletedAt) throw new AppError('BAD_REQUEST', 'Message was deleted');
             const where = and(
                 eq(reactions.messageId, messageId),
@@ -392,6 +401,8 @@ export function createMessageService(
             if (existing) {
                 await db.delete(reactions).where(where);
             } else {
+                if (!allowed(access, 'addReactions'))
+                    throw new AppError('FORBIDDEN', 'You cannot add reactions in this channel');
                 const current = (await reactionsFor([messageId])).get(messageId) ?? [];
                 if (
                     !current.some((r) => r.emoji === emoji) &&
@@ -422,7 +433,8 @@ export function createMessageService(
         },
 
         async reads(serverId: string, userId: string): Promise<ChannelRead[]> {
-            await servers.requireRole(serverId, userId);
+            const visible = await permissions.visibleChannelIds(serverId, userId);
+            if (!visible.length) return [];
             const rows = await db
                 .select({
                     channelId: channels.id,
@@ -438,7 +450,7 @@ export function createMessageService(
                     messages,
                     and(eq(messages.channelId, channels.id), isNull(messages.threadId)),
                 )
-                .where(and(eq(channels.serverId, serverId), eq(channels.type, 'text')))
+                .where(and(inArray(channels.id, visible), eq(channels.type, 'text')))
                 .groupBy(channels.id, channelReads.lastReadId);
             const counts = await db.execute<{ channel_id: string; count: number }>(sql`
                 select m.channel_id, count(*)::int as count

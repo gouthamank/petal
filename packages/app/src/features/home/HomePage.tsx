@@ -5,6 +5,7 @@ import { Box, Button, Kbd } from '@petal/ui';
 import { openOverlay } from '#app/lib/overlays';
 import { serversQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
+import { useMe } from '#app/features/shell/useMe';
 import { FriendsSection } from './FriendsSection';
 
 const s = strings.home;
@@ -12,6 +13,7 @@ const s = strings.home;
 export function HomePage() {
     const { api } = useServices();
     const servers = useSuspenseQuery(serversQuery(api)).data;
+    const me = useMe();
 
     return (
         <main className="min-w-0 flex-1 overflow-y-auto">
@@ -43,7 +45,9 @@ export function HomePage() {
                                     ›
                                 </span>
                                 <span className="petal-content truncate">{server.name}</span>
-                                <span className="ml-auto text-dim">{s.roles[server.role]}</span>
+                                {server.ownerId === me.id && (
+                                    <span className="ml-auto text-dim">{s.roles.owner}</span>
+                                )}
                             </Link>
                         ))}
                     </Box>

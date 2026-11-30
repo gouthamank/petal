@@ -1,11 +1,11 @@
-import type { Member, MemberRole } from '@petal/protocol';
+import type { Member } from '@petal/protocol';
 
 export interface ChatTarget {
     channelId: string;
     serverId: string | null;
     name: string;
     glyph: '#' | '@' | '&';
-    role: MemberRole | null;
+    permissions: number;
     members: Member[];
 }
 

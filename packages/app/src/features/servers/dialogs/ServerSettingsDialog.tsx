@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-    AVATAR_TYPES,
-    can,
-    type Server,
-    type ServerDetail,
-    type ServerSummary,
-} from '@petal/protocol';
+import { AVATAR_TYPES, type Server, type ServerDetail, type ServerSummary } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { Avatar, Button, Dialog, Field, IconButton, Input, Notice, Spinner, Tabs } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
@@ -15,11 +9,13 @@ import { invitesQuery, keys } from '#app/lib/queries';
 import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
-import { useServer } from '#app/features/servers/useServer';
+import { usePermissions } from '#app/features/servers/useServer';
+import { RolesTab } from './RolesTab';
+import { useUnsaved, useUnsavedEdit } from './unsaved';
 
 const s = strings.servers.settings;
 
-type Tab = 'general' | 'invites' | 'danger';
+export type SettingsTab = 'general' | 'roles' | 'invites' | 'danger';
 
 export function ServerSettingsDialog({
     open,
@@ -28,38 +24,52 @@ export function ServerSettingsDialog({
 }: {
     open: boolean;
     onOpenChange(open: boolean): void;
-    initialTab: Tab;
+    initialTab: SettingsTab;
 }) {
-    const { server, role } = useServer();
-    const [tab, setTab] = useState<Tab>(initialTab);
+    const perms = usePermissions();
+    const { server } = perms.detail;
+    const available = (
+        [
+            perms.can('manageServer') && 'general',
+            perms.can('manageRoles') && 'roles',
+            perms.can('manageInvites') && 'invites',
+            perms.owner && 'danger',
+        ] as const
+    ).filter((t): t is SettingsTab => !!t);
+    const tabs = available.map((value) => ({ value, label: s.tabs[value] }));
+    const [picked, setTab] = useState<SettingsTab>(initialTab);
     useEffect(() => {
         if (open) setTab(initialTab);
     }, [open, initialTab]);
+    const tab: SettingsTab = available.includes(picked) ? picked : (available[0] ?? 'general');
 
-    const tabs = (
-        [
-            can(role, 'server:manage') && 'general',
-            can(role, 'invite:manage') && 'invites',
-            can(role, 'server:delete') && 'danger',
-        ] as const
-    )
-        .filter((t): t is Tab => !!t)
-        .map((value) => ({ value, label: s.tabs[value] }));
+    const unsaved = useUnsaved();
 
     return (
         <Dialog
             open={open}
-            onOpenChange={onOpenChange}
+            onOpenChange={(next) =>
+                next ? onOpenChange(true) : unsaved.guard(() => onOpenChange(false))
+            }
             title={rich(s.title, { server: <Content>{server.name}</Content> })}
+            className={tab === 'roles' ? 'max-w-[96ch]' : undefined}
+            footer={unsaved.footer}
         >
-            <Tabs value={tab} onChange={setTab} tabs={tabs} />
-            <div key={tab} className="flex animate-fade-in flex-col gap-4">
-                {tab === 'general' && <GeneralTab server={server} />}
-                {tab === 'invites' && <InvitesTab serverId={server.id} />}
-                {tab === 'danger' && (
-                    <DeleteTab server={server} onDone={() => onOpenChange(false)} />
-                )}
-            </div>
+            <unsaved.Provider value={unsaved.value}>
+                <Tabs<SettingsTab>
+                    value={tab}
+                    onChange={(next) => unsaved.guard(() => setTab(next))}
+                    tabs={tabs}
+                />
+                <div key={tab} className="flex animate-fade-in flex-col gap-4">
+                    {tab === 'general' && <GeneralTab server={server} />}
+                    {tab === 'roles' && <RolesTab />}
+                    {tab === 'invites' && <InvitesTab serverId={server.id} />}
+                    {tab === 'danger' && (
+                        <DeleteTab server={server} onDone={() => onOpenChange(false)} />
+                    )}
+                </div>
+            </unsaved.Provider>
         </Dialog>
     );
 }
@@ -84,12 +94,30 @@ function GeneralTab({ server }: { server: Server }) {
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
-    const run = async (fn: () => Promise<Server>, success: string) => {
+    const unsaved = useUnsavedEdit({
+        dirty: name.trim() !== server.name,
+        save: async () => {
+            const updated = await api.patch<Server>(`/api/servers/${server.id}`, {
+                name: name.trim(),
+            });
+            update(updated);
+            setName(updated.name);
+            flash(s.nameSaved, 'success');
+        },
+        reset: () => setName(server.name),
+    });
+
+    const upload = async (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        const form = new FormData();
+        form.append('file', file);
         setBusy(true);
         setError(null);
         try {
-            update(await fn());
-            flash(success, 'success');
+            update(await api.post<Server>(`/api/servers/${server.id}/icon`, form));
+            flash(s.iconUpdated, 'success');
         } catch (err) {
             setError(errorMessage(err));
         } finally {
@@ -99,16 +127,7 @@ function GeneralTab({ server }: { server: Server }) {
 
     const rename = (e: FormEvent) => {
         e.preventDefault();
-        void run(() => api.patch<Server>(`/api/servers/${server.id}`, { name }), s.nameSaved);
-    };
-
-    const upload = (e: ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        e.target.value = '';
-        if (!file) return;
-        const form = new FormData();
-        form.append('file', file);
-        void run(() => api.post<Server>(`/api/servers/${server.id}/icon`, form), s.iconUpdated);
+        if (name.trim()) void unsaved.save();
     };
 
     return (
@@ -128,28 +147,18 @@ function GeneralTab({ server }: { server: Server }) {
                     type="file"
                     accept={AVATAR_TYPES.join(',')}
                     className="hidden"
-                    onChange={upload}
+                    onChange={(e) => void upload(e)}
                 />
             </div>
-            <form onSubmit={rename} className="flex items-end gap-[2ch]">
-                <div className="flex-1">
-                    <Field label={s.name}>
-                        <Input
-                            required
-                            maxLength={48}
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                        />
-                    </Field>
-                </div>
-                <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={busy || name.trim() === server.name}
-                    className="pb-1.5"
-                >
-                    {strings.common.save}
-                </Button>
+            <form onSubmit={rename}>
+                <Field label={s.name}>
+                    <Input
+                        required
+                        maxLength={48}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                    />
+                </Field>
             </form>
         </>
     );

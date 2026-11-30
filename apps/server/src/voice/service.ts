@@ -1,10 +1,17 @@
 import type { types } from 'mediasoup';
-import type { IceServer, JoinVoiceAck } from '@petal/protocol';
+import {
+    has,
+    type IceServer,
+    type JoinVoiceAck,
+    type MediaSource,
+    type ModerationAction,
+    type PermissionKey,
+} from '@petal/protocol';
 import { AppError } from '#server/errors';
-import type { ServerService } from '#server/services/servers';
+import type { PermissionService } from '#server/services/permissions';
 import { rooms, type Realtime } from '#server/socket/realtime';
 import type { AppServer } from '#server/socket/register';
-import { VoiceRoom } from './room';
+import { VoiceRoom, type Moderation } from './room';
 import type { WorkerPool } from './workers';
 
 interface ChannelInfo {
@@ -18,21 +25,39 @@ interface Session {
     socketId: string;
 }
 
+const PLACEMENT_MS = 30_000;
+const UNMODERATED: Moderation = { serverMuted: false, serverDeafened: false };
+
+const moderationPatch: Record<ModerationAction, Partial<Moderation>> = {
+    mute: { serverMuted: true },
+    unmute: { serverMuted: false },
+    deafen: { serverDeafened: true },
+    undeafen: { serverDeafened: false },
+};
+
 export function createVoiceService(deps: {
     pool: WorkerPool;
-    servers: ServerService;
+    permissions: PermissionService;
     io: AppServer;
     realtime: Realtime;
     channelInfo(channelId: string): Promise<ChannelInfo | null>;
     iceServers(userId: string): IceServer[];
+    moderation: {
+        get(serverId: string, userId: string): Promise<Moderation>;
+        set(serverId: string, userId: string, patch: Partial<Moderation>): Promise<Moderation>;
+    };
 }) {
-    const { pool, servers, io, realtime } = deps;
+    const { pool, permissions, io, realtime } = deps;
     const roomsById = new Map<string, Promise<VoiceRoom>>();
     const sessions = new Map<string, Session>();
     const audiences = new Map<string, string[]>();
+    // A moderator's move lets the person into a channel they could not connect to themselves.
+    const placements = new Map<string, { channelId: string; at: number }>();
 
-    const audienceOf = (info: ChannelInfo) =>
-        info.serverId ? [rooms.server(info.serverId)] : info.participantIds.map(rooms.user);
+    const audienceOf = (channelId: string, info: ChannelInfo) =>
+        info.serverId ? [rooms.channel(channelId)] : info.participantIds.map(rooms.user);
+
+    const sourcePermission = (source: MediaSource) => (source === 'mic' ? 'speak' : 'video');
 
     const broadcast = (room: VoiceRoom) =>
         realtime.to(audiences.get(room.channelId) ?? []).emit('voice:participants', {
@@ -68,7 +93,39 @@ export function createVoiceService(deps: {
         return room;
     }
 
-    async function leave(userId: string, reason?: 'moved' | 'removed' | 'channel-deleted') {
+    async function roomOf(userId: string) {
+        const session = sessions.get(userId);
+        return session
+            ? ((await roomsById.get(session.channelId)?.catch(() => null)) ?? null)
+            : null;
+    }
+
+    async function moderatorOver(
+        actorId: string,
+        targetId: string,
+        channelId: string,
+        key: PermissionKey,
+    ) {
+        if (actorId === targetId) throw new AppError('FORBIDDEN', 'You cannot do that to yourself');
+        const { channel, server: actor } = await permissions.requireChannel(
+            channelId,
+            actorId,
+            key,
+        );
+        if (channel.type !== 'voice')
+            throw new AppError('BAD_REQUEST', 'That is not a voice channel');
+        const target = await permissions.access(channel.serverId, targetId).catch(() => {
+            throw new AppError('NOT_FOUND', 'Member not found');
+        });
+        if (actor.top <= target.top)
+            throw new AppError('FORBIDDEN', 'You cannot do that to this member');
+        return channel.serverId;
+    }
+
+    async function leave(
+        userId: string,
+        reason?: 'moved' | 'removed' | 'channel-deleted' | 'disconnected',
+    ) {
         const session = sessions.get(userId);
         if (!session) return;
         sessions.delete(userId);
@@ -98,8 +155,13 @@ export function createVoiceService(deps: {
         ): Promise<JoinVoiceAck & { ring: string[] }> {
             const info = await deps.channelInfo(channelId);
             if (!info) throw new AppError('NOT_FOUND', 'Channel not found');
-            if (info.serverId) await servers.requireRole(info.serverId, userId);
-            else if (!info.participantIds.includes(userId))
+            const placed = placements.get(userId);
+            placements.delete(userId);
+            if (info.serverId) {
+                if (placed?.channelId === channelId && Date.now() - placed.at < PLACEMENT_MS)
+                    await permissions.access(info.serverId, userId);
+                else await permissions.requireChannel(channelId, userId, 'connect');
+            } else if (!info.participantIds.includes(userId))
                 throw new AppError('NOT_FOUND', 'Channel not found');
             if (info.type === 'text')
                 throw new AppError('BAD_REQUEST', 'That is not a voice channel');
@@ -112,8 +174,11 @@ export function createVoiceService(deps: {
                 info.type === 'dm' && room.empty
                     ? info.participantIds.filter((id) => id !== userId)
                     : [];
-            audiences.set(channelId, audienceOf(info));
-            room.addPeer(userId, socketId);
+            const moderation = info.serverId
+                ? await deps.moderation.get(info.serverId, userId)
+                : UNMODERATED;
+            audiences.set(channelId, audienceOf(channelId, info));
+            room.addPeer(userId, socketId, moderation);
             sessions.set(userId, { channelId, socketId });
             await io.in(socketId).socketsJoin(rooms.voice(channelId));
             broadcast(room);
@@ -147,6 +212,17 @@ export function createVoiceService(deps: {
             input: Parameters<VoiceRoom['produce']>[1],
         ): Promise<{ producerId: string }> {
             const room = await current(userId, socketId);
+            if (room.serverId) {
+                const perms = await permissions.channelPerms(room.channelId, userId);
+                if (!has(perms, sourcePermission(input.source))) {
+                    throw new AppError(
+                        'FORBIDDEN',
+                        input.source === 'mic'
+                            ? 'You do not have permission to speak in this channel'
+                            : 'You do not have permission to share video in this channel',
+                    );
+                }
+            }
             const { producer, superseded } = await room.produce(userId, input);
             for (const s of superseded) {
                 io.to(rooms.voice(room.channelId)).emit('voice:producer:closed', {
@@ -164,6 +240,63 @@ export function createVoiceService(deps: {
             return { producerId: producer.id };
         },
 
+        async moderate(
+            actorId: string,
+            input: { channelId: string; userId: string; action: ModerationAction },
+        ) {
+            const key =
+                input.action === 'mute' || input.action === 'unmute'
+                    ? 'muteMembers'
+                    : 'deafenMembers';
+            const serverId = await moderatorOver(actorId, input.userId, input.channelId, key);
+            const room = await roomOf(input.userId);
+            const inCall = room?.serverId === serverId ? room : null;
+            if (inCall && inCall.channelId !== input.channelId)
+                throw new AppError('BAD_REQUEST', 'That person is in another voice channel');
+            const next = await deps.moderation.set(
+                serverId,
+                input.userId,
+                moderationPatch[input.action],
+            );
+            if (!inCall) return;
+            for (const producerId of await inCall.moderate(input.userId, next)) {
+                io.to(rooms.voice(inCall.channelId)).emit('voice:producer:closed', { producerId });
+            }
+            broadcast(inCall);
+        },
+
+        async move(actorId: string, input: { userId: string; channelId: string }) {
+            const session = sessions.get(input.userId);
+            const room = await roomOf(input.userId);
+            if (!session || !room?.serverId)
+                throw new AppError('BAD_REQUEST', 'That person is not in a call');
+            const serverId = await moderatorOver(
+                actorId,
+                input.userId,
+                room.channelId,
+                'moveMembers',
+            );
+            const { channel } = await permissions.requireChannel(
+                input.channelId,
+                actorId,
+                'connect',
+            );
+            if (channel.serverId !== serverId || channel.type !== 'voice')
+                throw new AppError('BAD_REQUEST', 'Pick a voice channel in this server');
+            if (channel.id === room.channelId) return;
+            placements.set(input.userId, { channelId: channel.id, at: Date.now() });
+            await leave(input.userId);
+            io.to(session.socketId).emit('voice:moved', { channelId: channel.id, serverId });
+        },
+
+        async disconnect(actorId: string, input: { channelId: string; userId: string }) {
+            await moderatorOver(actorId, input.userId, input.channelId, 'moveMembers');
+            const room = await roomOf(input.userId);
+            if (room?.channelId !== input.channelId)
+                throw new AppError('BAD_REQUEST', 'That person is not in this call');
+            await leave(input.userId, 'disconnected');
+        },
+
         async closeProducer(userId: string, socketId: string, producerId: string) {
             const room = await current(userId, socketId);
             if (room.closeProducer(userId, producerId)) {
@@ -172,15 +305,15 @@ export function createVoiceService(deps: {
             }
         },
 
-        async snapshot(serverIds: string[], dmChannelIds: string[]) {
-            const wanted = new Set([...serverIds, ...dmChannelIds]);
+        async snapshot(channelIds: string[]) {
+            const wanted = new Set(channelIds);
             const out: Array<{
                 channelId: string;
                 participants: ReturnType<VoiceRoom['participants']>;
             }> = [];
             for (const pending of roomsById.values()) {
                 const room = await pending.catch(() => null);
-                if (room && wanted.has(room.serverId ?? room.channelId)) {
+                if (room && wanted.has(room.channelId)) {
                     out.push({ channelId: room.channelId, participants: room.participants() });
                 }
             }
@@ -191,6 +324,29 @@ export function createVoiceService(deps: {
             const session = sessions.get(userId);
             const room = session ? await roomsById.get(session.channelId) : undefined;
             if (room?.serverId === serverId) await leave(userId, 'removed');
+        },
+
+        async enforce(serverId: string, members: Map<string, Record<string, number>>) {
+            for (const [userId, session] of [...sessions]) {
+                const room = await roomsById.get(session.channelId)?.catch(() => null);
+                if (room?.serverId !== serverId) continue;
+                const perms = members.get(userId)?.[room.channelId] ?? 0;
+                if (!has(perms, 'connect')) {
+                    await leave(userId, 'removed');
+                    continue;
+                }
+                const peer = room.peers.get(userId);
+                const revoked = [...(peer?.producers.values() ?? [])].filter(
+                    (p) => !has(perms, sourcePermission(p.appData.source)),
+                );
+                for (const p of revoked) {
+                    room.closeProducer(userId, p.id);
+                    io.to(rooms.voice(room.channelId)).emit('voice:producer:closed', {
+                        producerId: p.id,
+                    });
+                }
+                if (revoked.length) broadcast(room);
+            }
         },
 
         async closeChannel(channelId: string) {

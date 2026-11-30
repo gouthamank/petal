@@ -8,11 +8,11 @@ import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
-import { ada, fakeApi, fakeAuth, platform, sockets } from '#app/test/fakes';
+import { ada, fakeApi, fakeAuth, platform, sockets, serverDetail } from '#app/test/fakes';
 import { hasText } from '#app/test/text';
 
 const s = strings.chat;
-const typingText = s.typing.one.replace('{name}', 'Gardener');
+const typingText = s.typing.one.replace('{name}', 'Olive Hart');
 
 vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
@@ -33,12 +33,11 @@ const random: Channel = {
     position: 1,
 };
 
-const member = (userId: string, name: string, nickname: string | null = null): Member => ({
+const member = (userId: string, name: string): Member => ({
     userId,
     name,
     username: name.toLowerCase().replace(/[^a-z0-9]/g, ''),
-    nickname,
-    role: 'member',
+    roleIds: [],
     image: null,
     joinedAt: '2026-01-01T00:00:00.000Z',
 });
@@ -73,12 +72,9 @@ function setup(history: Message[], reads: ChannelRead[] = []) {
     const server = { id: 's1', name: 'Garden', icon: null, ownerId: 'olive' };
     const api = fakeApi({
         'GET /api/me': ada,
-        'GET /api/servers': [{ ...server, role: 'member' }],
-        'GET /api/servers/s1': { server, role: 'member', channels: [general, random] },
-        'GET /api/servers/s1/members': [
-            member('u1', 'Ada'),
-            member('olive', 'Olive Hart', 'Gardener'),
-        ],
+        'GET /api/servers': [server],
+        'GET /api/servers/s1': serverDetail(server, [general, random]),
+        'GET /api/servers/s1/members': [member('u1', 'Ada'), member('olive', 'Olive Hart')],
         'GET /api/servers/s1/reads': reads,
         'GET /api/channels/c1/messages?limit=50': { messages: history, hasMore: false },
     });
@@ -102,7 +98,7 @@ describe('message layouts', () => {
         ['boxed', 2],
         ['inline', 3],
     ] as const)(
-        'renders %s with nicknames, runs split by the new divider',
+        'renders %s with display names, runs split by the new divider',
         async (layout, names) => {
             updatePrefs({ messageLayout: layout });
             const first = message('olive', 'Olive Hart', 'morning', '2026-11-28T09:00:00Z');
@@ -117,7 +113,7 @@ describe('message layouts', () => {
             expect(
                 await within(await screen.findByRole('log')).findByText('morning'),
             ).toBeInTheDocument();
-            expect(within(log()).getAllByText('Gardener')).toHaveLength(names);
+            expect(within(log()).getAllByText('Olive Hart')).toHaveLength(names);
             expect(within(log()).getByText(s.list.new)).toBeInTheDocument();
         },
     );
@@ -182,6 +178,16 @@ it('formats the selection with shortcuts and opens the formatting guide', async 
     expect(within(guide).getByText(strings.common.keys.bold)).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(guide).not.toBeInTheDocument());
+});
+
+it('keeps the left arm of /shrug through markdown', async () => {
+    const { socket } = setup([]);
+    await screen.findByRole('log');
+    socket().acks['message:send'] = (input: { content: string }) =>
+        message('u1', 'Ada', input.content, new Date().toISOString());
+    const box = screen.getByRole('textbox', { name: s.composer.messageLabel('general') });
+    await userEvent.type(box, '/shrug fine{Enter}');
+    expect(await within(log()).findByText('fine ¯\\_(ツ)_/¯')).toBeInTheDocument();
 });
 
 it('shows live messages, typing and unread markers for other channels', async () => {
@@ -263,17 +269,17 @@ describe('mentions', () => {
         socket().acks['message:send'] = (input: { content: string }) =>
             message('u1', 'Ada', input.content, new Date().toISOString(), { mentions: ['olive'] });
         const box = screen.getByRole('textbox', { name: s.composer.messageLabel('general') });
-        await userEvent.type(box, 'hey @gar');
+        await userEvent.type(box, 'hey @oli');
         expect(screen.getByRole('listbox', { name: s.composer.mentions })).toHaveTextContent(
-            '@Gardener',
+            '@Olive Hart',
         );
         await userEvent.keyboard('{Tab}');
-        expect(box).toHaveValue('hey @Gardener ');
+        expect(box).toHaveValue('hey @Olive Hart ');
         await userEvent.type(box, 'look{Enter}');
         expect(socket().emitted.find(([e]) => e === 'message:send')?.[1]).toMatchObject({
             content: 'hey <@olive> look',
         });
-        expect(await within(log()).findByText('@Gardener')).toBeInTheDocument();
+        expect(await within(log()).findByText('@Olive Hart')).toBeInTheDocument();
     });
 
     it('highlights lines that mention me and counts mentions elsewhere', async () => {
@@ -301,7 +307,9 @@ describe('mentions', () => {
         ).toHaveTextContent('@1');
         expect(
             await screen.findByText(
-                hasText(fill(strings.alerts.mentionedIn, { name: 'Gardener', channel: 'random' })),
+                hasText(
+                    fill(strings.alerts.mentionedIn, { name: 'Olive Hart', channel: 'random' }),
+                ),
             ),
         ).toBeInTheDocument();
     });
@@ -333,5 +341,20 @@ describe('image viewer', () => {
         expect(await screen.findByRole('dialog', { name: 'back.png' })).toHaveTextContent('2 / 2');
         await userEvent.keyboard('{Escape}');
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('shows images as files when previews are off, and still opens the viewer', async () => {
+        updatePrefs({ imagePreviews: false });
+        setup([
+            message('olive', 'Olive Hart', 'first', '2026-11-28T09:00:00Z', {
+                attachments: [image('a1', 'cover.png')],
+            }),
+        ]);
+        await screen.findByRole('log');
+        expect(document.querySelector('img[alt="cover.png"]')).toBeNull();
+        await userEvent.click(screen.getByRole('button', { name: s.message.view('cover.png') }));
+        expect(await screen.findByRole('dialog', { name: 'cover.png' })).toBeInTheDocument();
+        await userEvent.keyboard('{Escape}');
+        updatePrefs({ imagePreviews: true });
     });
 });

@@ -19,6 +19,7 @@ import {
     consumerOptionsSchema,
     joinVoiceAck,
     mediaSources,
+    moderationActions,
     participantSchema,
     remoteProducerSchema,
     transportOptionsSchema,
@@ -89,6 +90,22 @@ export const clientEvents = {
         ack: z.object({}),
     },
     'voice:stats': { input: z.object({}), ack: z.array(transportStatsSchema) },
+    'voice:moderate': {
+        input: z.object({
+            channelId: z.string(),
+            userId: z.string(),
+            action: z.enum(moderationActions),
+        }),
+        ack: z.object({}),
+    },
+    'voice:move': {
+        input: z.object({ userId: z.string(), channelId: z.string() }),
+        ack: z.object({}),
+    },
+    'voice:disconnect': {
+        input: z.object({ channelId: z.string(), userId: z.string() }),
+        ack: z.object({}),
+    },
     'presence:set': {
         input: setPresenceInput,
         ack: z.object({ status: z.enum(selectableStatuses), text: z.string().nullable() }),
@@ -110,6 +127,8 @@ export const serverEvents = {
     'channels:reordered': z.object({ serverId: z.string(), channels: z.array(channelSchema) }),
     'member:upserted': z.object({ serverId: z.string(), member: memberSchema }),
     'member:removed': z.object({ serverId: z.string(), userId: z.string() }),
+    // Roles, overrides or channels changed: refetch the server detail and members.
+    'server:refresh': z.object({ serverId: z.string() }),
     'friend:upserted': friendSchema,
     'friend:removed': z.object({ userId: z.string() }),
     'message:created': messageSchema,
@@ -139,7 +158,10 @@ export const serverEvents = {
         channelId: z.string(),
         speakers: z.array(z.object({ userId: z.string(), volume: z.number() })),
     }),
-    'voice:ended': z.object({ reason: z.enum(['moved', 'removed', 'channel-deleted']) }),
+    'voice:ended': z.object({
+        reason: z.enum(['moved', 'removed', 'channel-deleted', 'disconnected']),
+    }),
+    'voice:moved': z.object({ channelId: z.string(), serverId: z.string() }),
     presence: presenceSchema,
     'presence:snapshot': z.object({ entries: z.array(presenceSchema) }),
     'dm:upserted': dmSchema,

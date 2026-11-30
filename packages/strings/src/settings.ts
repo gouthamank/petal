@@ -80,6 +80,8 @@ export const settings = {
         title: 'Messages',
         intro: 'How conversations are laid out in channels and DMs.',
         layout: 'Message layout',
+        imagePreviews: 'Show image previews',
+        imagePreviewsNote: 'Off shows images as files; click one to view it',
         layouts: { tree: 'Tree', grouped: 'Avatars', boxed: 'Boxed', inline: 'Inline' },
     },
     voice: {

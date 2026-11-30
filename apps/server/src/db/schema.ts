@@ -1,5 +1,6 @@
 import {
     boolean,
+    foreignKey,
     index,
     integer,
     pgEnum,
@@ -17,7 +18,6 @@ import {
     channelKinds,
     dmPolicies,
     friendRequestPolicies,
-    memberRoles,
     selectableStatuses,
 } from '@petal/protocol';
 
@@ -102,7 +102,6 @@ export const verification = pgTable(
     (t) => [index('verification_identifier_idx').on(t.identifier)],
 );
 
-export const memberRole = pgEnum('member_role', memberRoles);
 export const channelType = pgEnum('channel_type', channelKinds);
 
 export const servers = pgTable('servers', {
@@ -124,8 +123,8 @@ export const serverMembers = pgTable(
         userId: text('user_id')
             .notNull()
             .references(() => user.id, { onDelete: 'cascade' }),
-        role: memberRole('role').notNull().default('member'),
-        nickname: text('nickname'),
+        serverMuted: boolean('server_muted').notNull().default(false),
+        serverDeafened: boolean('server_deafened').notNull().default(false),
         joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
     },
     (t) => [
@@ -299,4 +298,55 @@ export const blocks = pgTable(
         primaryKey({ columns: [t.blockerId, t.blockedId] }),
         index('blocks_blocked_idx').on(t.blockedId),
     ],
+);
+
+export const roles = pgTable(
+    'roles',
+    {
+        id: uuid('id').primaryKey().defaultRandom(),
+        serverId: uuid('server_id')
+            .notNull()
+            .references(() => servers.id, { onDelete: 'cascade' }),
+        name: text('name').notNull(),
+        color: text('color'),
+        position: integer('position').notNull(),
+        permissions: integer('permissions').notNull(),
+        everyone: boolean('everyone').notNull().default(false),
+        hoist: boolean('hoist').notNull().default(false),
+        createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [index('roles_server_idx').on(t.serverId)],
+);
+
+export const memberRoles = pgTable(
+    'member_roles',
+    {
+        serverId: uuid('server_id').notNull(),
+        userId: text('user_id').notNull(),
+        roleId: uuid('role_id')
+            .notNull()
+            .references(() => roles.id, { onDelete: 'cascade' }),
+    },
+    (t) => [
+        primaryKey({ columns: [t.serverId, t.userId, t.roleId] }),
+        foreignKey({
+            columns: [t.serverId, t.userId],
+            foreignColumns: [serverMembers.serverId, serverMembers.userId],
+        }).onDelete('cascade'),
+    ],
+);
+
+export const channelOverrides = pgTable(
+    'channel_overrides',
+    {
+        channelId: uuid('channel_id')
+            .notNull()
+            .references(() => channels.id, { onDelete: 'cascade' }),
+        roleId: uuid('role_id')
+            .notNull()
+            .references(() => roles.id, { onDelete: 'cascade' }),
+        allow: integer('allow').notNull().default(0),
+        deny: integer('deny').notNull().default(0),
+    },
+    (t) => [primaryKey({ columns: [t.channelId, t.roleId] })],
 );

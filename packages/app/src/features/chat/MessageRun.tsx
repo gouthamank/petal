@@ -1,4 +1,3 @@
-import type { MemberRole } from '@petal/protocol';
 import { Avatar, cn, nameColor } from '@petal/ui';
 import type { ChatMessage } from '#app/lib/messages';
 import type { MessageLayout } from '#app/lib/prefs';
@@ -11,7 +10,7 @@ export interface RunProps {
     messages: ChatMessage[];
     layout: Exclude<MessageLayout, 'inline'>;
     meId: string;
-    role: MemberRole | null;
+    permissions: number;
     displayName(userId: string | null, fallback: string): string;
     showPreviews: boolean;
     actions: LineActions;

@@ -2,6 +2,7 @@ import type { Auth } from '#server/auth';
 import { toWebHeaders } from '#server/http';
 import type { DmService } from '#server/services/dms';
 import type { MessageService } from '#server/services/messages';
+import type { PermissionService } from '#server/services/permissions';
 import type { PresenceService } from '#server/services/presence';
 import type { ServerService } from '#server/services/servers';
 import type { Storage } from '#server/services/storage';
@@ -17,6 +18,7 @@ export const SERVER_VERSION = '0.1.0';
 export interface SocketDeps {
     auth: Auth;
     servers: ServerService;
+    permissions: PermissionService;
     messages: MessageService;
     dms: DmService;
     presence: PresenceService;
@@ -26,7 +28,7 @@ export interface SocketDeps {
 }
 
 export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
-    const { auth, servers, dms, presence } = deps;
+    const { auth, servers, permissions, dms, presence } = deps;
     const nudges = new Map<string, number>();
     io.use(async (socket, next) => {
         const headers = toWebHeaders(socket.handshake.headers);
@@ -55,11 +57,22 @@ export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
             servers.serverIdsFor(id),
             dms.channelIdsFor(id),
         ]);
-        await socket.join([rooms.user(id), ...serverIds.map(rooms.server)]);
+        const visible = (
+            await Promise.all(
+                serverIds.map((serverId) =>
+                    permissions.visibleChannelIds(serverId, id).catch(() => []),
+                ),
+            )
+        ).flat();
+        await socket.join([
+            rooms.user(id),
+            ...serverIds.map(rooms.server),
+            ...visible.map(rooms.channel),
+        ]);
         await presence.connect(id, socket.id);
         socket.emit('hello', { serverVersion: SERVER_VERSION });
         socket.emit('presence:snapshot', { entries: await presence.snapshotFor(id) });
-        for (const state of await deps.voice.snapshot(serverIds, dmIds))
+        for (const state of await deps.voice.snapshot([...visible, ...dmIds]))
             socket.emit('voice:participants', state);
     });
 }

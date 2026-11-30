@@ -65,7 +65,6 @@ export const isDmUnread = (dm: Dm) => isAfter(dm.lastMessageId, dm.lastReadId);
 export const dmMembers = (dm: Dm): Member[] =>
     dm.participants.map((p) => ({
         ...p,
-        nickname: null,
-        role: 'member',
+        roleIds: [],
         joinedAt: '',
     }));

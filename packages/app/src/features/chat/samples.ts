@@ -1,4 +1,5 @@
 import type { ChatMessage } from '#app/lib/messages';
+import { DM_PERMISSIONS } from '#app/lib/permissions';
 import type { LineActions } from './MessageLine';
 
 export const ME = 'preview-you';
@@ -41,7 +42,7 @@ export const sampleActions: LineActions = {
 };
 export const sampleLineProps = {
     meId: ME,
-    role: null,
+    permissions: DM_PERMISSIONS,
     displayName: (id: string | null, fallback: string) => (id && names[id]) || fallback,
     showPreviews: false,
     actions: sampleActions,

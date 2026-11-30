@@ -7,7 +7,7 @@ import { plural, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
-import { ada, fakeApi, fakeAuth, platform, sockets } from '#app/test/fakes';
+import { ada, fakeApi, fakeAuth, platform, sockets, serverDetail } from '#app/test/fakes';
 
 const s = strings.chat;
 
@@ -25,8 +25,7 @@ const member = (userId: string, name: string): Member => ({
     userId,
     name,
     username: name.toLowerCase().replace(/[^a-z0-9]/g, ''),
-    nickname: null,
-    role: 'member',
+    roleIds: [],
     image: null,
     joinedAt: '2026-01-01T00:00:00.000Z',
 });
@@ -62,8 +61,8 @@ function setup() {
     const server = { id: 's1', name: 'Garden', icon: null, ownerId: 'olive' };
     const api = fakeApi({
         'GET /api/me': ada,
-        'GET /api/servers': [{ ...server, role: 'member' }],
-        'GET /api/servers/s1': { server, role: 'member', channels: [general] },
+        'GET /api/servers': [server],
+        'GET /api/servers/s1': serverDetail(server, [general]),
         'GET /api/servers/s1/members': [member('u1', 'Ada'), member('olive', 'Olive')],
         'GET /api/servers/s1/reads': [],
         'GET /api/channels/c1/messages?limit=50': { messages: [root], hasMore: false },

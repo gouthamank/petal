@@ -13,12 +13,15 @@ import { registerDmRoutes } from './routes/dms';
 import { registerFriendRoutes } from './routes/friends';
 import { registerMeRoutes } from './routes/me';
 import { registerMessageRoutes } from './routes/messages';
+import { registerRoleRoutes } from './routes/roles';
 import { registerServerRoutes } from './routes/servers';
 import { createSmtpMailer, type Mailer } from './services/mailer';
 import { createDmService } from './services/dms';
 import { createFriendService } from './services/friends';
 import { createMessageService } from './services/messages';
+import { createPermissionService } from './services/permissions';
 import { createPresenceService } from './services/presence';
+import { createRoleService } from './services/roles';
 import { createServerService } from './services/servers';
 import { createLocalStorage, createS3Storage, type Storage } from './services/storage';
 import { createRealtime } from './socket/realtime';
@@ -108,10 +111,12 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         },
     });
     const realtime = createRealtime(io);
-    const servers = createServerService(database.db);
+    const permissions = createPermissionService(database.db);
+    const servers = createServerService(database.db, permissions);
+    const roles = createRoleService(database.db, permissions);
     const friends = createFriendService(database.db);
     const dms = createDmService(database.db, friends);
-    const messages = createMessageService(database.db, servers, dms, friends);
+    const messages = createMessageService(database.db, permissions, dms, friends);
     const presence = createPresenceService({ db: database.db, io, servers, dms, friends });
     const pool = await createWorkerPool({
         count: env.RTC_WORKERS,
@@ -129,9 +134,13 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
                 { urls: env.TURN_URLS, secret: env.TURN_SECRET, ttl: env.TURN_TTL },
                 userId,
             ),
-        servers,
+        permissions,
         io,
         realtime,
+        moderation: {
+            get: (serverId, userId) => servers.voiceModeration(serverId, userId),
+            set: (serverId, userId, patch) => servers.setVoiceModeration(serverId, userId, patch),
+        },
         async channelInfo(channelId) {
             const [row] = await database.db
                 .select({ serverId: schema.channels.serverId, type: schema.channels.type })
@@ -168,13 +177,30 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
             }
         },
     );
-    registerServerRoutes(http, { auth, servers, realtime, storage, voice });
+    const refresh = async (serverId: string) => {
+        const { channelIds, members } = await permissions.everyMember(serverId);
+        realtime.syncChannels(channelIds, members);
+        await voice.enforce(serverId, members);
+        realtime.toServer(serverId).emit('server:refresh', { serverId });
+    };
+    registerServerRoutes(http, {
+        auth,
+        servers,
+        permissions,
+        roles,
+        refresh,
+        realtime,
+        storage,
+        voice,
+    });
+    registerRoleRoutes(http, { auth, roles, refresh });
     registerMessageRoutes(http, { auth, messages, storage });
     registerDmRoutes(http, { auth, dms, realtime, voice });
     registerFriendRoutes(http, { auth, friends, realtime, presence });
     registerSocketHandlers(io, {
         auth,
         servers,
+        permissions,
         messages,
         dms,
         presence,

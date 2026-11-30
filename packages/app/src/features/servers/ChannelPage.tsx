@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
 import { cn, IconButton, Tooltip } from '@petal/ui';
 import { membersQuery } from '#app/lib/queries';
+import { channelBits } from '#app/lib/permissions';
 import { sidePanel, toggleSidePanel } from '#app/lib/panels';
 import { readsQuery } from '#app/lib/reads';
 import { useServices } from '#app/lib/services';
@@ -21,7 +22,8 @@ const s = strings.servers.channel;
 
 export function ChannelPage() {
     const { api } = useServices();
-    const { channels, role, server } = useServer();
+    const detail = useServer();
+    const { channels, server } = detail;
     const { channelId } = useParams({ from: '/app/servers/$serverId/$channelId' });
     const { thread } = useSearch({ from: '/app/servers/$serverId/$channelId' });
     const navigate = useNavigate({ from: '/servers/$serverId/$channelId' });
@@ -42,7 +44,7 @@ export function ChannelPage() {
         serverId: server.id,
         name: channel.name,
         glyph: '#',
-        role,
+        permissions: channelBits(detail, channel.id),
         members: members ?? [],
     };
     const readId = reads
@@ -66,7 +68,7 @@ export function ChannelPage() {
                                 className={cn(showMembers && 'text-fg')}
                             >
                                 {s.members}
-                                {members ? ` ${members.length}` : ''}
+                                {members ? `: ${members.length}` : ''}
                             </IconButton>
                         </Tooltip>
                     </div>

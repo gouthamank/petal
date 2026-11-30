@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { ATTACHMENT_MAX_BYTES } from '@petal/protocol';
+import { ATTACHMENT_MAX_BYTES, has } from '@petal/protocol';
 import type { Auth } from '#server/auth';
 import { AppError } from '#server/errors';
 import { requireUser } from '#server/http';
@@ -36,9 +36,11 @@ export function registerMessageRoutes(http: FastifyInstance, { auth, messages, s
 
     http.post<ChannelParams>('/api/channels/:channelId/attachments', async (request, reply) => {
         const user = await requireUser(auth, request);
-        const { channel } = await messages.channelFor(request.params.channelId, user.id);
+        const { channel, perms } = await messages.channelFor(request.params.channelId, user.id);
         if (channel.type === 'voice')
             throw new AppError('BAD_REQUEST', 'Files can only be shared in text channels');
+        if (perms !== null && !has(perms, 'attachFiles'))
+            throw new AppError('FORBIDDEN', 'You cannot attach files in this channel');
         await messages.checkUploadAllowed(user.id);
         const file = await request.file({ limits: { fileSize: ATTACHMENT_MAX_BYTES, files: 1 } });
         if (!file) throw new AppError('BAD_REQUEST', 'No file uploaded');

@@ -59,9 +59,8 @@ export function MessageList({
     const inThread = !!scope.threadId;
     const lines = systemLines.use();
     const p = prefs.use();
-    const { density } = p;
     const layout = activeLayout(p);
-    const showPreviews = density !== 'dense';
+    const showPreviews = p.imagePreviews;
     const scroller = useRef<HTMLDivElement>(null);
     const stick = useRef(true);
     const anchor = useRef<{ height: number; top: number } | null>(null);
@@ -82,7 +81,7 @@ export function MessageList({
         () => (layout === 'inline' ? timeline : toRuns(timeline)),
         [timeline, layout],
     );
-    const lineProps = { meId, role: target.role, displayName, showPreviews, actions };
+    const lineProps = { meId, permissions: target.permissions, displayName, showPreviews, actions };
 
     const last = data?.messages.at(-1);
     useLayoutEffect(() => {

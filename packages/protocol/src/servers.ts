@@ -1,7 +1,5 @@
 import { z } from 'zod';
-
-export const memberRoles = ['owner', 'admin', 'member'] as const;
-export type MemberRole = (typeof memberRoles)[number];
+import { permissionBits } from './permissions';
 
 export const channelTypes = ['text', 'voice'] as const;
 export type ChannelType = (typeof channelTypes)[number];
@@ -15,7 +13,7 @@ export const serverSchema = z.object({
 });
 export type Server = z.infer<typeof serverSchema>;
 
-export const serverSummarySchema = serverSchema.extend({ role: z.enum(memberRoles) });
+export const serverSummarySchema = serverSchema;
 export type ServerSummary = z.infer<typeof serverSummarySchema>;
 
 export const channelSchema = z.object({
@@ -33,16 +31,40 @@ export const memberSchema = z.object({
     name: z.string(),
     username: z.string(),
     image: z.string().nullable(),
-    nickname: z.string().nullable(),
-    role: z.enum(memberRoles),
+    roleIds: z.array(z.string()),
     joinedAt: z.string(),
 });
 export type Member = z.infer<typeof memberSchema>;
 
+export const ROLE_COLOR = /^#[0-9a-f]{6}$/i;
+
+export const roleSchema = z.object({
+    id: z.string(),
+    name: z.string(),
+    color: z.string().nullable(),
+    position: z.number().int(),
+    permissions: permissionBits,
+    everyone: z.boolean(),
+    hoist: z.boolean(),
+});
+export type Role = z.infer<typeof roleSchema>;
+
+export const overrideSchema = z.object({
+    roleId: z.string(),
+    allow: permissionBits,
+    deny: permissionBits,
+});
+export type Override = z.infer<typeof overrideSchema>;
+
+// Channels are only the ones the viewer can see; permissions are the viewer's own.
 export const serverDetailSchema = z.object({
     server: serverSchema,
-    role: z.enum(memberRoles),
+    roles: z.array(roleSchema),
     channels: z.array(channelSchema),
+    permissions: z.object({
+        server: permissionBits,
+        channels: z.record(z.string(), permissionBits),
+    }),
 });
 export type ServerDetail = z.infer<typeof serverDetailSchema>;
 
@@ -111,20 +133,33 @@ export const createInviteInput = z.object({
 });
 export type CreateInviteInput = z.input<typeof createInviteInput>;
 
-export const updateMemberInput = z
-    .object({
-        role: z.enum(['admin', 'member']).optional(),
-        nickname: z
-            .string()
-            .trim()
-            .max(32)
-            .nullable()
-            .optional()
-            .transform((n) => (n === '' ? null : n)),
-    })
-    .refine((m) => m.role !== undefined || m.nickname !== undefined, {
-        message: 'Nothing to update',
-    });
+export const updateMemberInput = z.object({
+    roleIds: z.array(z.string()).max(50),
+});
+
+const roleName = z.string().trim().min(1, 'Name is required').max(32);
+const roleColor = z.string().regex(ROLE_COLOR).nullable();
+
+export const createRoleInput = z.object({
+    name: roleName,
+    color: roleColor.optional(),
+    permissions: permissionBits.optional(),
+    hoist: z.boolean().optional(),
+});
+export type CreateRoleInput = z.input<typeof createRoleInput>;
+
+export const updateRoleInput = z.object({
+    name: roleName.optional(),
+    color: roleColor.optional(),
+    permissions: permissionBits.optional(),
+    hoist: z.boolean().optional(),
+});
+export type UpdateRoleInput = z.input<typeof updateRoleInput>;
+
+// Highest first; @everyone is always last and is not listed.
+export const reorderRolesInput = z.object({ roleIds: z.array(z.string()).min(1) });
+
+export const channelOverridesInput = z.object({ overrides: z.array(overrideSchema).max(100) });
 export type UpdateMemberInput = z.input<typeof updateMemberInput>;
 
 export function parseInviteCode(input: string): string | null {

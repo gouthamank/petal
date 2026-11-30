@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { PERM } from '@petal/protocol';
 import { fill, plural, strings } from '@petal/strings';
 import { signUp } from './helpers';
 
@@ -97,6 +98,37 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
         await expect(june.page.getByText('@ada')).toBeVisible();
         await expect(ada.page.getByText(strings.friends.outgoing, { exact: true })).toHaveCount(0);
         await ada.page.goto(`/servers/${serverId}`);
+    });
+
+    await test.step('a hidden channel disappears and a read-only one locks the composer', async () => {
+        const api = ada.page.request;
+        const detail = await (await api.get(`/api/servers/${serverId}`)).json();
+        const everyone = detail.roles.find((r: { everyone: boolean }) => r.everyone).id;
+        const general = detail.channels.find((c: { name: string }) => c.name === 'general').id;
+        const staff = await (
+            await api.post(`/api/servers/${serverId}/channels`, {
+                data: { type: 'text', name: 'staff' },
+            })
+        ).json();
+        await june.page.goto(`/servers/${serverId}/${general}`);
+        await expect(june.page.getByRole('link', { name: /staff/ })).toBeVisible();
+
+        await api.put(`/api/channels/${staff.id}/overrides`, {
+            data: {
+                overrides: [{ roleId: everyone, allow: 0, deny: PERM.viewChannel }],
+            },
+        });
+        await expect(june.page.getByRole('link', { name: /staff/ })).toHaveCount(0);
+
+        await api.put(`/api/channels/${general}/overrides`, {
+            data: {
+                overrides: [{ roleId: everyone, allow: 0, deny: PERM.sendMessages }],
+            },
+        });
+        await expect(
+            june.page.getByRole('textbox', { name: chat.composer.messageLabel('general') }),
+        ).toBeDisabled();
+        await api.put(`/api/channels/${general}/overrides`, { data: { overrides: [] } });
     });
 
     await test.step('dm call rings and connects', async () => {

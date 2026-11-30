@@ -362,6 +362,9 @@ importers:
       '@petal/config':
         specifier: workspace:*
         version: link:../packages/config
+      '@petal/protocol':
+        specifier: workspace:*
+        version: link:../packages/protocol
       '@petal/strings':
         specifier: workspace:*
         version: link:../packages/strings

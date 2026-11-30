@@ -4,6 +4,7 @@ import { dmTitle, type Dm } from '@petal/protocol';
 import { list, strings } from '@petal/strings';
 import { Avatar, Button, cn, IconButton, nameColor, Tooltip } from '@petal/ui';
 import { dmMembers, dmsQuery } from '#app/lib/dms';
+import { DM_PERMISSIONS } from '#app/lib/permissions';
 import { sidePanel, toggleSidePanel } from '#app/lib/panels';
 import { useRealtime } from '#app/lib/realtime';
 import { Content } from '#app/lib/rich';
@@ -95,7 +96,7 @@ export function DmPage() {
         serverId: null,
         name: title,
         glyph: dm.kind === 'dm' ? '@' : '&',
-        role: null,
+        permissions: DM_PERMISSIONS,
         members: dmMembers(dm),
     };
     const inCall = v.channelId === dm.id && v.status !== 'idle' && v.status !== 'error';

@@ -131,3 +131,19 @@ it('consumes producers announced later and cleans up on leave', async () => {
 it('maps tile width to simulcast layers', () => {
     expect([200, 480, 1280].map(layerForWidth)).toEqual([0, 1, 2]);
 });
+
+it('drops its own mic when the server closes it and produces a new one on unmute', async () => {
+    const { socket, session } = setup();
+    await session.join('v1', 's1');
+    const mic = session.producers.get('mic')!;
+    socket.fire('voice:producer:closed', { producerId: mic.id });
+    expect(session.producers.has('mic')).toBe(false);
+    expect(mic.closed).toBe(true);
+    expect(voice.get().local.mic).toBeUndefined();
+
+    voice.set({ ...voice.get(), muted: true });
+    await session.setMuted(false);
+    expect(session.producers.get('mic')?.id).toBe('mine-1');
+    expect(voice.get().muted).toBe(false);
+    expect(socket.emitted.at(-1)).toEqual(['voice:state', { muted: false, deafened: false }]);
+});

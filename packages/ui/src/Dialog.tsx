@@ -9,6 +9,7 @@ export interface DialogProps {
     title: ReactNode;
     description?: ReactNode;
     children: ReactNode;
+    footer?: ReactNode;
     className?: string;
 }
 
@@ -18,6 +19,7 @@ export function Dialog({
     title,
     description,
     children,
+    footer,
     className,
 }: DialogProps) {
     return (
@@ -50,6 +52,7 @@ export function Dialog({
                         </RadixDialog.Description>
                     )}
                     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">{children}</div>
+                    {footer}
                 </RadixDialog.Content>
             </RadixDialog.Portal>
         </RadixDialog.Root>

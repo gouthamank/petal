@@ -21,6 +21,7 @@ import { useCallInfo } from './useCallInfo';
 import { keyLabel } from './usePushToTalk';
 
 const s = strings.voice.bar;
+const sm = strings.voice.moderation;
 
 export function CallBar() {
     const v = voice.use();
@@ -49,24 +50,39 @@ export function CallBar() {
         action: CallAction,
         onClick: () => void,
         danger = false,
-    ) => (
-        <Tooltip
-            content={
-                <>
-                    {label} · <Kbd>{shortcutLabel(action)}</Kbd>
-                </>
-            }
-        >
+        locked?: string,
+    ) => {
+        const button = (
             <Button
                 variant={on ? (danger ? 'danger' : 'primary') : 'default'}
                 onClick={onClick}
+                disabled={!!locked}
                 aria-pressed={on}
                 aria-keyshortcuts={`Control+Shift+${callShortcuts[action].toUpperCase()}`}
             >
                 {label}
             </Button>
-        </Tooltip>
-    );
+        );
+        return (
+            <Tooltip
+                content={
+                    locked ?? (
+                        <>
+                            {label} · <Kbd>{shortcutLabel(action)}</Kbd>
+                        </>
+                    )
+                }
+            >
+                {locked ? (
+                    // Disabled buttons swallow pointer events, so the tooltip hangs off a wrapper.
+                    <span>{button}</span>
+                ) : (
+                    button
+                )}
+            </Tooltip>
+        );
+    };
+    const silenced = v.serverDeafened ? sm.deafenedHint : v.serverMuted ? sm.mutedHint : undefined;
 
     return (
         <div
@@ -115,8 +131,14 @@ export function CallBar() {
                     )}
                 </span>
             )}
+            {(v.serverMuted || v.serverDeafened) && (
+                <span className="text-warn">
+                    <span aria-hidden>⊗</span>{' '}
+                    {v.serverDeafened ? sm.serverDeafened : sm.serverMuted}
+                </span>
+            )}
             <span className={cn('ml-auto flex flex-wrap items-center gap-x-[2ch]')}>
-                {ptt ? (
+                {ptt && !silenced ? (
                     <span
                         aria-live="polite"
                         className={cn('px-[1ch]', v.muted ? 'text-dim' : 'bg-ok/20 text-ok')}
@@ -136,6 +158,7 @@ export function CallBar() {
                         'mute',
                         () => void toggleMute(),
                         true,
+                        silenced,
                     )
                 )}
                 {toggle(
@@ -144,6 +167,7 @@ export function CallBar() {
                     'deafen',
                     () => void toggleDeafen(),
                     true,
+                    v.serverDeafened ? sm.deafenedHint : undefined,
                 )}
                 {toggle(!!v.local.camera, s.camera, 'camera', () => void toggleCamera())}
                 {toggle(!!v.local.screen, s.screen, 'screen', () => void toggleScreen())}

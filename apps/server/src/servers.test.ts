@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Channel, Invite, Member, ServerDetail, ServerSummary } from '@petal/protocol';
+import {
+    ALL_PERMISSIONS,
+    type Channel,
+    type Invite,
+    type Member,
+    type ServerDetail,
+    type ServerSummary,
+} from '@petal/protocol';
 import {
     createTestApp,
     createUser,
@@ -46,7 +53,12 @@ describe('servers', () => {
             name: '  Garden ',
         });
         expect(created.status).toBe(201);
-        expect(created.body).toMatchObject({ name: 'Garden', role: 'owner', ownerId: owner.id });
+        expect(created.body).toEqual({
+            id: expect.any(String),
+            name: 'Garden',
+            icon: null,
+            ownerId: owner.id,
+        });
 
         const { body: detail } = await call<ServerDetail>(
             owner,
@@ -57,6 +69,11 @@ describe('servers', () => {
             ['text', 'general'],
             ['voice', 'Lounge'],
         ]);
+        expect(detail.roles.map((r) => [r.name, r.position, r.everyone])).toEqual([
+            ['Admin', 1, false],
+            ['@everyone', 0, true],
+        ]);
+        expect(detail.permissions.server).toBe(ALL_PERMISSIONS);
 
         const { body: list } = await call<ServerSummary[]>(owner, 'GET', '/api/servers');
         expect(list).toHaveLength(1);
@@ -80,9 +97,23 @@ describe('servers', () => {
         });
         expect(denied.status).toBe(403);
 
-        await call(owner, 'PATCH', `/api/servers/${server.id}/members/${member.id}`, {
-            role: 'admin',
-        });
+        const { body: detail } = await call<ServerDetail>(
+            owner,
+            'GET',
+            `/api/servers/${server.id}`,
+        );
+        const admin = detail.roles.find((r) => r.name === 'Admin')!;
+        const assigned = await call<Member>(
+            owner,
+            'PATCH',
+            `/api/servers/${server.id}/members/${member.id}`,
+            { roleIds: [admin.id] },
+        );
+        expect(assigned.body.roleIds).toEqual([admin.id]);
+        expect(
+            (await call(owner, 'PATCH', `/api/servers/${server.id}/members/${member.id}`, {}))
+                .status,
+        ).toBe(400);
         const created = await call<Channel>(member, 'POST', `/api/servers/${server.id}/channels`, {
             type: 'text',
             name: 'Show And Tell',
@@ -187,7 +218,7 @@ describe('servers', () => {
             'GET',
             `/api/servers/${server.id}/members`,
         );
-        expect(members.map((m) => m.role)).toEqual(['owner']);
+        expect(members.map((m) => m.userId)).toEqual([owner.id]);
     });
 });
 
@@ -210,15 +241,15 @@ describe('realtime', () => {
         const joined = joinerSocket.next('server:joined');
         const memberSeen = ownerSocket.next('member:upserted');
         await call(joiner, 'POST', `/api/invites/${invite.code}/accept`);
-        expect(await joined).toMatchObject({ id: server.id, role: 'member' });
-        expect(await memberSeen).toMatchObject({ member: { userId: joiner.id, role: 'member' } });
+        expect(await joined).toMatchObject({ id: server.id });
+        expect(await memberSeen).toMatchObject({ member: { userId: joiner.id, roleIds: [] } });
 
-        const channelSeen = joinerSocket.next('channel:upserted');
+        const refreshed = joinerSocket.next('server:refresh');
         await call(owner, 'POST', `/api/servers/${server.id}/channels`, {
             type: 'voice',
             name: 'Studio',
         });
-        expect(await channelSeen).toMatchObject({ name: 'Studio', type: 'voice' });
+        expect(await refreshed).toEqual({ serverId: server.id });
 
         ownerSocket.socket.close();
         joinerSocket.socket.close();
@@ -238,7 +269,7 @@ describe('realtime', () => {
             name: 'secret',
         });
         await new Promise((r) => setTimeout(r, 100));
-        expect(memberSocket.events.map(([e]) => e)).not.toContain('channel:upserted');
+        expect(memberSocket.events.map(([e]) => e)).not.toContain('server:refresh');
         memberSocket.socket.close();
     });
 
@@ -248,59 +279,6 @@ describe('realtime', () => {
         const seen = ownerSocket.next('member:upserted');
         await call(member, 'PATCH', '/api/me', { name: 'Renamed' });
         expect(await seen).toMatchObject({ member: { userId: member.id, name: 'Renamed' } });
-        ownerSocket.socket.close();
-    });
-});
-
-describe('nicknames', () => {
-    it('lets members set their own and higher roles set lower ones', async () => {
-        const { owner, member, server } = await serverWithMember();
-        const self = await call<Member>(member, 'PATCH', `/api/servers/${server.id}/members/me`, {
-            nickname: '  Sprout ',
-        });
-        expect(self.body).toMatchObject({ userId: member.id, nickname: 'Sprout' });
-
-        const denied = await call(
-            member,
-            'PATCH',
-            `/api/servers/${server.id}/members/${owner.id}`,
-            {
-                nickname: 'Boss',
-            },
-        );
-        expect(denied.status).toBe(403);
-
-        const byOwner = await call<Member>(
-            owner,
-            'PATCH',
-            `/api/servers/${server.id}/members/${member.id}`,
-            {
-                nickname: 'Seedling',
-            },
-        );
-        expect(byOwner.body.nickname).toBe('Seedling');
-
-        const cleared = await call<Member>(
-            member,
-            'PATCH',
-            `/api/servers/${server.id}/members/me`,
-            {
-                nickname: '',
-            },
-        );
-        expect(cleared.body.nickname).toBeNull();
-
-        expect(
-            (await call(member, 'PATCH', `/api/servers/${server.id}/members/me`, {})).status,
-        ).toBe(400);
-    });
-
-    it('broadcasts nickname changes', async () => {
-        const { owner, member, server } = await serverWithMember();
-        const ownerSocket = await openSocket(t, owner.token);
-        const seen = ownerSocket.next('member:upserted');
-        await call(member, 'PATCH', `/api/servers/${server.id}/members/me`, { nickname: 'Sprout' });
-        expect(await seen).toMatchObject({ serverId: server.id, member: { nickname: 'Sprout' } });
         ownerSocket.socket.close();
     });
 });

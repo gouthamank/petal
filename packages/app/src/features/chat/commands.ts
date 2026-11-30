@@ -1,12 +1,12 @@
-import { can, type Invite, type PublicConfig } from '@petal/protocol';
+import type { Invite, PublicConfig } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { addSystemLine, noteNudge } from '#app/lib/ephemeral';
 import { openOverlay } from '#app/lib/overlays';
 import type { Services } from '#app/lib/services';
 import type { PetalSocket } from '#app/lib/socket';
+import { can } from '#app/lib/permissions';
 import { flash } from '#app/lib/status';
 import type { ChatTarget } from '#app/lib/target';
-import { named } from '#app/lib/rich';
 
 export interface CommandContext {
     args: string;
@@ -38,7 +38,8 @@ export const commands: Command[] = [
     {
         name: '/shrug',
         ...s.shrug,
-        run: ({ args, send }) => send(`${args} ¯\\_(ツ)_/¯`.trim()),
+        // Escaped for markdown, which would otherwise eat the backslash arm.
+        run: ({ args, send }) => send(`${args} ¯\\\\\\_(ツ)\\_/¯`.trim()),
     },
     {
         name: '/nudge',
@@ -53,23 +54,12 @@ export const commands: Command[] = [
         },
     },
     {
-        name: '/nick',
-        ...s.nick,
-        serverOnly: true,
-        run: async ({ args, target, services }) => {
-            await services.api.patch(`/api/servers/${target.serverId}/members/me`, {
-                nickname: args,
-            });
-            flash(args ? named(s.nickSet, { name: args }) : s.nickCleared, 'success');
-        },
-    },
-    {
         name: '/topic',
         ...s.topic,
         serverOnly: true,
         run: async ({ args, target, services }) => {
-            if (!target.role || !can(target.role, 'channel:manage'))
-                return flash(s.topicAdminsOnly, 'error');
+            if (!can(target.permissions, 'manageChannels'))
+                return flash(strings.servers.access.cannotChangeTopic, 'error');
             await services.api.patch(`/api/channels/${target.channelId}`, { topic: args || null });
             flash(args ? s.topicUpdated : s.topicCleared, 'success');
         },

@@ -22,10 +22,19 @@ interface Peer {
     socketId: string;
     muted: boolean;
     deafened: boolean;
+    serverMuted: boolean;
+    serverDeafened: boolean;
     transports: Map<string, types.WebRtcTransport>;
     producers: Map<string, types.Producer<ProducerData>>;
     consumers: Map<string, types.Consumer>;
 }
+
+export interface Moderation {
+    serverMuted: boolean;
+    serverDeafened: boolean;
+}
+
+const DEAFENED = 'You were deafened by a moderator';
 
 export interface RoomEvents {
     speakers(speakers: Array<{ userId: string; volume: number }>): void;
@@ -85,12 +94,13 @@ export class VoiceRoom {
         return peer;
     }
 
-    addPeer(userId: string, socketId: string) {
+    addPeer(userId: string, socketId: string, moderation: Moderation) {
         this.peers.set(userId, {
             userId,
             socketId,
-            muted: false,
+            muted: moderation.serverMuted || moderation.serverDeafened,
             deafened: false,
+            ...moderation,
             transports: new Map(),
             producers: new Map(),
             consumers: new Map(),
@@ -115,6 +125,8 @@ export class VoiceRoom {
                 userId: p.userId,
                 muted: p.muted,
                 deafened: p.deafened,
+                serverMuted: p.serverMuted,
+                serverDeafened: p.serverDeafened,
                 camera: sources.includes('camera'),
                 screen: sources.includes('screen'),
             };
@@ -136,7 +148,34 @@ export class VoiceRoom {
     }
 
     setState(userId: string, state: { muted: boolean; deafened: boolean }) {
-        Object.assign(this.peer(userId), state);
+        const peer = this.peer(userId);
+        peer.deafened = state.deafened;
+        peer.muted = state.muted || peer.serverMuted || peer.serverDeafened;
+    }
+
+    async moderate(userId: string, next: Moderation): Promise<string[]> {
+        const peer = this.peer(userId);
+        const wasDeafened = peer.serverDeafened;
+        Object.assign(peer, next);
+        const silenced = next.serverMuted || next.serverDeafened;
+        if (silenced) peer.muted = true;
+        const closed: string[] = [];
+        if (silenced) {
+            for (const producer of [...peer.producers.values()]) {
+                if (producer.appData.source !== 'mic') continue;
+                producer.close();
+                peer.producers.delete(producer.id);
+                closed.push(producer.id);
+            }
+        }
+        if (next.serverDeafened !== wasDeafened) {
+            for (const consumer of peer.consumers.values()) {
+                if (consumer.kind !== 'audio') continue;
+                if (next.serverDeafened) await consumer.pause();
+                else await consumer.resume();
+            }
+        }
+        return closed;
     }
 
     async createTransport(
@@ -196,6 +235,12 @@ export class VoiceRoom {
             input.source === 'mic' || input.source === 'screen-audio' ? 'audio' : 'video';
         if (input.kind !== expected)
             throw new AppError('BAD_REQUEST', `${input.source} must be ${expected}`);
+        if (input.source === 'mic' && (peer.serverMuted || peer.serverDeafened)) {
+            throw new AppError(
+                'FORBIDDEN',
+                peer.serverDeafened ? DEAFENED : 'You were muted by a moderator',
+            );
+        }
 
         const superseded: Array<{ producerId: string; userId: string }> = [];
         for (const p of this.peers.values()) {
@@ -286,8 +331,11 @@ export class VoiceRoom {
     }
 
     async resumeConsumer(userId: string, consumerId: string) {
-        const consumer = this.peer(userId).consumers.get(consumerId);
+        const peer = this.peer(userId);
+        const consumer = peer.consumers.get(consumerId);
         if (!consumer) throw new AppError('NOT_FOUND', 'Consumer not found');
+        if (consumer.kind === 'audio' && peer.serverDeafened)
+            throw new AppError('FORBIDDEN', DEAFENED);
         await consumer.resume();
     }
 

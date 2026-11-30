@@ -1,3 +1,4 @@
+import type { Participant } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Choice, cn, Kbd, nameColor, Spinner } from '@petal/ui';
@@ -18,6 +19,7 @@ import {
     useLastSpeaker,
     type TileId,
 } from './stage';
+import { ModerationMenu } from './ModerationMenu';
 import { VideoTile, type TileProps } from './VideoTile';
 
 const s = strings.voice.stage;
@@ -31,7 +33,7 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
     const channel = { id: target.channelId, name: target.name };
     const name = (userId: string) => {
         const m = members.find((x) => x.userId === userId);
-        return m?.nickname ?? m?.name ?? s.someone;
+        return m?.name ?? s.someone;
     };
     const inCall = v.channelId === channel.id && v.status !== 'idle' && v.status !== 'error';
 
@@ -121,6 +123,7 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
 interface Tile {
     id: TileId;
     props: TileProps;
+    participant?: Participant;
 }
 
 function useTiles(target: ChatTarget, name: (userId: string) => string): Tile[] {
@@ -129,7 +132,17 @@ function useTiles(target: ChatTarget, name: (userId: string) => string): Tile[] 
     const here = participants.use()[target.channelId] ?? [];
     const people = here.length
         ? here
-        : [{ userId: me.id, muted: v.muted, deafened: v.deafened, camera: false, screen: false }];
+        : [
+              {
+                  userId: me.id,
+                  muted: v.muted,
+                  deafened: v.deafened,
+                  serverMuted: v.serverMuted,
+                  serverDeafened: v.serverDeafened,
+                  camera: false,
+                  screen: false,
+              },
+          ];
     const screens = [
         ...(v.local.screen
             ? [{ userId: me.id, track: v.local.screen, consumerId: undefined }]
@@ -163,9 +176,12 @@ function useTiles(target: ChatTarget, name: (userId: string) => string): Tile[] 
                     mirror: isMe,
                     muted: isMe ? v.muted : p.muted,
                     deafened: isMe ? v.deafened : p.deafened,
+                    serverMuted: p.serverMuted,
+                    serverDeafened: p.serverDeafened,
                     image: target.members.find((m) => m.userId === p.userId)?.image,
                     isMe,
                 },
+                participant: p,
             };
         }),
     ];
@@ -210,18 +226,29 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
         return () => window.removeEventListener('keydown', onKey);
     }, [featured]);
 
-    const tile = (t: Tile, extra: Partial<TileProps> = {}) => (
+    const tile = ({ id, props, participant }: Tile, extra: Partial<TileProps> = {}) => (
         <VideoTile
-            key={t.id}
-            {...t.props}
+            key={id}
+            {...props}
             {...extra}
-            pinned={pinned === t.id}
+            actions={
+                target.serverId &&
+                participant && (
+                    <ModerationMenu
+                        serverId={target.serverId}
+                        channelId={target.channelId}
+                        participant={participant}
+                        name={props.name}
+                    />
+                )
+            }
+            pinned={pinned === id}
             onPin={() => {
-                if (pinned !== t.id && p.callLayout === 'grid')
+                if (pinned !== id && p.callLayout === 'grid')
                     updatePrefs({ callLayout: 'speaker' });
-                togglePin(t.id);
+                togglePin(id);
             }}
-            onFullscreen={() => fullscreenTile.set(t.id)}
+            onFullscreen={() => fullscreenTile.set(id)}
         />
     );
 
@@ -361,8 +388,13 @@ function FullscreenView({ tiles }: { tiles: Tile[] }) {
                     controls ? 'opacity-100' : 'pointer-events-none opacity-0',
                 )}
             >
-                <Button onClick={() => void toggleMute()}>{v.muted ? bar.unmute : bar.mute}</Button>
-                <Button onClick={() => void toggleDeafen()}>
+                <Button
+                    disabled={v.serverMuted || v.serverDeafened}
+                    onClick={() => void toggleMute()}
+                >
+                    {v.muted ? bar.unmute : bar.mute}
+                </Button>
+                <Button disabled={v.serverDeafened} onClick={() => void toggleDeafen()}>
                     {v.deafened ? bar.undeafen : bar.deafen}
                 </Button>
                 {others.length > 0 && (

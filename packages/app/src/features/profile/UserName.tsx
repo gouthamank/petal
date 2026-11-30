@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type CSSProperties, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { fill, strings } from '@petal/strings';
@@ -20,7 +20,6 @@ export interface Person {
     name: string;
     username: string;
     image: string | null;
-    nickname?: string | null;
 }
 
 const PeopleContext = createContext<Person[]>([]);
@@ -38,17 +37,19 @@ export function UserName({
     userId,
     children,
     className,
+    style,
     title,
 }: {
     userId: string | null | undefined;
     children: ReactNode;
     className?: string;
+    style?: CSSProperties;
     title?: string;
 }) {
     const person = usePerson(userId);
     if (!person) {
         return (
-            <span className={cn('petal-content', className)} title={title}>
+            <span className={cn('petal-content', className)} style={style} title={title}>
                 {children}
             </span>
         );
@@ -59,6 +60,7 @@ export function UserName({
                 <button
                     type="button"
                     title={title}
+                    style={style}
                     className={cn(
                         'petal-content cursor-pointer text-left outline-none hover:underline focus-visible:underline',
                         className,
@@ -67,7 +69,7 @@ export function UserName({
                     {children}
                 </button>
             </PopoverTrigger>
-            <PopoverContent label={fill(s.label, { name: person.nickname ?? person.name })}>
+            <PopoverContent label={fill(s.label, { name: person.name })}>
                 <ProfileCard person={person} />
             </PopoverContent>
         </Popover>
@@ -81,12 +83,11 @@ function ProfileCard({ person }: { person: Person }) {
     const online = presence.use();
     const status = presenceOf(online, person.userId);
     const isMe = person.userId === me.id;
-    const shown = person.nickname ?? person.name;
     return (
         <div className="flex w-[30ch] flex-col gap-2">
             <div className="flex items-center gap-[1.5ch]">
                 <Avatar
-                    name={shown}
+                    name={person.name}
                     src={services.api.assetUrl(person.image)}
                     size={48}
                     className={cn(
@@ -101,14 +102,11 @@ function ProfileCard({ person }: { person: Person }) {
                             nameColor(person.userId, isMe),
                         )}
                     >
-                        {shown}
+                        {person.name}
                     </b>
                     <span className="block truncate text-dim petal-content">
                         @{person.username}
                     </span>
-                    {person.nickname && (
-                        <span className="block truncate text-dim petal-content">{person.name}</span>
-                    )}
                 </div>
             </div>
             <div className="flex items-center gap-[1ch]">

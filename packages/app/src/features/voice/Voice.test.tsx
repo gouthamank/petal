@@ -7,7 +7,7 @@ import { fill, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
-import { ada, fakeApi, fakeAuth, platform, sockets } from '#app/test/fakes';
+import { ada, fakeApi, fakeAuth, platform, sockets, serverDetail } from '#app/test/fakes';
 import { idleVoice, participants, patchVoice, voice } from '#app/voice/store';
 import { updatePrefs } from '#app/lib/prefs';
 import { fullscreenTile, pinnedTile } from './stage';
@@ -46,8 +46,7 @@ const member = (userId: string, name: string): Member => ({
     userId,
     name,
     username: name.toLowerCase().replace(/[^a-z0-9]/g, ''),
-    nickname: null,
-    role: 'member',
+    roleIds: [],
     image: null,
     joinedAt: '2026-01-01T00:00:00.000Z',
 });
@@ -56,8 +55,8 @@ function setup() {
     const server = { id: 's1', name: 'Garden', icon: null, ownerId: 'olive' };
     const api = fakeApi({
         'GET /api/me': ada,
-        'GET /api/servers': [{ ...server, role: 'member' }],
-        'GET /api/servers/s1': { server, role: 'member', channels: [general, lounge] },
+        'GET /api/servers': [server],
+        'GET /api/servers/s1': serverDetail(server, [general, lounge]),
         'GET /api/servers/s1/members': [member('u1', 'Ada'), member('olive', 'Olive')],
         'GET /api/servers/s1/reads': [],
         'GET /api/channels/c1/messages?limit=50': { messages: [], hasMore: false },
@@ -88,7 +87,15 @@ it('offers to join and shows who is already in the channel, live', async () => {
         sockets.at(-1)!.fire('voice:participants', {
             channelId: 'c2',
             participants: [
-                { userId: 'olive', muted: true, deafened: false, camera: false, screen: false },
+                {
+                    userId: 'olive',
+                    muted: true,
+                    deafened: false,
+                    serverMuted: false,
+                    serverDeafened: false,
+                    camera: false,
+                    screen: false,
+                },
             ],
         }),
     );
@@ -112,8 +119,24 @@ it('shows the call bar while connected and wires its controls', async () => {
         });
         participants.set({
             c2: [
-                { userId: 'u1', muted: false, deafened: false, camera: false, screen: false },
-                { userId: 'u2', muted: false, deafened: false, camera: false, screen: false },
+                {
+                    userId: 'u1',
+                    muted: false,
+                    deafened: false,
+                    serverMuted: false,
+                    serverDeafened: false,
+                    camera: false,
+                    screen: false,
+                },
+                {
+                    userId: 'u2',
+                    muted: false,
+                    deafened: false,
+                    serverMuted: false,
+                    serverDeafened: false,
+                    camera: false,
+                    screen: false,
+                },
             ],
         });
     });
@@ -140,8 +163,24 @@ it('switches layouts, pins a tile and opens a fullscreen view with its own contr
         patchVoice({ status: 'connected', channelId: 'c2', serverId: 's1', since: Date.now() });
         participants.set({
             c2: [
-                { userId: 'u1', muted: false, deafened: false, camera: false, screen: false },
-                { userId: 'olive', muted: false, deafened: false, camera: false, screen: false },
+                {
+                    userId: 'u1',
+                    muted: false,
+                    deafened: false,
+                    serverMuted: false,
+                    serverDeafened: false,
+                    camera: false,
+                    screen: false,
+                },
+                {
+                    userId: 'olive',
+                    muted: false,
+                    deafened: false,
+                    serverMuted: false,
+                    serverDeafened: false,
+                    camera: false,
+                    screen: false,
+                },
             ],
         });
     });
@@ -182,7 +221,17 @@ it('covers your own screen share with a notice instead of a mirrored preview', a
             local: { ...idleVoice.local, screen: {} as MediaStreamTrack },
         });
         participants.set({
-            c2: [{ userId: 'u1', muted: false, deafened: false, camera: false, screen: true }],
+            c2: [
+                {
+                    userId: 'u1',
+                    muted: false,
+                    deafened: false,
+                    serverMuted: false,
+                    serverDeafened: false,
+                    camera: false,
+                    screen: true,
+                },
+            ],
         });
     });
     expect(await screen.findByText(s.tile.ownShare)).toBeInTheDocument();
@@ -229,7 +278,17 @@ it('joins an empty voice channel straight from the nav, but not a busy one', asy
     );
     act(() =>
         participants.set({
-            c2: [{ userId: 'olive', muted: false, deafened: false, camera: false, screen: false }],
+            c2: [
+                {
+                    userId: 'olive',
+                    muted: false,
+                    deafened: false,
+                    serverMuted: false,
+                    serverDeafened: false,
+                    camera: false,
+                    screen: false,
+                },
+            ],
         }),
     );
     await userEvent.click(within(nav).getByRole('link', { name: /Lounge/ }));

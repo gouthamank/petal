@@ -77,6 +77,7 @@ const glyphs: Record<SettingsTab, string> = {
 };
 
 function TabContent({ tab }: { tab: SettingsTab }) {
+    const p = prefs.use();
     switch (tab) {
         case 'profile':
             return (
@@ -95,6 +96,13 @@ function TabContent({ tab }: { tab: SettingsTab }) {
                     <AppearanceBox />
                     <Section title={s.messages.title} className="flex flex-col gap-3">
                         <p className="text-dim">{s.messages.intro}</p>
+                        <Check
+                            checked={p.imagePreviews}
+                            onChange={(imagePreviews) => updatePrefs({ imagePreviews })}
+                        >
+                            {s.messages.imagePreviews}{' '}
+                            <span className="text-dim">· {s.messages.imagePreviewsNote}</span>
+                        </Check>
                         <MessageLayoutPicker />
                     </Section>
                 </>

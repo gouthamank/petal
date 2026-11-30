@@ -1,72 +1,48 @@
 import { useState, type FormEvent } from 'react';
 import type { Channel, ServerDetail } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { Box, Button, Dialog, DialogFooter, Field, Input, Notice } from '@petal/ui';
+import { Box, Button, Dialog, Field, Input, Notice, Tabs } from '@petal/ui';
 import { sortChannels, upsertBy } from '#app/lib/channels';
 import { errorMessage } from '#app/lib/errors';
 import { keys } from '#app/lib/queries';
 import { Content, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
+import { usePermissions } from '#app/features/servers/useServer';
+import { ChannelPermissionsTab } from './ChannelPermissionsTab';
+import { useUnsaved, useUnsavedEdit } from './unsaved';
 
 const s = strings.servers.editChannel;
 const c = strings.common;
+const p = strings.servers.channelPermissions;
+
+type Tab = 'overview' | 'permissions';
 
 export function EditChannelDialog({
     open,
     onOpenChange,
-    channel,
+    channel: opened,
+    onEditRoles,
 }: {
     open: boolean;
     onOpenChange(open: boolean): void;
     channel: Channel;
+    onEditRoles?(): void;
 }) {
-    const { api, queryClient } = useServices();
-    const [name, setName] = useState(channel.name);
-    const [topic, setTopic] = useState(channel.topic ?? '');
-    const [confirmDelete, setConfirmDelete] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-
-    const run = async (fn: () => Promise<void>) => {
-        setBusy(true);
-        setError(null);
-        try {
-            await fn();
-            onOpenChange(false);
-        } catch (err) {
-            setError(errorMessage(err));
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    const save = (e: FormEvent) => {
-        e.preventDefault();
-        void run(async () => {
-            const updated = await api.patch<Channel>(`/api/channels/${channel.id}`, {
-                name,
-                ...(channel.type === 'text' && { topic: topic || null }),
-            });
-            queryClient.setQueryData<ServerDetail>(keys.server(channel.serverId), (d) =>
-                d
-                    ? { ...d, channels: sortChannels(upsertBy(d.channels, updated, (c) => c.id)) }
-                    : d,
-            );
-        });
-    };
-
-    const remove = () =>
-        run(async () => {
-            await api.delete(`/api/channels/${channel.id}`);
-            queryClient.setQueryData<ServerDetail>(keys.server(channel.serverId), (d) =>
-                d ? { ...d, channels: d.channels.filter((c) => c.id !== channel.id) } : d,
-            );
-        });
+    const channel = usePermissions().detail.channels.find((x) => x.id === opened.id) ?? opened;
+    const [tab, setTab] = useState<Tab>('overview');
+    const tabs = (['overview', 'permissions'] as Tab[]).map((value) => ({
+        value,
+        label: p.tabs[value],
+    }));
+    const unsaved = useUnsaved();
 
     return (
         <Dialog
             open={open}
-            onOpenChange={onOpenChange}
+            onOpenChange={(next) =>
+                next ? onOpenChange(true) : unsaved.guard(() => onOpenChange(false))
+            }
+            className={tab === 'permissions' ? 'max-w-[96ch]' : undefined}
             title={rich(s.title, {
                 channel: (
                     <Content>
@@ -75,13 +51,84 @@ export function EditChannelDialog({
                     </Content>
                 ),
             })}
+            footer={unsaved.footer}
         >
+            <unsaved.Provider value={unsaved.value}>
+                <Tabs<Tab>
+                    value={tab}
+                    onChange={(next) => unsaved.guard(() => setTab(next))}
+                    tabs={tabs}
+                />
+                {tab === 'permissions' ? (
+                    <ChannelPermissionsTab
+                        channel={channel}
+                        onEditRoles={onEditRoles && (() => unsaved.guard(onEditRoles))}
+                    />
+                ) : (
+                    <OverviewTab channel={channel} onDeleted={() => onOpenChange(false)} />
+                )}
+            </unsaved.Provider>
+        </Dialog>
+    );
+}
+
+function OverviewTab({ channel, onDeleted }: { channel: Channel; onDeleted(): void }) {
+    const { api, queryClient } = useServices();
+    const [name, setName] = useState(channel.name);
+    const [topic, setTopic] = useState(channel.topic ?? '');
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const text = channel.type === 'text';
+
+    const setChannels = (fn: (channels: Channel[]) => Channel[]) =>
+        queryClient.setQueryData<ServerDetail>(keys.server(channel.serverId), (d) =>
+            d ? { ...d, channels: fn(d.channels) } : d,
+        );
+
+    const unsaved = useUnsavedEdit({
+        dirty: name !== channel.name || (text && topic !== (channel.topic ?? '')),
+        save: async () => {
+            const updated = await api.patch<Channel>(`/api/channels/${channel.id}`, {
+                name,
+                ...(text && { topic: topic || null }),
+            });
+            setChannels((list) => sortChannels(upsertBy(list, updated, (x) => x.id)));
+            setName(updated.name);
+            setTopic(updated.topic ?? '');
+        },
+        reset: () => {
+            setName(channel.name);
+            setTopic(channel.topic ?? '');
+        },
+    });
+
+    const save = (e: FormEvent) => {
+        e.preventDefault();
+        if (name.trim()) void unsaved.save();
+    };
+
+    const remove = async () => {
+        setBusy(true);
+        setError(null);
+        try {
+            await api.delete(`/api/channels/${channel.id}`);
+            setChannels((list) => list.filter((x) => x.id !== channel.id));
+            onDeleted();
+        } catch (err) {
+            setError(errorMessage(err));
+            setBusy(false);
+        }
+    };
+
+    return (
+        <>
             <form onSubmit={save} className="flex flex-col gap-4">
                 {error && <Notice tone="error">{error}</Notice>}
                 <Field label={s.name}>
                     <Input required value={name} onChange={(e) => setName(e.target.value)} />
                 </Field>
-                {channel.type === 'text' && (
+                {text && (
                     <Field label={s.topic} hint={s.topicHint}>
                         <Input
                             maxLength={256}
@@ -90,14 +137,7 @@ export function EditChannelDialog({
                         />
                     </Field>
                 )}
-                <DialogFooter>
-                    <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                        {c.cancel}
-                    </Button>
-                    <Button type="submit" variant="primary" disabled={busy}>
-                        {c.save}
-                    </Button>
-                </DialogFooter>
+                <button type="submit" aria-hidden tabIndex={-1} className="sr-only" />
             </form>
             <Box
                 title={<span className="text-err">{s.danger}</span>}
@@ -119,6 +159,6 @@ export function EditChannelDialog({
                     </Button>
                 )}
             </Box>
-        </Dialog>
+        </>
     );
 }

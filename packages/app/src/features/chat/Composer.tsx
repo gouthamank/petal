@@ -11,10 +11,11 @@ import { strings } from '@petal/strings';
 import { cn, IconButton, Spinner } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
 import type { ChatMessage } from '#app/lib/messages';
-import { decodeMentions, encodeMentions, memberLabel, mentionQuery } from '#app/lib/mentions';
+import { decodeMentions, encodeMentions, mentionQuery } from '#app/lib/mentions';
 import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import type { PetalSocket } from '#app/lib/socket';
+import { can } from '#app/lib/permissions';
 import { flash } from '#app/lib/status';
 import { targetLabel, type ChatTarget } from '#app/lib/target';
 import { findCommand, matchCommands } from './commands';
@@ -24,6 +25,7 @@ import { apply, format, formatForKey, type Format } from './formatting';
 
 const TYPING_INTERVAL_MS = 3000;
 const s = strings.chat.composer;
+const access = strings.servers.access;
 const keyHint = (text: string) => <span className="text-fg">{text}</span>;
 
 interface Upload {
@@ -75,6 +77,8 @@ export function Composer({
     const fileInput = useRef<HTMLInputElement>(null);
     const lastTyping = useRef(0);
     const pendingCaret = useRef<number | [number, number] | null>(null);
+    const canSend = can(target.permissions, 'sendMessages');
+    const canAttach = canSend && can(target.permissions, 'attachFiles');
     const matches = matchCommands(value, target);
     const current = Math.min(sel, Math.max(0, matches.length - 1));
     const uploading = uploads.some((u) => !u.attachment && !u.error);
@@ -86,16 +90,11 @@ export function Composer({
     const mentionMatches = mention
         ? members
               .filter((m) => m.userId !== meId)
-              .filter(
-                  (m) =>
-                      memberLabel(m).toLowerCase().includes(q) ||
-                      m.name.toLowerCase().includes(q) ||
-                      m.username.includes(q),
-              )
+              .filter((m) => m.name.toLowerCase().includes(q) || m.username.includes(q))
               .sort(
                   (a, b) =>
-                      Number(!memberLabel(a).toLowerCase().startsWith(q)) -
-                      Number(!memberLabel(b).toLowerCase().startsWith(q)),
+                      Number(!a.name.toLowerCase().startsWith(q)) -
+                      Number(!b.name.toLowerCase().startsWith(q)),
               )
               .slice(0, 8)
         : [];
@@ -103,8 +102,8 @@ export function Composer({
 
     const insertMention = (m: Member) => {
         if (!mention) return;
-        const text = `${value.slice(0, mention.start)}@${memberLabel(m)} ${value.slice(caret)}`;
-        const at = mention.start + memberLabel(m).length + 2;
+        const text = `${value.slice(0, mention.start)}@${m.name} ${value.slice(caret)}`;
+        const at = mention.start + m.name.length + 2;
         setValue(text);
         setCaret(at);
         setMentionSel(0);
@@ -146,6 +145,7 @@ export function Composer({
     }, [value]);
 
     const addFiles = (files: File[]) => {
+        if (!canAttach) return flash(access.cannotAttach, 'error');
         for (const file of files) {
             const key = `${file.name}-${file.size}-${Math.random()}`;
             setUploads((u) => [...u, { key, file }]);
@@ -373,8 +373,7 @@ export function Composer({
                             <span className="w-[1ch] text-accent">
                                 {i === currentMention ? '›' : ''}
                             </span>
-                            <span className="petal-content text-accent">@{memberLabel(m)}</span>
-                            {m.nickname && <span className="petal-content text-dim">{m.name}</span>}
+                            <span className="petal-content text-accent">@{m.name}</span>
                             <span className="petal-content ml-auto truncate text-dim">
                                 @{m.username}
                             </span>
@@ -459,16 +458,25 @@ export function Composer({
                     rows={1}
                     value={value}
                     aria-label={threadId ? s.replyInThread : s.messageLabel(target.name)}
-                    placeholder={threadId ? s.replyInThread : s.placeholder(targetLabel(target))}
+                    placeholder={
+                        !canSend
+                            ? access.cannotSend
+                            : threadId
+                              ? s.replyInThread
+                              : s.placeholder(targetLabel(target))
+                    }
+                    disabled={!canSend && !editing}
                     onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
                     onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
                     onKeyDown={onKeyDown}
                     onPaste={onPaste}
                     className="min-h-[1.55em] flex-1 resize-none bg-transparent caret-accent outline-none placeholder:text-dim"
                 />
-                <IconButton label={s.attach} onClick={() => fileInput.current?.click()}>
-                    + {s.file}
-                </IconButton>
+                {canAttach && (
+                    <IconButton label={s.attach} onClick={() => fileInput.current?.click()}>
+                        + {s.file}
+                    </IconButton>
+                )}
                 <input
                     ref={fileInput}
                     type="file"

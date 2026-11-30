@@ -24,6 +24,7 @@ export interface Prefs {
     pttKey: string;
     callLayout: CallLayout;
     callStrip: CallStrip;
+    imagePreviews: boolean;
 }
 
 export const fonts = ['jetbrains', 'fira', 'geist', 'cascadia', 'source', 'system'] as const;
@@ -48,6 +49,7 @@ const defaults: Prefs = {
     pttKey: 'Backquote',
     callLayout: 'grid',
     callStrip: 'bottom',
+    imagePreviews: true,
 };
 
 // v2 added a roomier cozy (old compact is now dense); v3 split theme into a mode plus a theme per scheme.

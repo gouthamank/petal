@@ -2,16 +2,12 @@ import { mentionToken, replaceMentions, type Member } from '@petal/protocol';
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export const memberLabel = (m: Pick<Member, 'nickname' | 'name'>) => m.nickname ?? m.name;
-
 export function encodeMentions(text: string, members: Member[]): string {
-    const byLength = [...members].sort((a, b) => memberLabel(b).length - memberLabel(a).length);
+    const byLength = [...members].sort((a, b) => b.name.length - a.name.length);
     let out = text;
     for (const m of byLength) {
-        for (const label of new Set([memberLabel(m), m.name])) {
-            const pattern = new RegExp(`(^|[^\\w@])@${escapeRegExp(label)}(?![\\w])`, 'gi');
-            out = out.replace(pattern, (_, lead: string) => `${lead}${mentionToken(m.userId)}`);
-        }
+        const pattern = new RegExp(`(^|[^\\w@])@${escapeRegExp(m.name)}(?![\\w])`, 'gi');
+        out = out.replace(pattern, (_, lead: string) => `${lead}${mentionToken(m.userId)}`);
     }
     return out;
 }

@@ -1,3 +1,4 @@
+import type { Participant } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { prefs } from '#app/lib/prefs';
 import type { PetalSocket } from '#app/lib/socket';
@@ -6,6 +7,7 @@ import { isDenied, VoiceSession, type SessionOptions } from './session';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
 
 const errors = strings.voice.errors;
+const moderation = strings.voice.moderation;
 
 let session: VoiceSession | null = null;
 let socketRef: PetalSocket | null = null;
@@ -51,13 +53,46 @@ export async function leaveVoice() {
     patchVoice(idleVoice);
 }
 
+const endings: Record<string, string> = {
+    moved: errors.moved,
+    disconnected: errors.disconnectedByModerator,
+};
+
 export async function endVoice(reason: string) {
     const s = session;
     session = null;
     if (s) await s.leave(false);
     patchVoice(idleVoice);
-    flash(reason === 'moved' ? errors.moved : errors.disconnected, 'error');
+    flash(endings[reason] ?? errors.disconnected, 'error');
 }
+
+export async function moveVoice(socket: PetalSocket, channelId: string, serverId: string) {
+    const { muted, deafened } = voice.get();
+    const old = session;
+    session = null;
+    await old?.leave(false);
+    patchVoice(idleVoice);
+    await joinVoice(socket, channelId, serverId);
+    if (session && (muted || deafened)) {
+        await run(() => session!.setDeafened(deafened));
+        await run(() => session!.setMuted(muted));
+    }
+}
+
+export function syncModeration(me: Participant | undefined) {
+    const serverMuted = !!me?.serverMuted;
+    const serverDeafened = !!me?.serverDeafened;
+    const current = voice.get();
+    if (current.serverMuted === serverMuted && current.serverDeafened === serverDeafened) return;
+    // The server already closed the mic, so leave them self-muted once the moderator lets go.
+    const muted = current.muted || serverMuted || serverDeafened;
+    patchVoice({ serverMuted, serverDeafened, muted });
+}
+
+const silenced = () => voice.get().serverMuted || voice.get().serverDeafened;
+
+const flashSilenced = () =>
+    flash(voice.get().serverDeafened ? moderation.deafenedHint : moderation.mutedHint, 'error');
 
 export function voiceDisconnected() {
     if (voice.get().status === 'connected') {
@@ -91,6 +126,7 @@ async function run(fn: () => Promise<void>, denied?: string) {
 
 export const toggleMute = () =>
     run(async () => {
+        if (silenced()) return flashSilenced();
         if (prefs.get().pushToTalk) return;
         await session?.setMuted(!voice.get().muted);
     });
@@ -99,7 +135,7 @@ let talking = false;
 
 export function pushToTalk(held: boolean) {
     if (held === talking || !session || voice.get().status !== 'connected') return;
-    if (held && voice.get().deafened) return;
+    if (held && (voice.get().deafened || silenced())) return;
     talking = held;
     void run(async () => session?.setMuted(!held));
 }
@@ -107,15 +143,16 @@ export function pushToTalk(held: boolean) {
 export const setPushToTalk = (on: boolean) =>
     run(async () => {
         talking = false;
-        if (session && voice.get().status === 'connected') await session.setMuted(on);
+        if (session && voice.get().status === 'connected') await session.setMuted(on || silenced());
     });
 
 export const toggleDeafen = () =>
     run(async () => {
         if (!session) return;
+        if (voice.get().serverDeafened) return flashSilenced();
         const next = !voice.get().deafened;
         await session.setDeafened(next);
-        if (!next && voice.get().muted) await session.setMuted(false);
+        if (!next && voice.get().muted && !silenced()) await session.setMuted(false);
     });
 
 export const toggleCamera = () =>

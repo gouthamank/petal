@@ -324,6 +324,18 @@ html[data-skin='modern'] {
         color: var(--color-fg);
     }
 
+    .petal-unsaved {
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--color-bg-3);
+        box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+    }
+    .petal-unsaved-message {
+        color: var(--color-fg);
+        font-weight: 500;
+    }
+
     .petal-screen {
         border-radius: 8px;
     }
@@ -412,6 +424,9 @@ html[data-skin='luna'] {
     --xp-thumb: linear-gradient(90deg, #c9d9fc, #b8cdfa 50%, #a9c1f5);
     --xp-thumb-border: #b8c9f0;
     --xp-corner: #ece9d8;
+    --xp-info: #ffffe1;
+    --xp-info-fg: #000;
+    --xp-info-border: #aca899;
     font-size: 12.5px;
 
     &[data-density='compact'] {
@@ -465,6 +480,9 @@ html[data-skin='luna'] {
         --xp-thumb: linear-gradient(90deg, #34507f, #2c4672 50%, #263d63);
         --xp-thumb-border: #4f6f99;
         --xp-corner: #1e1e1b;
+        --xp-info: #3a3622;
+        --xp-info-fg: #ecebe4;
+        --xp-info-border: #6b6550;
     }
 
     :focus-visible {
@@ -768,6 +786,15 @@ html[data-skin='luna'] {
     }
     .petal-dialog-close:hover {
         filter: brightness(1.15);
+    }
+
+    .petal-unsaved {
+        border: 1px solid var(--xp-info-border);
+        border-radius: 0;
+        background: var(--xp-info);
+    }
+    .petal-unsaved-message {
+        color: var(--xp-info-fg);
     }
 
     .petal-avatar {

@@ -18,7 +18,6 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-    can,
     type Channel,
     type ChannelType,
     type Participant,
@@ -39,10 +38,12 @@ import { strings } from '@petal/strings';
 import { joinVoice } from '#app/voice/controller';
 import { participants, voice } from '#app/voice/store';
 import { useRealtime } from '#app/lib/realtime';
+import { ModerationMenu } from '#app/features/voice/ModerationMenu';
 import { useSpeaking } from '#app/features/voice/useSpeaking';
 import { moveChannel } from '#app/lib/channels';
 import { errorMessage } from '#app/lib/errors';
 import { keys, membersQuery } from '#app/lib/queries';
+import { can } from '#app/lib/permissions';
 import { isUnread, readsQuery } from '#app/lib/reads';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
@@ -50,29 +51,31 @@ import { CreateChannelDialog } from '#app/features/servers/dialogs/CreateChannel
 import { EditChannelDialog } from '#app/features/servers/dialogs/EditChannelDialog';
 import { InviteDialog } from '#app/features/servers/dialogs/InviteDialog';
 import { LeaveServerDialog } from '#app/features/servers/dialogs/LeaveServerDialog';
-import { NicknameDialog } from '#app/features/servers/dialogs/NicknameDialog';
-import { ServerSettingsDialog } from '#app/features/servers/dialogs/ServerSettingsDialog';
-import { useServer } from '#app/features/servers/useServer';
+import {
+    ServerSettingsDialog,
+    type SettingsTab,
+} from '#app/features/servers/dialogs/ServerSettingsDialog';
+import { usePermissions } from '#app/features/servers/useServer';
 import { useMe } from '#app/features/shell/useMe';
 import { activeRowClass, rowClass, SectionHead } from './NavPane';
 import { ServerSwitcher } from './ServerSwitcher';
 
 const s = strings.nav;
+const sm = strings.voice.moderation;
 
 type DialogState =
     | { kind: 'invite' }
-    | { kind: 'settings'; tab: 'general' | 'invites' | 'danger' }
+    | { kind: 'settings'; tab: SettingsTab }
     | { kind: 'leave' }
-    | { kind: 'profile' }
     | { kind: 'create-channel'; type: ChannelType }
     | { kind: 'edit-channel'; channel: Channel }
     | null;
 
 export function ServerNav() {
     const { api, queryClient } = useServices();
-    const { server, role, channels } = useServer();
+    const perms = usePermissions();
+    const { server, channels } = perms.detail;
     const me = useMe();
-    const myMember = useQuery(membersQuery(api, server.id)).data?.find((m) => m.userId === me.id);
     const reads = useQuery(readsQuery(api, server.id)).data;
     const voiceHere = participants.use();
     const { socket } = useRealtime();
@@ -82,7 +85,9 @@ export function ServerNav() {
     const { channelId: activeId } = useParams({ strict: false });
     const [dialog, setDialog] = useState<DialogState>(null);
     const close = (open: boolean) => !open && setDialog(null);
-    const manage = can(role, 'channel:manage');
+    const manage = perms.can('manageChannels');
+    const settings =
+        perms.can('manageServer') || perms.can('manageRoles') || perms.can('manageInvites');
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -127,19 +132,15 @@ export function ServerNav() {
                 <IconButton label={s.server.menu}>⋯</IconButton>
             </MenuTrigger>
             <MenuContent align="end">
-                <MenuItem
-                    icon={<span aria-hidden>+</span>}
-                    onSelect={() => setDialog({ kind: 'invite' })}
-                >
-                    {s.server.invite}
-                </MenuItem>
-                <MenuItem
-                    icon={<span aria-hidden>✎</span>}
-                    onSelect={() => setDialog({ kind: 'profile' })}
-                >
-                    {s.server.profile}
-                </MenuItem>
-                {can(role, 'server:manage') && (
+                {perms.can('createInvites') && (
+                    <MenuItem
+                        icon={<span aria-hidden>+</span>}
+                        onSelect={() => setDialog({ kind: 'invite' })}
+                    >
+                        {s.server.invite}
+                    </MenuItem>
+                )}
+                {settings && (
                     <MenuItem
                         icon={<span aria-hidden>⚙</span>}
                         onSelect={() => setDialog({ kind: 'settings', tab: 'general' })}
@@ -156,7 +157,7 @@ export function ServerNav() {
                     </MenuItem>
                 )}
                 <MenuSeparator />
-                {role === 'owner' ? (
+                {perms.owner ? (
                     <MenuItem
                         tone="danger"
                         icon={<span aria-hidden>✗</span>}
@@ -200,6 +201,7 @@ export function ServerNav() {
                         : (reads?.find((r) => r.channelId === channel.id)?.mentionCount ?? 0)
                 }
                 sortable={manage}
+                editable={can(perms.channel(channel.id), 'manageChannels')}
                 onEdit={() => setDialog({ kind: 'edit-channel', channel })}
                 onOpen={channel.type === 'voice' ? () => joinIfEmpty(channel.id) : undefined}
             >
@@ -209,8 +211,10 @@ export function ServerNav() {
                         return (
                             <VoiceParticipant
                                 key={p.userId}
+                                serverId={server.id}
+                                channelId={channel.id}
                                 participant={p}
-                                name={member ? (member.nickname ?? member.name) : null}
+                                name={member?.name ?? null}
                                 image={member?.image ?? null}
                                 isMe={p.userId === me.id}
                             />
@@ -271,13 +275,6 @@ export function ServerNav() {
                 initialTab={dialog?.kind === 'settings' ? dialog.tab : 'general'}
             />
             <LeaveServerDialog open={dialog?.kind === 'leave'} onOpenChange={close} />
-            <NicknameDialog
-                open={dialog?.kind === 'profile'}
-                onOpenChange={close}
-                serverId={server.id}
-                member={{ userId: me.id, name: me.name, nickname: myMember?.nickname ?? null }}
-                self
-            />
             <CreateChannelDialog
                 open={dialog?.kind === 'create-channel'}
                 onOpenChange={close}
@@ -285,7 +282,16 @@ export function ServerNav() {
                 initialType={dialog?.kind === 'create-channel' ? dialog.type : 'text'}
             />
             {dialog?.kind === 'edit-channel' && (
-                <EditChannelDialog open onOpenChange={close} channel={dialog.channel} />
+                <EditChannelDialog
+                    open
+                    onOpenChange={close}
+                    channel={dialog.channel}
+                    onEditRoles={
+                        perms.can('manageRoles')
+                            ? () => setDialog({ kind: 'settings', tab: 'roles' })
+                            : undefined
+                    }
+                />
             )}
         </>
     );
@@ -296,6 +302,7 @@ function ChannelRow({
     unread,
     mentions,
     sortable,
+    editable,
     onEdit,
     onOpen,
     children,
@@ -304,6 +311,7 @@ function ChannelRow({
     unread: boolean;
     mentions: number;
     sortable: boolean;
+    editable: boolean;
     onEdit(): void;
     onOpen?(): void;
     children?: ReactNode;
@@ -356,7 +364,7 @@ function ChannelRow({
                         </span>
                     )
                 )}
-                {sortable && (
+                {editable && (
                     <span
                         role="button"
                         tabIndex={0}
@@ -386,11 +394,15 @@ function ChannelRow({
 }
 
 function VoiceParticipant({
+    serverId,
+    channelId,
     participant: p,
     name,
     image,
     isMe,
 }: {
+    serverId: string;
+    channelId: string;
     participant: Participant;
     name: string | null;
     image: string | null;
@@ -413,9 +425,27 @@ function VoiceParticipant({
             <span className={cn('truncate', name && 'petal-content', nameColor(p.userId, isMe))}>
                 {name ?? s.channel.someone}
             </span>
-            <span className="ml-auto text-err">{p.deafened ? '⊘d' : p.muted ? '⊘' : ''}</span>
+            {p.serverMuted || p.serverDeafened ? (
+                <span
+                    role="img"
+                    aria-label={p.serverDeafened ? sm.serverDeafened : sm.serverMuted}
+                    title={p.serverDeafened ? sm.serverDeafened : sm.serverMuted}
+                    className="ml-auto text-warn"
+                >
+                    {p.serverDeafened ? '⊗d' : '⊗'}
+                </span>
+            ) : (
+                <span className="ml-auto text-err">{p.deafened ? '⊘d' : p.muted ? '⊘' : ''}</span>
+            )}
             {p.camera && <span>▣</span>}
             {p.screen && <span>⧉</span>}
+            <ModerationMenu
+                serverId={serverId}
+                channelId={channelId}
+                participant={p}
+                name={name ?? s.channel.someone}
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+            />
         </div>
     );
 }

@@ -123,7 +123,7 @@ it('opens a 1:1 conversation with custom status, chat and dm-only commands', asy
     await user.type(box, '/');
     const commands = screen.getByRole('listbox');
     expect(within(commands).getByText('/nudge')).toBeInTheDocument();
-    expect(within(commands).queryByText('/nick')).not.toBeInTheDocument();
+    expect(within(commands).queryByText('/topic')).not.toBeInTheDocument();
     expect(within(commands).queryByText('/invite')).not.toBeInTheDocument();
 });
 

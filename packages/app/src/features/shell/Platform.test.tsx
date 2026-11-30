@@ -107,7 +107,7 @@ function setup(routes: Routes = {}) {
     };
     const api = fakeApi({
         'GET /api/me': ada,
-        'GET /api/servers': [{ ...server, role: 'member' }],
+        'GET /api/servers': [server],
         'GET /api/servers/s1/reads': reads,
         'GET /api/dms': [dm],
         ...routes,

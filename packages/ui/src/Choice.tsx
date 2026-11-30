@@ -10,11 +10,13 @@ export function Choice<T extends string>({
     onChange,
     options,
     label,
+    disabled,
 }: {
     value: T;
     onChange(value: NoInfer<T>): void;
     options: ChoiceOption<NoInfer<T>>[];
     label: string;
+    disabled?: boolean;
 }) {
     return (
         <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-x-[3ch] gap-y-1">
@@ -26,9 +28,10 @@ export function Choice<T extends string>({
                         type="button"
                         role="radio"
                         aria-checked={on}
+                        disabled={disabled}
                         onClick={() => onChange(o.value)}
                         className={cn(
-                            'petal-radio outline-none hover:text-fg focus-visible:text-accent',
+                            'petal-radio outline-none hover:text-fg focus-visible:text-accent disabled:pointer-events-none disabled:opacity-50',
                             on ? 'text-fg' : 'text-dim',
                         )}
                     >

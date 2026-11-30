@@ -88,6 +88,21 @@ export function registerVoiceHandlers(
         return {};
     });
 
+    handle(socket, 'voice:moderate', async (input) => {
+        await voice.moderate(me(), input);
+        return {};
+    });
+
+    handle(socket, 'voice:move', async (input) => {
+        await voice.move(me(), input);
+        return {};
+    });
+
+    handle(socket, 'voice:disconnect', async (input) => {
+        await voice.disconnect(me(), input);
+        return {};
+    });
+
     handle(socket, 'voice:stats', async () => (await room()).stats(me()));
 
     socket.on('disconnect', () => void voice.leaveIfSocket(me(), socket.id));

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { can, outranks, type Member, type MemberRole } from '@petal/protocol';
+import type { Member } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import {
     Avatar,
@@ -16,6 +16,7 @@ import {
 } from '@petal/ui';
 import { presence, presenceOf } from '#app/lib/presence';
 import { errorMessage } from '#app/lib/errors';
+import { memberRoles, rolesHighestFirst } from '#app/lib/permissions';
 import { membersQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
@@ -25,23 +26,23 @@ import { useMe } from '#app/features/shell/useMe';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { rowClass } from '#app/features/nav/NavPane';
 import { InviteDialog } from './dialogs/InviteDialog';
-import { NicknameDialog } from './dialogs/NicknameDialog';
-import { useServer } from './useServer';
+import { MemberRolesDialog } from './dialogs/MemberRolesDialog';
+import { usePermissions } from './useServer';
 import { PeopleProvider, UserName } from '#app/features/profile/UserName';
 
 const s = strings.servers.members;
-
-const groups: MemberRole[] = ['owner', 'admin', 'member'];
 
 export function MemberList() {
     const services = useServices();
     const { api } = services;
     const router = useRouter();
     const online = presence.use();
-    const { server, role } = useServer();
+    const perms = usePermissions();
+    const { detail } = perms;
+    const { server } = detail;
     const me = useMe();
     const { data: members = [] } = useQuery(membersQuery(api, server.id));
-    const [renaming, setRenaming] = useState<Member | null>(null);
+    const [assigning, setAssigning] = useState<Member | null>(null);
     const [inviting, setInviting] = useState(false);
 
     const act = async (fn: () => Promise<unknown>) => {
@@ -52,35 +53,36 @@ export function MemberList() {
         }
     };
 
+    const hoisted = rolesHighestFirst(detail.roles).filter((r) => r.hoist && !r.everyone);
+    const byPresence = (a: Member, b: Member) =>
+        Number(presenceOf(online, a.userId).status === 'offline') -
+        Number(presenceOf(online, b.userId).status === 'offline');
+    const groups = [
+        ...hoisted.map((r) => ({
+            key: r.id,
+            title: <span className="petal-content">{r.name}</span>,
+            list: members.filter((m) => hoisted.find((h) => m.roleIds.includes(h.id)) === r),
+        })),
+        {
+            key: '',
+            title: s.everyone,
+            list: members.filter((m) => !hoisted.some((h) => m.roleIds.includes(h.id))),
+        },
+    ];
+    const colorOf = (m: Member) => memberRoles(detail, m).find((r) => r.color)?.color ?? undefined;
+
     const actions = (member: Member) => {
-        if (member.userId === me.id) return null;
+        const self = member.userId === me.id;
+        const outranks = perms.outranks(member);
         const items = [];
-        if (can(role, 'member:nickname') && outranks(role, member.role)) {
+        if (perms.can('manageRoles') && (self || outranks)) {
             items.push(
-                <MenuItem key="nickname" icon="✎" onSelect={() => setRenaming(member)}>
-                    {s.changeNickname}
+                <MenuItem key="roles" icon="◆" onSelect={() => setAssigning(member)}>
+                    {s.roles}
                 </MenuItem>,
             );
         }
-        if (can(role, 'member:role') && member.role !== 'owner') {
-            const next = member.role === 'admin' ? 'member' : 'admin';
-            items.push(
-                <MenuItem
-                    key="role"
-                    icon={next === 'admin' ? '↑' : '↓'}
-                    onSelect={() =>
-                        void act(() =>
-                            api.patch(`/api/servers/${server.id}/members/${member.userId}`, {
-                                role: next,
-                            }),
-                        )
-                    }
-                >
-                    {next === 'admin' ? s.makeAdmin : s.removeAdmin}
-                </MenuItem>,
-            );
-        }
-        if (can(role, 'member:kick') && outranks(role, member.role)) {
+        if (!self && perms.can('kickMembers') && outranks) {
             items.push(
                 <MenuItem
                     key="kick"
@@ -96,7 +98,8 @@ export function MemberList() {
                 </MenuItem>,
             );
         }
-        const message = (
+        if (self && !items.length) return null;
+        const message = !self && (
             <MenuItem
                 key="message"
                 icon="✉"
@@ -117,7 +120,7 @@ export function MemberList() {
                 </MenuTrigger>
                 <MenuContent align="end">
                     {message}
-                    {items.length > 0 && <MenuSeparator />}
+                    {message && items.length > 0 && <MenuSeparator />}
                     {items}
                 </MenuContent>
             </Menu>
@@ -136,7 +139,7 @@ export function MemberList() {
                 className="petal-sidebar border-l border-line"
                 bodyClassName="petal-sidebar-body overflow-y-auto py-2"
             >
-                {can(role, 'invite:create') && (
+                {perms.can('createInvites') && (
                     <button
                         type="button"
                         onClick={() => setInviting(true)}
@@ -148,24 +151,19 @@ export function MemberList() {
                         {s.invite}
                     </button>
                 )}
-                {groups.map((groupRole) => {
-                    const list = members
-                        .filter((m) => m.role === groupRole)
-                        .sort(
-                            (a, b) =>
-                                Number(presenceOf(online, a.userId).status === 'offline') -
-                                Number(presenceOf(online, b.userId).status === 'offline'),
-                        );
+                {groups.map((group) => {
+                    const list = group.list.sort(byPresence);
                     if (!list.length) return null;
                     return (
-                        <section key={groupRole} className="mb-3">
+                        <section key={group.key} className="mb-3">
                             <h3 className="petal-section-head px-[1ch] text-dim">
                                 <span className="tui-only">── </span>
-                                {s.groups[groupRole]} {list.length}
+                                {group.title} {list.length}
                             </h3>
                             {list.map((member) => {
                                 const isMe = member.userId === me.id;
                                 const away = presenceOf(online, member.userId);
+                                const color = colorOf(member);
                                 return (
                                     <div
                                         key={member.userId}
@@ -184,12 +182,27 @@ export function MemberList() {
                                         <span className="min-w-0 flex-1 truncate">
                                             <UserName
                                                 userId={member.userId}
-                                                className={nameColor(member.userId, isMe)}
+                                                className={
+                                                    color
+                                                        ? undefined
+                                                        : nameColor(member.userId, isMe)
+                                                }
+                                                style={color ? { color } : undefined}
                                                 title={`@${member.username}`}
                                             >
-                                                {member.nickname ?? member.name}
+                                                {member.name}
                                             </UserName>
                                         </span>
+                                        {member.userId === server.ownerId && (
+                                            <span
+                                                role="img"
+                                                aria-label={s.owner}
+                                                title={s.owner}
+                                                className="text-warn"
+                                            >
+                                                ♔
+                                            </span>
+                                        )}
                                         {isMe && <span className="text-dim">{s.you}</span>}
                                         {actions(member)}
                                     </div>
@@ -198,13 +211,11 @@ export function MemberList() {
                         </section>
                     );
                 })}
-                {renaming && (
-                    <NicknameDialog
+                {assigning && (
+                    <MemberRolesDialog
                         open
-                        onOpenChange={(open) => !open && setRenaming(null)}
-                        serverId={server.id}
-                        member={renaming}
-                        self={false}
+                        onOpenChange={(open) => !open && setAssigning(null)}
+                        member={assigning}
                     />
                 )}
                 <InviteDialog open={inviting} onOpenChange={setInviting} serverId={server.id} />

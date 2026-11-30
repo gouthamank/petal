@@ -129,6 +129,8 @@ export class VoiceSession {
         this.listen('voice:producer:closed', ({ producerId }: { producerId: string }) => {
             for (const [id, entry] of this.consumers)
                 if (entry.consumer.producerId === producerId) this.dropConsumer(id);
+            for (const [source, producer] of this.producers)
+                if (producer.id === producerId) this.forgetProducer(source);
         });
         this.listen(
             'voice:producer:paused',
@@ -150,6 +152,7 @@ export class VoiceSession {
         this.recv = await this.createTransport('recv');
         patchVoice({ status: 'connected', since: Date.now() });
         await Promise.all(ack.producers.map((p) => this.consume(p)));
+        if (voice.get().serverMuted || voice.get().serverDeafened) return;
         try {
             await this.startMic();
         } catch (err) {
@@ -207,7 +210,8 @@ export class VoiceSession {
         const entry: ConsumerEntry = { consumer, userId: opts.userId, source: opts.source };
         this.consumers.set(consumer.id, entry);
         this.setRemote(entry, { paused: opts.producerPaused });
-        await this.request('voice:consumer:resume', { consumerId: consumer.id });
+        // A moderator-deafened listener is refused audio; the server resumes it on undeafen.
+        await this.request('voice:consumer:resume', { consumerId: consumer.id }).catch(() => {});
     }
 
     private setRemote(entry: ConsumerEntry, extra: { paused?: boolean } = {}) {
@@ -287,7 +291,13 @@ export class VoiceSession {
 
     async setMuted(muted: boolean) {
         const producer = this.producers.get('mic');
-        if (producer) {
+        if (!producer && !muted && this.send && !this.closed) {
+            patchVoice({ muted });
+            await this.startMic().catch((err: unknown) => {
+                patchVoice({ muted: true });
+                throw err;
+            });
+        } else if (producer) {
             if (muted) producer.pause();
             else producer.resume();
             await this.request('voice:producer:pause', { producerId: producer.id, paused: muted });
@@ -364,6 +374,22 @@ export class VoiceSession {
     async stopScreen() {
         await this.closeProducer('screen-audio');
         await this.closeProducer('screen');
+    }
+
+    // The server closed it (moderator mute or a revoked permission), so there is nothing to signal.
+    private forgetProducer(source: MediaSource) {
+        const producer = this.producers.get(source);
+        if (!producer) return;
+        this.producers.delete(source);
+        producer.close();
+        // The denoised mic track is reused by the next startMic, so only the raw input stops.
+        if (source === 'mic') this.rawMic?.stop();
+        else producer.track?.stop();
+        patchVoice((s) => {
+            const local = { ...s.local };
+            delete local[source];
+            return { local };
+        });
     }
 
     private async closeProducer(source: MediaSource) {

@@ -1,23 +1,23 @@
 import { randomBytes } from 'node:crypto';
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
-    can,
-    outranks,
-    type Action,
+    DEFAULT_EVERYONE,
+    PERM,
     type Channel,
     type ChannelType,
     type Invite,
     type InvitePreview,
     type Member,
-    type MemberRole,
+    type Role,
     type Server,
     type ServerDetail,
     type ServerSummary,
 } from '@petal/protocol';
 import { schema, type Db } from '#server/db';
 import { AppError } from '#server/errors';
+import type { PermissionService, RoleRow } from './permissions';
 
-const { servers, serverMembers, channels, invites, user } = schema;
+const { servers, serverMembers, channels, invites, user, roles, memberRoles } = schema;
 
 const DEFAULT_CHANNELS: Array<{ type: ChannelType; name: string }> = [
     { type: 'text', name: 'general' },
@@ -32,10 +32,6 @@ function inviteCode(length = 8): string {
 }
 
 type ServerRow = typeof servers.$inferSelect;
-type ChannelRow = typeof channels.$inferSelect & { serverId: string; type: ChannelType };
-
-const isServerChannel = (c: typeof channels.$inferSelect): c is ChannelRow =>
-    c.serverId !== null && c.type !== 'dm';
 
 const toServer = (s: ServerRow): Server => ({
     id: s.id,
@@ -54,10 +50,18 @@ const toChannel = (c: typeof channels.$inferSelect): Channel => ({
     position: c.position,
 });
 
+export const toRole = (r: RoleRow): Role => ({
+    id: r.id,
+    name: r.name,
+    color: r.color,
+    position: r.position,
+    permissions: r.permissions,
+    everyone: r.everyone,
+    hoist: r.hoist,
+});
+
 const memberColumns = {
     userId: serverMembers.userId,
-    role: serverMembers.role,
-    nickname: serverMembers.nickname,
     joinedAt: serverMembers.joinedAt,
     name: user.name,
     username: user.username,
@@ -66,55 +70,43 @@ const memberColumns = {
 
 interface MemberRow {
     userId: string;
-    role: MemberRole;
-    nickname: string | null;
     joinedAt: Date;
     name: string;
     username: string;
     image: string | null;
 }
 
-const toMember = (m: MemberRow): Member => ({
+const toMember = (m: MemberRow, roleIds: string[]): Member => ({
     userId: m.userId,
     name: m.name,
     username: m.username,
     image: m.image,
-    nickname: m.nickname,
-    role: m.role,
+    roleIds,
     joinedAt: m.joinedAt.toISOString(),
 });
 
-export function createServerService(db: Db) {
-    async function roleOf(serverId: string, userId: string): Promise<MemberRole | null> {
-        const [row] = await db
-            .select({ role: serverMembers.role })
-            .from(serverMembers)
-            .where(and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, userId)));
-        return row?.role ?? null;
-    }
-
-    async function requireRole(
-        serverId: string,
-        userId: string,
-        action?: Action,
-    ): Promise<MemberRole> {
-        const role = await roleOf(serverId, userId);
-        if (!role) throw new AppError('NOT_FOUND', 'Server not found');
-        if (action && !can(role, action))
-            throw new AppError('FORBIDDEN', 'You do not have permission to do that');
-        return role;
+export function createServerService(db: Db, permissions: PermissionService) {
+    async function roleIdsBy(serverId: string, userIds?: string[]) {
+        const rows = await db
+            .select({ userId: memberRoles.userId, roleId: memberRoles.roleId })
+            .from(memberRoles)
+            .innerJoin(roles, eq(roles.id, memberRoles.roleId))
+            .where(
+                and(
+                    eq(memberRoles.serverId, serverId),
+                    userIds ? inArray(memberRoles.userId, userIds) : undefined,
+                ),
+            )
+            .orderBy(desc(roles.position));
+        const out = new Map<string, string[]>();
+        for (const r of rows) out.set(r.userId, [...(out.get(r.userId) ?? []), r.roleId]);
+        return out;
     }
 
     async function getServer(serverId: string): Promise<Server> {
         const [row] = await db.select().from(servers).where(eq(servers.id, serverId));
         if (!row) throw new AppError('NOT_FOUND', 'Server not found');
         return toServer(row);
-    }
-
-    async function getChannelRow(channelId: string): Promise<ChannelRow> {
-        const [row] = await db.select().from(channels).where(eq(channels.id, channelId));
-        if (!row || !isServerChannel(row)) throw new AppError('NOT_FOUND', 'Channel not found');
-        return row;
     }
 
     async function getMember(serverId: string, userId: string): Promise<Member> {
@@ -124,22 +116,20 @@ export function createServerService(db: Db) {
             .innerJoin(user, eq(user.id, serverMembers.userId))
             .where(and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, userId)));
         if (!row) throw new AppError('NOT_FOUND', 'Member not found');
-        return toMember(row);
+        return toMember(row, (await roleIdsBy(serverId, [userId])).get(userId) ?? []);
     }
 
-    async function listChannels(serverId: string): Promise<Channel[]> {
-        const rows = await db
-            .select()
-            .from(channels)
-            .where(eq(channels.serverId, serverId))
-            .orderBy(asc(channels.type), asc(channels.position), asc(channels.createdAt));
-        return rows.map(toChannel);
+    async function targetAccess(serverId: string, userId: string) {
+        return permissions.access(serverId, userId).catch(() => {
+            throw new AppError('NOT_FOUND', 'Member not found');
+        });
+    }
+
+    async function visibleChannels(serverId: string, userId: string): Promise<Channel[]> {
+        return (await permissions.visibleChannels(serverId, userId)).channels.map(toChannel);
     }
 
     return {
-        roleOf,
-        requireRole,
-
         async serverIdsFor(userId: string): Promise<string[]> {
             const rows = await db
                 .select({ id: serverMembers.serverId })
@@ -150,12 +140,12 @@ export function createServerService(db: Db) {
 
         async listForUser(userId: string): Promise<ServerSummary[]> {
             const rows = await db
-                .select({ server: servers, role: serverMembers.role })
+                .select({ server: servers })
                 .from(serverMembers)
                 .innerJoin(servers, eq(servers.id, serverMembers.serverId))
                 .where(eq(serverMembers.userId, userId))
                 .orderBy(asc(serverMembers.joinedAt));
-            return rows.map((r) => ({ ...toServer(r.server), role: r.role }));
+            return rows.map((r) => toServer(r.server));
         },
 
         async create(userId: string, name: string): Promise<ServerSummary> {
@@ -164,22 +154,42 @@ export function createServerService(db: Db) {
                     .insert(servers)
                     .values({ name, ownerId: userId })
                     .returning();
-                await tx.insert(serverMembers).values({ serverId: row!.id, userId, role: 'owner' });
+                await tx.insert(serverMembers).values({ serverId: row!.id, userId });
+                await tx.insert(roles).values([
+                    {
+                        serverId: row!.id,
+                        name: '@everyone',
+                        position: 0,
+                        permissions: DEFAULT_EVERYONE,
+                        everyone: true,
+                    },
+                    {
+                        serverId: row!.id,
+                        name: 'Admin',
+                        position: 1,
+                        permissions: PERM.administrator,
+                        hoist: true,
+                    },
+                ]);
                 await tx
                     .insert(channels)
                     .values(
                         DEFAULT_CHANNELS.map((c, i) => ({ ...c, serverId: row!.id, position: i })),
                     );
-                return { ...toServer(row!), role: 'owner' as const };
+                return toServer(row!);
             });
         },
 
         async detail(serverId: string, userId: string): Promise<ServerDetail> {
-            const role = await requireRole(serverId, userId);
+            const visible = await permissions.visibleChannels(serverId, userId);
             return {
                 server: await getServer(serverId),
-                role,
-                channels: await listChannels(serverId),
+                roles: visible.access.roles.map(toRole),
+                channels: visible.channels.map(toChannel),
+                permissions: {
+                    server: visible.access.permissions,
+                    channels: visible.permissions,
+                },
             };
         },
 
@@ -188,7 +198,7 @@ export function createServerService(db: Db) {
             userId: string,
             patch: { name?: string; icon?: string | null },
         ) {
-            await requireRole(serverId, userId, 'server:manage');
+            await permissions.requireServer(serverId, userId, 'manageServer');
             const [row] = await db
                 .update(servers)
                 .set(patch)
@@ -198,8 +208,10 @@ export function createServerService(db: Db) {
         },
 
         async remove(serverId: string, userId: string): Promise<Server> {
-            await requireRole(serverId, userId, 'server:delete');
             const server = await getServer(serverId);
+            await permissions.access(serverId, userId);
+            if (server.ownerId !== userId)
+                throw new AppError('FORBIDDEN', 'Only the owner can delete the server');
             await db.delete(servers).where(eq(servers.id, serverId));
             return server;
         },
@@ -209,7 +221,7 @@ export function createServerService(db: Db) {
             userId: string,
             input: { type: ChannelType; name: string; topic?: string },
         ): Promise<Channel> {
-            await requireRole(serverId, userId, 'channel:manage');
+            await permissions.requireServer(serverId, userId, 'manageChannels');
             const [{ next }] = (await db
                 .select({ next: sql<number>`coalesce(max(${channels.position}) + 1, 0)` })
                 .from(channels)
@@ -234,8 +246,7 @@ export function createServerService(db: Db) {
             userId: string,
             patch: { name?: string; topic?: string | null },
         ): Promise<Channel> {
-            const existing = await getChannelRow(channelId);
-            await requireRole(existing.serverId, userId, 'channel:manage');
+            await permissions.requireChannel(channelId, userId, 'manageChannels');
             const [row] = await db
                 .update(channels)
                 .set(patch)
@@ -245,12 +256,15 @@ export function createServerService(db: Db) {
         },
 
         async channelType(channelId: string): Promise<ChannelType> {
-            return (await getChannelRow(channelId)).type;
+            return (await permissions.channelRow(channelId)).type;
         },
 
         async deleteChannel(channelId: string, userId: string): Promise<Channel> {
-            const existing = await getChannelRow(channelId);
-            await requireRole(existing.serverId, userId, 'channel:manage');
+            const { channel: existing } = await permissions.requireChannel(
+                channelId,
+                userId,
+                'manageChannels',
+            );
             await db.delete(channels).where(eq(channels.id, channelId));
             return toChannel(existing);
         },
@@ -260,87 +274,52 @@ export function createServerService(db: Db) {
             userId: string,
             channelIds: string[],
         ): Promise<Channel[]> {
-            await requireRole(serverId, userId, 'channel:manage');
-            const current = await listChannels(serverId);
-            const known = new Set(current.map((c) => c.id));
-            if (channelIds.length !== known.size || !channelIds.every((id) => known.has(id))) {
+            await permissions.requireServer(serverId, userId, 'manageChannels');
+            const all = await permissions.serverChannels(serverId);
+            const visible = await visibleChannels(serverId, userId);
+            const known = new Set(visible.map((c) => c.id));
+            if (
+                channelIds.length !== known.size ||
+                new Set(channelIds).size !== known.size ||
+                !channelIds.every((id) => known.has(id))
+            ) {
                 throw new AppError('BAD_REQUEST', 'Channel list does not match the server');
             }
-            const typeOf = new Map(current.map((c) => [c.id, c.type]));
-            const counters: Record<ChannelType, number> = { text: 0, voice: 0 };
+            const typeOf = new Map(all.map((c) => [c.id, c.type]));
+            // Hidden channels keep their slots; visible ones fill the remaining slots in the new order.
+            const order = new Map<string, number>();
+            for (const type of ['text', 'voice'] as const) {
+                const queue = channelIds.filter((id) => typeOf.get(id) === type);
+                all.filter((c) => c.type === type).forEach((c, i) => {
+                    order.set(known.has(c.id) ? queue.shift()! : c.id, i);
+                });
+            }
             await db.transaction(async (tx) => {
-                for (const id of channelIds) {
-                    const type = typeOf.get(id)!;
-                    await tx
-                        .update(channels)
-                        .set({ position: counters[type]++ })
-                        .where(eq(channels.id, id));
+                for (const [id, position] of order) {
+                    await tx.update(channels).set({ position }).where(eq(channels.id, id));
                 }
             });
-            return listChannels(serverId);
+            return visibleChannels(serverId, userId);
         },
 
         async listMembers(serverId: string, userId: string): Promise<Member[]> {
-            await requireRole(serverId, userId);
+            await permissions.access(serverId, userId);
             const rows = await db
                 .select(memberColumns)
                 .from(serverMembers)
                 .innerJoin(user, eq(user.id, serverMembers.userId))
                 .where(eq(serverMembers.serverId, serverId))
                 .orderBy(asc(user.name));
-            return rows.map(toMember);
+            const roleIds = await roleIdsBy(serverId);
+            return rows.map((r) => toMember(r, roleIds.get(r.userId) ?? []));
         },
 
         getMember,
 
-        async setRole(
-            serverId: string,
-            actorId: string,
-            targetId: string,
-            role: 'admin' | 'member',
-        ) {
-            await requireRole(serverId, actorId, 'member:role');
-            const target = await roleOf(serverId, targetId);
-            if (!target) throw new AppError('NOT_FOUND', 'Member not found');
-            if (target === 'owner')
-                throw new AppError('BAD_REQUEST', 'The owner role cannot be changed');
-            await db
-                .update(serverMembers)
-                .set({ role })
-                .where(
-                    and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, targetId)),
-                );
-            return getMember(serverId, targetId);
-        },
-
-        async setNickname(
-            serverId: string,
-            actorId: string,
-            targetId: string,
-            nickname: string | null,
-        ): Promise<Member> {
-            const actor = await requireRole(serverId, actorId);
-            if (actorId !== targetId) {
-                const target = await roleOf(serverId, targetId);
-                if (!target) throw new AppError('NOT_FOUND', 'Member not found');
-                if (!can(actor, 'member:nickname') || !outranks(actor, target)) {
-                    throw new AppError('FORBIDDEN', "You cannot change this member's nickname");
-                }
-            }
-            await db
-                .update(serverMembers)
-                .set({ nickname })
-                .where(
-                    and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, targetId)),
-                );
-            return getMember(serverId, targetId);
-        },
-
         async kick(serverId: string, actorId: string, targetId: string): Promise<void> {
-            const actor = await requireRole(serverId, actorId, 'member:kick');
-            const target = await roleOf(serverId, targetId);
-            if (!target) throw new AppError('NOT_FOUND', 'Member not found');
-            if (!outranks(actor, target))
+            const actor = await permissions.requireServer(serverId, actorId, 'kickMembers');
+            const target = await targetAccess(serverId, targetId);
+            if (actor.top <= target.top)
                 throw new AppError('FORBIDDEN', 'You cannot remove this member');
             await db
                 .delete(serverMembers)
@@ -349,9 +328,37 @@ export function createServerService(db: Db) {
                 );
         },
 
+        async voiceModeration(serverId: string, userId: string) {
+            const [row] = await db
+                .select({
+                    serverMuted: serverMembers.serverMuted,
+                    serverDeafened: serverMembers.serverDeafened,
+                })
+                .from(serverMembers)
+                .where(and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, userId)));
+            return row ?? { serverMuted: false, serverDeafened: false };
+        },
+
+        async setVoiceModeration(
+            serverId: string,
+            userId: string,
+            patch: { serverMuted?: boolean; serverDeafened?: boolean },
+        ) {
+            const [row] = await db
+                .update(serverMembers)
+                .set(patch)
+                .where(and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, userId)))
+                .returning({
+                    serverMuted: serverMembers.serverMuted,
+                    serverDeafened: serverMembers.serverDeafened,
+                });
+            if (!row) throw new AppError('NOT_FOUND', 'Member not found');
+            return row;
+        },
+
         async leave(serverId: string, userId: string): Promise<void> {
-            const role = await requireRole(serverId, userId);
-            if (role === 'owner') {
+            const { ownerId } = await permissions.access(serverId, userId);
+            if (ownerId === userId) {
                 throw new AppError(
                     'BAD_REQUEST',
                     'The owner cannot leave. Delete the server instead.',
@@ -367,7 +374,7 @@ export function createServerService(db: Db) {
             userId: string,
             input: { maxUses: number | null; expiresInHours: number | null },
         ): Promise<Invite> {
-            await requireRole(serverId, userId, 'invite:create');
+            await permissions.requireServer(serverId, userId, 'createInvites');
             const expiresAt = input.expiresInHours
                 ? new Date(Date.now() + input.expiresInHours * 3_600_000)
                 : null;
@@ -397,7 +404,7 @@ export function createServerService(db: Db) {
         },
 
         async listInvites(serverId: string, userId: string): Promise<Invite[]> {
-            await requireRole(serverId, userId, 'invite:manage');
+            await permissions.requireServer(serverId, userId, 'manageInvites');
             const rows = await db
                 .select({ invite: invites, creatorName: user.name })
                 .from(invites)
@@ -418,7 +425,7 @@ export function createServerService(db: Db) {
         async revokeInvite(code: string, userId: string): Promise<void> {
             const [row] = await db.select().from(invites).where(eq(invites.code, code));
             if (!row) throw new AppError('NOT_FOUND', 'Invite not found');
-            await requireRole(row.serverId, userId, 'invite:manage');
+            await permissions.requireServer(row.serverId, userId, 'manageInvites');
             await db.delete(invites).where(eq(invites.code, code));
         },
 
@@ -458,7 +465,7 @@ export function createServerService(db: Db) {
                     .from(servers)
                     .where(eq(servers.id, invite.serverId));
                 const [existing] = await tx
-                    .select({ role: serverMembers.role })
+                    .select({ userId: serverMembers.userId })
                     .from(serverMembers)
                     .where(
                         and(
@@ -466,19 +473,16 @@ export function createServerService(db: Db) {
                             eq(serverMembers.userId, userId),
                         ),
                     );
-                if (existing)
-                    return { server: { ...toServer(server!), role: existing.role }, joined: false };
+                if (existing) return { server: toServer(server!), joined: false };
                 if (!usable(invite))
                     throw new AppError('NOT_FOUND', 'This invite is invalid or has expired');
 
-                await tx
-                    .insert(serverMembers)
-                    .values({ serverId: invite.serverId, userId, role: 'member' });
+                await tx.insert(serverMembers).values({ serverId: invite.serverId, userId });
                 await tx
                     .update(invites)
                     .set({ uses: sql`${invites.uses} + 1` })
                     .where(eq(invites.code, code));
-                return { server: { ...toServer(server!), role: 'member' as const }, joined: true };
+                return { server: toServer(server!), joined: true };
             });
         },
     };

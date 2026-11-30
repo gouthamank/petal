@@ -60,6 +60,7 @@ const memberColumns = {
     nickname: serverMembers.nickname,
     joinedAt: serverMembers.joinedAt,
     name: user.name,
+    username: user.username,
     image: user.image,
 };
 
@@ -69,12 +70,14 @@ interface MemberRow {
     nickname: string | null;
     joinedAt: Date;
     name: string;
+    username: string;
     image: string | null;
 }
 
 const toMember = (m: MemberRow): Member => ({
     userId: m.userId,
     name: m.name,
+    username: m.username,
     image: m.image,
     nickname: m.nickname,
     role: m.role,

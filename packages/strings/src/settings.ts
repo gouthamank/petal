@@ -17,6 +17,8 @@ export const settings = {
         avatarUpdated: 'Avatar updated',
         displayName: 'Display name',
         nameSaved: 'Display name saved',
+        usernameSaved: 'Username saved',
+        usernameCooldown: 'You can change your username once a day.',
         email: 'Email',
         save: 'Save',
     },

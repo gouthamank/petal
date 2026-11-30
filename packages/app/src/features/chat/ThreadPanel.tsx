@@ -9,6 +9,7 @@ import { Composer } from './Composer';
 import { ImageViewer } from './ImageViewer';
 import { MessageList } from './MessageList';
 import { useConversation } from './useConversation';
+import { PeopleProvider } from '#app/features/profile/UserName';
 
 const s = strings.chat;
 
@@ -50,15 +51,17 @@ export function ThreadPanel({
                     {s.thread.closeKey}
                 </IconButton>
             </div>
-            <MessageList
-                key={`list-${rootId}`}
-                target={target}
-                scope={chat.scope}
-                meId={chat.me.id}
-                displayName={chat.displayName}
-                actions={chat.actions}
-                lastReadId={null}
-            />
+            <PeopleProvider people={target.members}>
+                <MessageList
+                    key={`list-${rootId}`}
+                    target={target}
+                    scope={chat.scope}
+                    meId={chat.me.id}
+                    displayName={chat.displayName}
+                    actions={chat.actions}
+                    lastReadId={null}
+                />
+            </PeopleProvider>
             <ImageViewer scope={chat.scope} displayName={chat.displayName} />
             {data?.root?.deletedAt ? (
                 <p className="border-t border-line px-[2ch] py-2 text-dim">

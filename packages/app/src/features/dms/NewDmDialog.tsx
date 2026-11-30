@@ -36,7 +36,9 @@ export function NewDmDialog({
     }, [open]);
 
     const q = filter.trim().toLowerCase();
-    const list = (contacts.data ?? []).filter((c) => c.name.toLowerCase().includes(q));
+    const list = (contacts.data ?? []).filter(
+        (c) => c.name.toLowerCase().includes(q) || c.username.includes(q.replace(/^@/, '')),
+    );
     const full = picked.length >= GROUP_DM_MAX - 1;
 
     const submit = async (e: FormEvent) => {
@@ -95,7 +97,10 @@ export function NewDmDialog({
                                             )
                                         }
                                     >
-                                        <Content>{c.name}</Content>
+                                        <Content>{c.name}</Content>{' '}
+                                        <span className="petal-content text-dim">
+                                            @{c.username}
+                                        </span>
                                     </Check>
                                     <PresenceGlyph userId={c.userId} />
                                 </div>

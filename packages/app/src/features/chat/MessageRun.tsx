@@ -5,6 +5,7 @@ import type { MessageLayout } from '#app/lib/prefs';
 import { useServices } from '#app/lib/services';
 import { time } from './format';
 import { MessageLine, type LineActions } from './MessageLine';
+import { UserName } from '#app/features/profile/UserName';
 
 export interface RunProps {
     messages: ChatMessage[];
@@ -23,9 +24,13 @@ export function MessageRun({ messages, layout, ...line }: RunProps) {
     const name = line.displayName(first.authorId, first.authorName);
     const color = nameColor(first.authorId ?? first.authorName, mine);
     const author = (
-        <b className={cn('petal-content font-bold', color)} title={first.authorName}>
+        <UserName
+            userId={first.authorId}
+            className={cn('font-bold', color)}
+            title={first.authorName}
+        >
             {name}
-        </b>
+        </UserName>
     );
     const stamp = <span className="text-dim">{time(first.createdAt)}</span>;
     const lines = messages.map((m) => (

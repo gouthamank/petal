@@ -39,6 +39,7 @@ import { signOut } from '#app/lib/session';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
+import { UsernameField, useUsernameCheck } from '#app/features/auth/UsernameField';
 import { activeRowClass, rowClass } from '#app/features/nav/NavPane';
 import { settingsTabs, type SettingsTab } from '#app/router';
 import { useSettingsLayer } from '#app/lib/settings';
@@ -243,30 +244,79 @@ function ProfileBox() {
                     onChange={uploadAvatar}
                 />
             </div>
-            <form onSubmit={submitName} className="flex items-end gap-[2ch]">
-                <div className="flex-1">
-                    <Field label={s.profile.displayName}>
-                        <Input
-                            required
-                            maxLength={32}
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                        />
-                    </Field>
-                </div>
-                <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={busy || name.trim() === me.name}
-                    className="pb-1.5"
+            <form onSubmit={submitName}>
+                <Field
+                    label={s.profile.displayName}
+                    aside={
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            disabled={busy || name.trim() === me.name}
+                        >
+                            {s.profile.save}
+                        </Button>
+                    }
                 >
-                    {s.profile.save}
-                </Button>
+                    <Input
+                        required
+                        maxLength={32}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                    />
+                </Field>
             </form>
+            <UsernameForm />
             <Field label={s.profile.email}>
                 <Input value={me.email} readOnly disabled />
             </Field>
         </Section>
+    );
+}
+
+function UsernameForm() {
+    const { api, queryClient } = useServices();
+    const me = useMe();
+    const [username, setUsername] = useState(me.username);
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const state = useUsernameCheck(username, me.username);
+    const changed = username.trim().toLowerCase() !== me.username;
+
+    const submit = async (e: FormEvent) => {
+        e.preventDefault();
+        setBusy(true);
+        setError(null);
+        try {
+            const updated = await api.patch<Me>('/api/me', { username: username.trim() });
+            queryClient.setQueryData(meQuery(api).queryKey, updated);
+            setUsername(updated.username);
+            flash(s.profile.usernameSaved, 'success');
+        } catch (err) {
+            setError(errorMessage(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <form onSubmit={submit} className="flex flex-col gap-1">
+            <UsernameField
+                value={username}
+                onChange={setUsername}
+                state={state}
+                hint={s.profile.usernameCooldown}
+                aside={
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={busy || !changed || state === 'taken' || state === 'invalid'}
+                    >
+                        {s.profile.save}
+                    </Button>
+                }
+            />
+            {error && <Notice tone="error">{error}</Notice>}
+        </form>
     );
 }
 

@@ -156,3 +156,67 @@ describe('accounts', () => {
         expect(res.json()).toEqual({ providers: [], appUrl: 'http://localhost:5173' });
     });
 });
+
+describe('usernames', () => {
+    const signUp = (payload: Record<string, string>) =>
+        t.app.http.inject({
+            method: 'POST',
+            url: '/api/auth/sign-up/email',
+            payload: { password: 'correct-horse', name: 'Ada', ...payload },
+        });
+    const me = (token: string) =>
+        t.app.http.inject({ method: 'GET', url: '/api/me', headers: bearer(token) });
+    const available = (name: string, token?: string) =>
+        t.app.http
+            .inject({
+                method: 'GET',
+                url: `/api/usernames/${encodeURIComponent(name)}`,
+                headers: token ? bearer(token) : {},
+            })
+            .then((r) => r.json().available as boolean);
+
+    it('keeps the chosen username, lowercased, and refuses taken or malformed ones', async () => {
+        expect((await signUp({ email: 'ada@example.com', username: 'Ada.L' })).statusCode).toBe(
+            200,
+        );
+        const taken = await signUp({ email: 'eve@example.com', username: 'ADA.l' });
+        expect(taken.statusCode).toBe(400);
+        expect(taken.json().message).toBe(strings.auth.username.taken);
+        expect((await signUp({ email: 'bob@example.com', username: 'no spaces' })).statusCode).toBe(
+            400,
+        );
+        expect(await available('ada.l')).toBe(false);
+        expect(await available('someone.else')).toBe(true);
+        expect(await available('x')).toBe(false);
+    });
+
+    it('generates a unique username when none is given', async () => {
+        const first = await signUpVerified(t, 'olive@example.com', 'correct-horse', 'Olive Hart');
+        const second = await signUpVerified(t, 'olive2@example.com', 'correct-horse', 'Olive Hart');
+        const a = (await me(first)).json().username;
+        const b = (await me(second)).json().username;
+        expect(a).toBe('olivehart');
+        expect(b).toMatch(/^olivehart\d+$/);
+    });
+
+    it('changes the username once a day and never to a taken one', async () => {
+        const ada = await signUpVerified(t, 'ada@example.com');
+        const eve = await signUpVerified(t, 'eve@example.com', 'correct-horse', 'Eve');
+        const patch = (token: string, username: string) =>
+            t.app.http.inject({
+                method: 'PATCH',
+                url: '/api/me',
+                headers: bearer(token),
+                payload: { username },
+            });
+        expect(await available((await me(ada)).json().username, ada)).toBe(true);
+
+        const renamed = await patch(ada, 'Countess');
+        expect(renamed.statusCode).toBe(200);
+        expect(renamed.json().username).toBe('countess');
+        expect((await patch(eve, 'countess')).statusCode).toBe(409);
+        const again = await patch(ada, 'countess.two');
+        expect(again.statusCode).toBe(409);
+        expect(again.json().error.message).toBe(strings.auth.username.cooldown);
+    });
+});

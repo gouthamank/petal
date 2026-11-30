@@ -1,9 +1,39 @@
 import { z } from 'zod';
 import type { AckError } from './ack';
 
+export const USERNAME_MIN = 3;
+export const USERNAME_MAX = 32;
+export const USERNAME_CHANGE_COOLDOWN_HOURS = 24;
+
+export const usernameSchema = z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(USERNAME_MIN)
+    .max(USERNAME_MAX)
+    .regex(/^[a-z0-9_.]+$/, 'Use letters, numbers, dots and underscores')
+    .refine((v) => !v.startsWith('.') && !v.endsWith('.') && !v.includes('..'), {
+        message: 'Dots can only go between other characters',
+    });
+
+export function suggestUsername(source: string): string {
+    const base = source
+        .normalize('NFKD')
+        .toLowerCase()
+        .replace(/[^a-z0-9_.]+/g, '')
+        .replace(/\.{2,}/g, '.')
+        .replace(/^\.+|\.+$/g, '')
+        .slice(0, USERNAME_MAX - 5);
+    return base.length >= USERNAME_MIN ? base : `user${base}`;
+}
+
+export const usernameAvailability = z.object({ available: z.boolean() });
+export type UsernameAvailability = z.infer<typeof usernameAvailability>;
+
 export const meSchema = z.object({
     id: z.string(),
     name: z.string(),
+    username: z.string(),
     email: z.string(),
     image: z.string().nullable(),
     emailVerified: z.boolean(),
@@ -12,9 +42,14 @@ export const meSchema = z.object({
 });
 export type Me = z.infer<typeof meSchema>;
 
-export const updateMeInput = z.object({
-    name: z.string().trim().min(1).max(32),
-});
+export const updateMeInput = z
+    .object({
+        name: z.string().trim().min(1).max(32).optional(),
+        username: usernameSchema.optional(),
+    })
+    .refine((v) => v.name !== undefined || v.username !== undefined, {
+        message: 'Nothing to update',
+    });
 export type UpdateMeInput = z.infer<typeof updateMeInput>;
 
 export const oauthProviders = ['github', 'google'] as const;

@@ -1,6 +1,15 @@
 export const auth = {
     brand: 'Petal',
     backToSignIn: 'Back to sign in',
+    username: {
+        label: 'Username',
+        hint: 'How people find you. Letters, numbers, dots and underscores.',
+        checking: 'Checking…',
+        available: '@{username} is available',
+        taken: 'That username is taken',
+        cooldown: 'You can change your username once a day',
+        invalid: 'Use 3 to 32 letters, numbers, dots or underscores',
+    },
     fields: {
         displayName: 'Display name',
         email: 'Email',

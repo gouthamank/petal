@@ -13,6 +13,7 @@ import { ImageViewer } from './ImageViewer';
 import { MessageList } from './MessageList';
 import { TypingLine } from './TypingLine';
 import { useConversation } from './useConversation';
+import { PeopleProvider } from '#app/features/profile/UserName';
 
 const SHAKE: Keyframe[] = [
     { transform: 'translate(0)' },
@@ -93,14 +94,16 @@ export function ChatView({
             }}
             onDrop={onDrop}
         >
-            <MessageList
-                target={target}
-                scope={chat.scope}
-                meId={chat.me.id}
-                displayName={chat.displayName}
-                actions={chat.actions}
-                lastReadId={lastReadId ?? null}
-            />
+            <PeopleProvider people={target.members}>
+                <MessageList
+                    target={target}
+                    scope={chat.scope}
+                    meId={chat.me.id}
+                    displayName={chat.displayName}
+                    actions={chat.actions}
+                    lastReadId={lastReadId ?? null}
+                />
+            </PeopleProvider>
             <TypingLine channelId={channelId} />
             <ImageViewer scope={chat.scope} displayName={chat.displayName} />
             <Composer

@@ -31,6 +31,7 @@ export type Channel = z.infer<typeof channelSchema>;
 export const memberSchema = z.object({
     userId: z.string(),
     name: z.string(),
+    username: z.string(),
     image: z.string().nullable(),
     nickname: z.string().nullable(),
     role: z.enum(memberRoles),

@@ -29,9 +29,9 @@ afterEach(() => {
     status.set(null);
 });
 
-const june = { userId: 'u2', name: 'June', image: null };
-const bo = { userId: 'u3', name: 'Bo', image: null };
-const me = { userId: ada.id, name: ada.name, image: null };
+const june = { userId: 'u2', name: 'June', username: 'june', image: null };
+const bo = { userId: 'u3', name: 'Bo', username: 'bo', image: null };
+const me = { userId: ada.id, name: ada.name, username: ada.username, image: null };
 
 const direct: Dm = {
     id: 'd1',

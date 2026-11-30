@@ -19,6 +19,7 @@ import { decodeMentions } from '#app/lib/mentions';
 import { Content } from '#app/lib/rich';
 import { viewer, viewerScope } from '#app/lib/viewer';
 import { Markdown } from './Markdown';
+import { UserName } from '#app/features/profile/UserName';
 
 const s = strings.chat;
 const t = s.message;
@@ -296,9 +297,13 @@ export const MessageLine = memo(function MessageLine({
                     {action || (
                         <>
                             <span className="float-left mr-[1ch]">
-                                <span className={cn('petal-content', color)} title={m.authorName}>
+                                <UserName
+                                    userId={m.authorId}
+                                    className={color}
+                                    title={m.authorName}
+                                >
                                     {name}
-                                </span>
+                                </UserName>
                                 <span className="text-dim">:</span>
                             </span>
                             {details}

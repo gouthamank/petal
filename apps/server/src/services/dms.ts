@@ -41,7 +41,12 @@ export function createDmService(db: Db) {
     async function summaries(userIds: string[]): Promise<UserSummary[]> {
         if (!userIds.length) return [];
         const rows = await db
-            .select({ userId: user.id, name: user.name, image: user.image })
+            .select({
+                userId: user.id,
+                name: user.name,
+                username: user.username,
+                image: user.image,
+            })
             .from(user)
             .where(inArray(user.id, userIds))
             .orderBy(user.name);
@@ -76,6 +81,7 @@ export function createDmService(db: Db) {
                 channelId: dmParticipants.channelId,
                 userId: user.id,
                 name: user.name,
+                username: user.username,
                 image: user.image,
             })
             .from(dmParticipants)
@@ -109,7 +115,12 @@ export function createDmService(db: Db) {
                     name: c.name || null,
                     participants: people
                         .filter((p) => p.channelId === c.id)
-                        .map(({ userId, name, image }) => ({ userId, name, image })),
+                        .map(({ userId, name, username, image }) => ({
+                            userId,
+                            name,
+                            username,
+                            image,
+                        })),
                     lastMessageId: last?.id ?? null,
                     lastReadId: readBy.get(c.id) ?? null,
                     activeAt: (last?.createdAt ?? c.createdAt).toISOString(),

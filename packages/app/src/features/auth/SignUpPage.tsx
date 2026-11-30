@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { suggestUsername } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { Button, Field, Input, Notice } from '@petal/ui';
 import { configQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
 import { OAuthButtons } from './OAuthButtons';
+import { UsernameField, useUsernameCheck } from './UsernameField';
 
 const s = strings.auth;
 
@@ -15,6 +17,9 @@ export function SignUpPage() {
     const config = useQuery(configQuery(api)).data;
     const navigate = useNavigate();
     const [name, setName] = useState('');
+    const [username, setUsername] = useState('');
+    const [usernameEdited, setUsernameEdited] = useState(false);
+    const usernameState = useUsernameCheck(username);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -27,6 +32,7 @@ export function SignUpPage() {
         setError(null);
         const { error } = await auth.signUp.email({
             name: name.trim(),
+            username: username.trim().toLowerCase(),
             email,
             password,
             callbackURL: config.appUrl,
@@ -60,9 +66,23 @@ export function SignUpPage() {
                         required
                         maxLength={32}
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        onChange={(e) => {
+                            setName(e.target.value);
+                            if (!usernameEdited)
+                                setUsername(
+                                    e.target.value.trim() ? suggestUsername(e.target.value) : '',
+                                );
+                        }}
                     />
                 </Field>
+                <UsernameField
+                    value={username}
+                    onChange={(v) => {
+                        setUsername(v);
+                        setUsernameEdited(true);
+                    }}
+                    state={usernameState}
+                />
                 <Field label={s.fields.email}>
                     <Input
                         type="email"
@@ -83,7 +103,16 @@ export function SignUpPage() {
                     />
                 </Field>
                 <div className="flex justify-end">
-                    <Button type="submit" variant="primary" disabled={pending || !config}>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={
+                            pending ||
+                            !config ||
+                            usernameState === 'taken' ||
+                            usernameState === 'invalid'
+                        }
+                    >
                         {pending ? s.signUp.pending : s.signUp.submit}
                     </Button>
                 </div>

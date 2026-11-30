@@ -36,6 +36,7 @@ const random: Channel = {
 const member = (userId: string, name: string, nickname: string | null = null): Member => ({
     userId,
     name,
+    username: name.toLowerCase().replace(/[^a-z0-9]/g, ''),
     nickname,
     role: 'member',
     image: null,

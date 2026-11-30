@@ -1,9 +1,17 @@
 import type { FastifyInstance } from 'fastify';
-import { updateMeInput, type Me } from '@petal/protocol';
+import {
+    USERNAME_CHANGE_COOLDOWN_HOURS,
+    updateMeInput,
+    usernameSchema,
+    type Me,
+    type UsernameAvailability,
+} from '@petal/protocol';
+import { strings } from '@petal/strings';
 import type { Auth, AuthUser } from '#server/auth';
 import { AppError } from '#server/errors';
 import { parseBody, requireUser, toWebHeaders } from '#server/http';
 import type { PresenceService } from '#server/services/presence';
+import type { Usernames } from '#server/services/users';
 import { INLINE_TYPES, type Storage } from '#server/services/storage';
 import { deleteStoredFile, FILES_PREFIX, storeImageUpload } from './uploads';
 
@@ -12,6 +20,7 @@ export function registerMeRoutes(
     auth: Auth,
     storage: Storage,
     presence: PresenceService,
+    usernames: Usernames,
     onProfileChanged: (userId: string) => Promise<void>,
 ): void {
     const toMe = async (user: AuthUser): Promise<Me> => {
@@ -19,6 +28,7 @@ export function registerMeRoutes(
         return {
             id: user.id,
             name: user.name,
+            username: user.username ?? '',
             email: user.email,
             image: user.image ?? null,
             emailVerified: user.emailVerified,
@@ -29,12 +39,36 @@ export function registerMeRoutes(
 
     http.get('/api/me', async (request) => toMe(await requireUser(auth, request)));
 
+    http.get<{ Params: { name: string } }>('/api/usernames/:name', async (request) => {
+        const parsed = usernameSchema.safeParse(request.params.name);
+        const user = await auth.api.getSession({ headers: toWebHeaders(request.headers) });
+        const available = parsed.success && !(await usernames.taken(parsed.data, user?.user.id));
+        return { available } satisfies UsernameAvailability;
+    });
+
     http.patch('/api/me', async (request) => {
         const user = await requireUser(auth, request);
-        const body = parseBody(updateMeInput, request.body);
-        await auth.api.updateUser({ headers: toWebHeaders(request.headers), body });
+        const { name, username } = parseBody(updateMeInput, request.body);
+        const renaming = username !== undefined && username !== user.username;
+        if (renaming) {
+            const last = user.usernameChangedAt ? new Date(user.usernameChangedAt).getTime() : 0;
+            if (Date.now() - last < USERNAME_CHANGE_COOLDOWN_HOURS * 3_600_000) {
+                throw new AppError('CONFLICT', strings.auth.username.cooldown);
+            }
+            if (await usernames.taken(username, user.id)) {
+                throw new AppError('CONFLICT', strings.auth.username.taken);
+            }
+            await usernames.rename(user.id, username);
+        }
+        if (name !== undefined) {
+            await auth.api.updateUser({ headers: toWebHeaders(request.headers), body: { name } });
+        }
         await onProfileChanged(user.id);
-        return toMe({ ...user, ...body });
+        return toMe({
+            ...user,
+            ...(name !== undefined && { name }),
+            ...(renaming && { username, usernameChangedAt: new Date() }),
+        });
     });
 
     http.post('/api/me/avatar', async (request) => {

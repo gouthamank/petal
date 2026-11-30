@@ -88,7 +88,9 @@ export function Composer({
               .filter((m) => m.userId !== meId)
               .filter(
                   (m) =>
-                      memberLabel(m).toLowerCase().includes(q) || m.name.toLowerCase().includes(q),
+                      memberLabel(m).toLowerCase().includes(q) ||
+                      m.name.toLowerCase().includes(q) ||
+                      m.username.includes(q),
               )
               .sort(
                   (a, b) =>
@@ -373,6 +375,9 @@ export function Composer({
                             </span>
                             <span className="petal-content text-accent">@{memberLabel(m)}</span>
                             {m.nickname && <span className="petal-content text-dim">{m.name}</span>}
+                            <span className="petal-content ml-auto truncate text-dim">
+                                @{m.username}
+                            </span>
                         </li>
                     ))}
                     <li className="border-t border-line px-[1ch] pt-1 text-dim">

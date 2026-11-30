@@ -7,6 +7,7 @@ import {
     primaryKey,
     text,
     timestamp,
+    uniqueIndex,
     uuid,
     type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -21,16 +22,22 @@ const timestamps = {
         .$onUpdate(() => new Date()),
 };
 
-export const user = pgTable('user', {
-    id: text('id').primaryKey(),
-    name: text('name').notNull(),
-    email: text('email').notNull().unique(),
-    emailVerified: boolean('email_verified').notNull().default(false),
-    image: text('image'),
-    status: text('status', { enum: selectableStatuses }).notNull().default('online'),
-    statusText: text('status_text'),
-    ...timestamps,
-});
+export const user = pgTable(
+    'user',
+    {
+        id: text('id').primaryKey(),
+        name: text('name').notNull(),
+        username: text('username').notNull(),
+        usernameChangedAt: timestamp('username_changed_at', { withTimezone: true }),
+        email: text('email').notNull().unique(),
+        emailVerified: boolean('email_verified').notNull().default(false),
+        image: text('image'),
+        status: text('status', { enum: selectableStatuses }).notNull().default('online'),
+        statusText: text('status_text'),
+        ...timestamps,
+    },
+    (t) => [uniqueIndex('user_username_lower').on(sql`lower(${t.username})`)],
+);
 
 export const session = pgTable(
     'session',

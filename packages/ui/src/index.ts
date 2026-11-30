@@ -7,7 +7,7 @@ export { cn } from './cn';
 export { Dialog, DialogFooter, type DialogProps } from './Dialog';
 export { Field, type FieldProps } from './Field';
 export { IconButton, type IconButtonProps } from './IconButton';
-export { Input } from './Input';
+export { Input, type InputProps } from './Input';
 export { Kbd } from './Kbd';
 export {
     Menu,
@@ -21,6 +21,7 @@ export {
 export { nameColor } from './nameColor';
 export { Notice } from './Notice';
 export { PetalMark } from './PetalMark';
+export { Popover, PopoverContent, PopoverTrigger } from './Popover';
 export { Screen } from './Screen';
 export { Select } from './Select';
 export { Spinner } from './Spinner';

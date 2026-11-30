@@ -21,6 +21,7 @@ import { createServerService } from './services/servers';
 import { createLocalStorage, createS3Storage, type Storage } from './services/storage';
 import { createRealtime } from './socket/realtime';
 import { registerSocketHandlers, SERVER_VERSION } from './socket';
+import { createUsernames } from './services/users';
 import { createVoiceService, type VoiceService } from './voice/service';
 import { turnCredentials } from './voice/turn';
 import { createWorkerPool } from './voice/workers';
@@ -141,18 +142,25 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
 
     http.get('/api/health', async () => ({ ok: true, version: SERVER_VERSION }));
     registerAuthRoutes(http, auth, env);
-    registerMeRoutes(http, auth, storage, presence, async (userId) => {
-        for (const serverId of await servers.serverIdsFor(userId)) {
-            const member = await servers.getMember(serverId, userId);
-            realtime.toServer(serverId).emit('member:upserted', { serverId, member });
-        }
-        for (const channelId of await dms.channelIdsFor(userId)) {
-            for (const id of await dms.participantIds(channelId)) {
-                const dm = await dms.getFor(id, channelId).catch(() => null);
-                if (dm) realtime.toUser(id).emit('dm:upserted', dm);
+    registerMeRoutes(
+        http,
+        auth,
+        storage,
+        presence,
+        createUsernames(database.db),
+        async (userId) => {
+            for (const serverId of await servers.serverIdsFor(userId)) {
+                const member = await servers.getMember(serverId, userId);
+                realtime.toServer(serverId).emit('member:upserted', { serverId, member });
             }
-        }
-    });
+            for (const channelId of await dms.channelIdsFor(userId)) {
+                for (const id of await dms.participantIds(channelId)) {
+                    const dm = await dms.getFor(id, channelId).catch(() => null);
+                    if (dm) realtime.toUser(id).emit('dm:upserted', dm);
+                }
+            }
+        },
+    );
     registerServerRoutes(http, { auth, servers, realtime, storage, voice });
     registerMessageRoutes(http, { auth, messages, storage });
     registerDmRoutes(http, { auth, dms, realtime, voice });

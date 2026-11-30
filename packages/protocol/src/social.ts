@@ -24,6 +24,7 @@ export const setPresenceInput = z.object({
 export const userSummarySchema = z.object({
     userId: z.string(),
     name: z.string(),
+    username: z.string(),
     image: z.string().nullable(),
 });
 export type UserSummary = z.infer<typeof userSummarySchema>;

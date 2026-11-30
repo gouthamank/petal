@@ -8,6 +8,7 @@ import { email } from './email';
 import { home } from './home';
 import { invite } from './invite';
 import { nav } from './nav';
+import { profile } from './profile';
 import { servers } from './servers';
 import { settings } from './settings';
 import { shell } from './shell';
@@ -27,6 +28,7 @@ export const strings = {
     home,
     invite,
     nav,
+    profile,
     servers,
     settings,
     shell,

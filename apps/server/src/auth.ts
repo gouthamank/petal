@@ -1,12 +1,14 @@
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { bearer, oneTimeToken } from 'better-auth/plugins';
-import type { OAuthProvider } from '@petal/protocol';
+import { usernameSchema, type OAuthProvider } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import type { Db } from './db';
 import { schema } from './db';
 import type { Env } from './env';
 import { actionMail, type Mailer } from './services/mailer';
+import { createUsernames } from './services/users';
 
 const mail = strings.email;
 
@@ -18,6 +20,7 @@ export function enabledProviders(env: Env): OAuthProvider[] {
 }
 
 export function createAuth(env: Env, db: Db, mailer: Mailer) {
+    const usernames = createUsernames(db);
     const auth = betterAuth({
         secret: env.BETTER_AUTH_SECRET,
         baseURL: env.BETTER_AUTH_URL,
@@ -88,6 +91,46 @@ export function createAuth(env: Env, db: Db, mailer: Mailer) {
                         clientSecret: env.GOOGLE_CLIENT_SECRET,
                     },
                 }),
+        },
+        user: {
+            additionalFields: {
+                username: { type: 'string', required: false, input: true },
+                usernameChangedAt: { type: 'date', required: false, input: false },
+            },
+        },
+        databaseHooks: {
+            user: {
+                create: {
+                    // Email sign-up sends a chosen username; OAuth sign-ups get one generated.
+                    before: async (data) => {
+                        const requested = (data as { username?: unknown }).username;
+                        if (typeof requested !== 'string' || !requested.trim()) {
+                            return {
+                                data: {
+                                    ...data,
+                                    username: await usernames.generate(
+                                        data.name || data.email.split('@')[0]!,
+                                    ),
+                                },
+                            };
+                        }
+                        const parsed = usernameSchema.safeParse(requested);
+                        if (!parsed.success) {
+                            throw new APIError('BAD_REQUEST', {
+                                message: parsed.error.issues[0]!.message,
+                                code: 'INVALID_USERNAME',
+                            });
+                        }
+                        if (await usernames.taken(parsed.data)) {
+                            throw new APIError('BAD_REQUEST', {
+                                message: strings.auth.username.taken,
+                                code: 'USERNAME_TAKEN',
+                            });
+                        }
+                        return { data: { ...data, username: parsed.data } };
+                    },
+                },
+            },
         },
         plugins: [bearer(), oneTimeToken({ disableClientRequest: true, expiresIn: 2 })],
     });

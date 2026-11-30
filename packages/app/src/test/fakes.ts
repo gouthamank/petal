@@ -17,6 +17,7 @@ export const platform: Platform = {
 export const ada: Me = {
     id: 'u1',
     name: 'Ada',
+    username: 'ada',
     email: 'ada@example.com',
     image: null,
     emailVerified: true,

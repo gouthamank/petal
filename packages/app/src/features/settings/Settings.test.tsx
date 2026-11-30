@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, vi } from 'vitest';
-import { strings } from '@petal/strings';
+import { fill, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { prefs, updatePrefs } from '#app/lib/prefs';
@@ -172,4 +172,30 @@ it('hides the version and update check on the web', async () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(s.about.version)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: s.about.check })).not.toBeInTheDocument();
+});
+
+it('changes the username from the profile tab', async () => {
+    let saved = '';
+    const api = fakeApi({
+        'GET /api/me': ada,
+        'GET /api/servers': [],
+        'GET /api/usernames/countess': { available: true },
+        'PATCH /api/me': () => ({ ...ada, username: (saved = 'countess') }),
+    });
+    const services = createServices(platform, { api, auth: fakeAuth() });
+    const router = createAppRouter(
+        services,
+        createMemoryHistory({ initialEntries: ['/?settings=profile'] }),
+    );
+    render(<Root services={services} router={router} />);
+    const user = userEvent.setup();
+    const field = await screen.findByLabelText(strings.auth.username.label);
+    expect(field).toHaveValue('ada');
+    await user.clear(field);
+    await user.type(field, 'Countess');
+    await screen.findByText(fill(strings.auth.username.available, { username: 'countess' }));
+    const forms = screen.getAllByRole('button', { name: s.profile.save });
+    await user.click(forms.find((b) => !b.hasAttribute('disabled'))!);
+    await waitFor(() => expect(saved).toBe('countess'));
+    expect(await screen.findByLabelText(strings.auth.username.label)).toHaveValue('countess');
 });

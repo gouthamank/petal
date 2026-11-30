@@ -29,8 +29,8 @@ vi.mock('#app/voice/controller', async (orig) => ({
 }));
 const controller = await import('#app/voice/controller');
 
-const june = { userId: 'u2', name: 'June', image: null };
-const me = { userId: ada.id, name: ada.name, image: null };
+const june = { userId: 'u2', name: 'June', username: 'june', image: null };
+const me = { userId: ada.id, name: ada.name, username: ada.username, image: null };
 const dm: Dm = {
     id: 'd1',
     kind: 'dm',

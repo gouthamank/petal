@@ -27,6 +27,7 @@ import { rowClass } from '#app/features/nav/NavPane';
 import { InviteDialog } from './dialogs/InviteDialog';
 import { NicknameDialog } from './dialogs/NicknameDialog';
 import { useServer } from './useServer';
+import { PeopleProvider, UserName } from '#app/features/profile/UserName';
 
 const s = strings.servers.members;
 
@@ -124,88 +125,90 @@ export function MemberList() {
     };
 
     return (
-        <ResizablePanel
-            id="members"
-            side="right"
-            label={s.title}
-            defaultWidth="28ch"
-            min={180}
-            max={420}
-            className="petal-sidebar border-l border-line"
-            bodyClassName="petal-sidebar-body overflow-y-auto py-2"
-        >
-            {can(role, 'invite:create') && (
-                <button
-                    type="button"
-                    onClick={() => setInviting(true)}
-                    className={cn(rowClass, 'mb-2 w-full')}
-                >
-                    <span aria-hidden className="w-[1ch] text-accent">
-                        +
-                    </span>
-                    {s.invite}
-                </button>
-            )}
-            {groups.map((groupRole) => {
-                const list = members
-                    .filter((m) => m.role === groupRole)
-                    .sort(
-                        (a, b) =>
-                            Number(presenceOf(online, a.userId).status === 'offline') -
-                            Number(presenceOf(online, b.userId).status === 'offline'),
-                    );
-                if (!list.length) return null;
-                return (
-                    <section key={groupRole} className="mb-3">
-                        <h3 className="petal-section-head px-[1ch] text-dim">
-                            <span className="tui-only">── </span>
-                            {s.groups[groupRole]} {list.length}
-                        </h3>
-                        {list.map((member) => {
-                            const isMe = member.userId === me.id;
-                            const away = presenceOf(online, member.userId);
-                            return (
-                                <div
-                                    key={member.userId}
-                                    className={cn(
-                                        'group flex animate-slide-in items-center gap-[1ch] px-[1ch] hover:bg-bg-2',
-                                        away.status === 'offline' && 'opacity-60',
-                                    )}
-                                    title={away.text ?? undefined}
-                                >
-                                    <PresenceGlyph userId={member.userId} />
-                                    <Avatar
-                                        name={member.name}
-                                        src={api.assetUrl(member.image)}
-                                        size={16}
-                                    />
-                                    <span
+        <PeopleProvider people={members}>
+            <ResizablePanel
+                id="members"
+                side="right"
+                label={s.title}
+                defaultWidth="28ch"
+                min={180}
+                max={420}
+                className="petal-sidebar border-l border-line"
+                bodyClassName="petal-sidebar-body overflow-y-auto py-2"
+            >
+                {can(role, 'invite:create') && (
+                    <button
+                        type="button"
+                        onClick={() => setInviting(true)}
+                        className={cn(rowClass, 'mb-2 w-full')}
+                    >
+                        <span aria-hidden className="w-[1ch] text-accent">
+                            +
+                        </span>
+                        {s.invite}
+                    </button>
+                )}
+                {groups.map((groupRole) => {
+                    const list = members
+                        .filter((m) => m.role === groupRole)
+                        .sort(
+                            (a, b) =>
+                                Number(presenceOf(online, a.userId).status === 'offline') -
+                                Number(presenceOf(online, b.userId).status === 'offline'),
+                        );
+                    if (!list.length) return null;
+                    return (
+                        <section key={groupRole} className="mb-3">
+                            <h3 className="petal-section-head px-[1ch] text-dim">
+                                <span className="tui-only">── </span>
+                                {s.groups[groupRole]} {list.length}
+                            </h3>
+                            {list.map((member) => {
+                                const isMe = member.userId === me.id;
+                                const away = presenceOf(online, member.userId);
+                                return (
+                                    <div
+                                        key={member.userId}
                                         className={cn(
-                                            'petal-content min-w-0 flex-1 truncate',
-                                            nameColor(member.userId, isMe),
+                                            'group flex animate-slide-in items-center gap-[1ch] px-[1ch] hover:bg-bg-2',
+                                            away.status === 'offline' && 'opacity-60',
                                         )}
-                                        title={member.nickname ? member.name : undefined}
+                                        title={away.text ?? undefined}
                                     >
-                                        {member.nickname ?? member.name}
-                                    </span>
-                                    {isMe && <span className="text-dim">{s.you}</span>}
-                                    {actions(member)}
-                                </div>
-                            );
-                        })}
-                    </section>
-                );
-            })}
-            {renaming && (
-                <NicknameDialog
-                    open
-                    onOpenChange={(open) => !open && setRenaming(null)}
-                    serverId={server.id}
-                    member={renaming}
-                    self={false}
-                />
-            )}
-            <InviteDialog open={inviting} onOpenChange={setInviting} serverId={server.id} />
-        </ResizablePanel>
+                                        <PresenceGlyph userId={member.userId} />
+                                        <Avatar
+                                            name={member.name}
+                                            src={api.assetUrl(member.image)}
+                                            size={16}
+                                        />
+                                        <span className="min-w-0 flex-1 truncate">
+                                            <UserName
+                                                userId={member.userId}
+                                                className={nameColor(member.userId, isMe)}
+                                                title={`@${member.username}`}
+                                            >
+                                                {member.nickname ?? member.name}
+                                            </UserName>
+                                        </span>
+                                        {isMe && <span className="text-dim">{s.you}</span>}
+                                        {actions(member)}
+                                    </div>
+                                );
+                            })}
+                        </section>
+                    );
+                })}
+                {renaming && (
+                    <NicknameDialog
+                        open
+                        onOpenChange={(open) => !open && setRenaming(null)}
+                        serverId={server.id}
+                        member={renaming}
+                        self={false}
+                    />
+                )}
+                <InviteDialog open={inviting} onOpenChange={setInviting} serverId={server.id} />
+            </ResizablePanel>
+        </PeopleProvider>
     );
 }

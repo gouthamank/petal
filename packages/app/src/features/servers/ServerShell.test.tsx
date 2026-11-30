@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, vi } from 'vitest';
 import type { Channel, Member, MemberRole, ServerDetail } from '@petal/protocol';
-import { strings } from '@petal/strings';
+import { fill, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { updatePrefs } from '#app/lib/prefs';
@@ -33,6 +33,7 @@ const lounge: Channel = {
 const member = (userId: string, name: string, role: MemberRole): Member => ({
     userId,
     name,
+    username: name.toLowerCase().replace(/[^a-z0-9]/g, ''),
     role,
     image: null,
     nickname: null,
@@ -192,7 +193,7 @@ it('leaves the server view when the user is removed', async () => {
     ).toBeInTheDocument();
 });
 
-it('shows nicknames with the real name as a hint', async () => {
+it('shows nicknames and opens a profile card with the username and real name', async () => {
     const router = setup('member');
     await screen.findByRole('heading', { name: 'general' });
     act(() =>
@@ -201,7 +202,15 @@ it('shows nicknames with the real name as a hint', async () => {
             member: { ...member('owner', 'Olive', 'owner'), nickname: 'Gardener' },
         }),
     );
-    expect(await screen.findByText('Gardener')).toHaveAttribute('title', 'Olive');
+    const name = await screen.findByRole('button', { name: 'Gardener' });
+    expect(name).toHaveAttribute('title', '@olive');
+    await userEvent.click(name);
+    const card = await screen.findByRole('dialog', {
+        name: fill(strings.profile.label, { name: 'Gardener' }),
+    });
+    expect(within(card).getByText('@olive')).toBeInTheDocument();
+    expect(within(card).getByText('Olive')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: strings.profile.message })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/servers/s1/c1');
 });
 

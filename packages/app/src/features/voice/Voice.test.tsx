@@ -45,6 +45,7 @@ const lounge: Channel = {
 const member = (userId: string, name: string): Member => ({
     userId,
     name,
+    username: name.toLowerCase().replace(/[^a-z0-9]/g, ''),
     nickname: null,
     role: 'member',
     image: null,

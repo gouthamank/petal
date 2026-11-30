@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { plural, strings } from '@petal/strings';
 import { IconButton } from '@petal/ui';
 import { threadQuery } from '#app/lib/messages';
 import { useServices } from '#app/lib/services';
@@ -8,6 +9,8 @@ import { Composer } from './Composer';
 import { ImageViewer } from './ImageViewer';
 import { MessageList } from './MessageList';
 import { useConversation } from './useConversation';
+
+const s = strings.chat;
 
 export function ThreadPanel({
     target,
@@ -26,7 +29,7 @@ export function ThreadPanel({
         <ResizablePanel
             id="thread"
             side="right"
-            label="Thread"
+            label={s.thread.label}
             defaultWidth="min(56ch, 45%)"
             min={300}
             max={900}
@@ -35,17 +38,16 @@ export function ThreadPanel({
         >
             <div className="flex items-center justify-between border-b border-line px-[1ch] py-1.5">
                 <span>
-                    <span className="text-accent">↳</span> thread
+                    <span className="text-accent">↳</span> {s.thread.title}
                     {data?.root?.thread && (
                         <span className="text-dim">
                             {' '}
-                            · {data.root.thread.replyCount}{' '}
-                            {data.root.thread.replyCount === 1 ? 'reply' : 'replies'}
+                            · {plural(data.root.thread.replyCount, s.replies)}
                         </span>
                     )}
                 </span>
-                <IconButton label="Close thread" onClick={onClose}>
-                    esc
+                <IconButton label={s.thread.close} onClick={onClose}>
+                    {s.thread.closeKey}
                 </IconButton>
             </div>
             <MessageList
@@ -60,7 +62,7 @@ export function ThreadPanel({
             <ImageViewer scope={chat.scope} displayName={chat.displayName} />
             {data?.root?.deletedAt ? (
                 <p className="border-t border-line px-[2ch] py-2 text-dim">
-                    the original message was deleted.
+                    {s.thread.rootDeleted}
                 </p>
             ) : (
                 <Composer

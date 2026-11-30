@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { strings } from '@petal/strings';
 import { cn, IconButton, Tooltip } from '@petal/ui';
 import { membersQuery } from '#app/lib/queries';
 import { sidePanel, toggleSidePanel } from '#app/lib/panels';
@@ -16,6 +17,8 @@ import { SlidePanel } from '#app/features/shell/SlidePanel';
 import { MemberList } from './MemberList';
 import { useServer } from './useServer';
 
+const s = strings.servers.channel;
+
 export function ChannelPage() {
     const { api } = useServices();
     const { channels, role, server } = useServer();
@@ -31,7 +34,7 @@ export function ChannelPage() {
     const inspecting = inspectorOpen.use();
     const v = voice.use();
 
-    if (!channel) return <div className="m-auto text-dim">this channel no longer exists.</div>;
+    if (!channel) return <div className="m-auto text-dim">{s.missing}</div>;
 
     const glyph = channel.type === 'text' ? '#' : '♪';
     const target: ChatTarget = {
@@ -50,17 +53,20 @@ export function ChannelPage() {
             <div className="flex min-w-0 flex-1 flex-col">
                 <header className="flex shrink-0 items-baseline gap-[1ch] border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
                     <span className="font-bold text-accent">{glyph}</span>
-                    <h1 className="font-bold">{channel.name}</h1>
-                    {channel.topic && <p className="min-w-0 truncate text-dim">{channel.topic}</p>}
+                    <h1 className="petal-content font-bold">{channel.name}</h1>
+                    {channel.topic && (
+                        <p className="petal-content min-w-0 truncate text-dim">{channel.topic}</p>
+                    )}
                     <div className="ml-auto">
-                        <Tooltip content={showMembers ? 'hide members' : 'show members'}>
+                        <Tooltip content={showMembers ? s.hideMembers : s.showMembers}>
                             <IconButton
-                                label="Toggle member list"
+                                label={s.toggleMembers}
                                 aria-pressed={showMembers}
                                 onClick={toggleSidePanel}
                                 className={cn(showMembers && 'text-fg')}
                             >
-                                members{members ? ` ${members.length}` : ''}
+                                {s.members}
+                                {members ? ` ${members.length}` : ''}
                             </IconButton>
                         </Tooltip>
                     </div>

@@ -1,6 +1,7 @@
 import { Link, useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { dmTitle } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { cn, IconButton } from '@petal/ui';
 import { dmsQuery, isDmUnread, removeDm } from '#app/lib/dms';
 import { errorMessage } from '#app/lib/errors';
@@ -11,6 +12,8 @@ import { participants } from '#app/voice/store';
 import { activeRowClass, rowClass, SectionHead } from '#app/features/nav/NavPane';
 import { useMe } from '#app/features/shell/useMe';
 import { PresenceGlyph } from './PresenceGlyph';
+
+const s = strings.dms.nav;
 
 export function DmNav() {
     const { api } = useServices();
@@ -35,12 +38,12 @@ export function DmNav() {
         <>
             <SectionHead
                 aside={
-                    <IconButton label="New message" onClick={() => openOverlay('new-dm')}>
+                    <IconButton label={s.newMessage} onClick={() => openOverlay('new-dm')}>
                         +
                     </IconButton>
                 }
             >
-                direct
+                {s.title}
             </SectionHead>
             {dms.map((dm) => {
                 const title = dmTitle(dm, me.id);
@@ -60,18 +63,23 @@ export function DmNav() {
                             ) : (
                                 <span className="w-[1ch] text-accent">&amp;</span>
                             )}
-                            <span className={cn('truncate', unread && 'font-bold text-fg')}>
+                            <span
+                                className={cn(
+                                    'petal-content truncate',
+                                    unread && 'font-bold text-fg',
+                                )}
+                            >
                                 {title}
                             </span>
                             {calls[dm.id]?.length ? (
-                                <span className="ml-auto text-ok" aria-label="call in progress">
+                                <span className="ml-auto text-ok" aria-label={s.inCall}>
                                     ☏
                                 </span>
                             ) : (
                                 unread && (
                                     <span
                                         className="ml-auto text-accent group-hover:invisible"
-                                        aria-label="unread"
+                                        aria-label={s.unread}
                                     >
                                         •
                                     </span>
@@ -79,7 +87,7 @@ export function DmNav() {
                             )}
                         </Link>
                         <IconButton
-                            label={`Close ${title}`}
+                            label={s.close(title)}
                             onClick={() => void close(dm.id)}
                             className="absolute right-[1ch] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                         >
@@ -94,7 +102,8 @@ export function DmNav() {
                     onClick={() => openOverlay('new-dm')}
                     className={cn(rowClass, 'w-full')}
                 >
-                    <span className="w-[1ch] text-accent">+</span>message someone
+                    <span className="w-[1ch] text-accent">+</span>
+                    {s.empty}
                 </button>
             )}
         </>

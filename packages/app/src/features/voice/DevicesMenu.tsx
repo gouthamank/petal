@@ -1,14 +1,17 @@
-import { IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@petal/ui';
+import { strings } from '@petal/strings';
+import { cn, IconButton, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@petal/ui';
 import { prefs, updatePrefs } from '#app/lib/prefs';
 import { switchCamera, switchMic } from '#app/voice/controller';
 import { useMediaDevices } from './devices';
+
+const s = strings.voice.devices;
 
 export function DevicesMenu() {
     const { mics, cameras, speakers } = useMediaDevices();
     const p = prefs.use();
     const section = (
         title: string,
-        list: Array<{ id: string; label: string }>,
+        list: Array<{ id: string; label: string; named: boolean }>,
         current: string | null,
         pick: (id: string) => void,
     ) =>
@@ -21,7 +24,9 @@ export function DevicesMenu() {
                         icon={d.id === current ? '●' : ' '}
                         onSelect={() => pick(d.id)}
                     >
-                        <span className="max-w-[40ch] truncate">{d.label}</span>
+                        <span className={cn('max-w-[40ch] truncate', d.named && 'petal-content')}>
+                            {d.label}
+                        </span>
                     </MenuItem>
                 ))}
             </>
@@ -29,24 +34,26 @@ export function DevicesMenu() {
     return (
         <Menu>
             <MenuTrigger asChild>
-                <IconButton label="Devices">devices ▾</IconButton>
+                <IconButton label={s.title}>
+                    {s.title} <span aria-hidden>▾</span>
+                </IconButton>
             </MenuTrigger>
             <MenuContent align="end">
-                {section('microphone', mics, p.micId, (id) => {
+                {section(s.microphone, mics, p.micId, (id) => {
                     updatePrefs({ micId: id });
                     void switchMic(id);
                 })}
-                {section('camera', cameras, p.cameraId, (id) => {
+                {section(s.camera, cameras, p.cameraId, (id) => {
                     updatePrefs({ cameraId: id });
                     void switchCamera(id);
                 })}
-                {section('speaker', speakers, p.speakerId, (id) => updatePrefs({ speakerId: id }))}
+                {section(s.speaker, speakers, p.speakerId, (id) => updatePrefs({ speakerId: id }))}
                 <MenuSeparator />
                 <MenuItem
                     icon={p.noiseSuppression ? '[x]' : '[ ]'}
                     onSelect={() => updatePrefs({ noiseSuppression: !p.noiseSuppression })}
                 >
-                    noise suppression (next join)
+                    {s.noiseSuppression}
                 </MenuItem>
             </MenuContent>
         </Menu>

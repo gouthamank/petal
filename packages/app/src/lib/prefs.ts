@@ -21,15 +21,8 @@ export interface Prefs {
     pttKey: string;
 }
 
-export const fonts = [
-    { value: 'jetbrains', label: 'jetbrains mono' },
-    { value: 'fira', label: 'fira code' },
-    { value: 'geist', label: 'geist mono' },
-    { value: 'cascadia', label: 'cascadia code' },
-    { value: 'source', label: 'source code pro' },
-    { value: 'system', label: 'system default' },
-] as const;
-export type Font = (typeof fonts)[number]['value'];
+export const fonts = ['jetbrains', 'fira', 'geist', 'cascadia', 'source', 'system'] as const;
+export type Font = (typeof fonts)[number];
 
 const KEY = 'petal.prefs';
 const defaults: Prefs = {
@@ -69,7 +62,7 @@ function load(): Prefs {
         if (!import.meta.env.DEV || (stored.skin && !skins.includes(stored.skin)))
             delete stored.skin;
         if ((stored.font as string) === 'bundled') stored.font = 'jetbrains';
-        if (stored.font && !fonts.some((f) => f.value === stored.font)) delete stored.font;
+        if (stored.font && !fonts.includes(stored.font)) delete stored.font;
         delete stored.v;
         delete stored.theme;
         return { ...defaults, ...stored };

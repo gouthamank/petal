@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Outlet } from '@tanstack/react-router';
+import { strings } from '@petal/strings';
 import { Box } from '@petal/ui';
 import { TitleBar } from '#app/features/shell/TitleBar';
 
@@ -10,8 +11,10 @@ export function AuthLayout() {
             <main className="grid flex-1 place-items-center px-[2ch] py-12">
                 <div className="w-full max-w-[52ch] animate-rise">
                     <div className="mb-6 text-center">
-                        <span className="text-accent">✿</span>{' '}
-                        <span className="font-bold">petal</span>
+                        <span className="text-accent" aria-hidden>
+                            ✿
+                        </span>{' '}
+                        <span className="font-bold">{strings.auth.brand}</span>
                     </div>
                     <Outlet />
                 </div>

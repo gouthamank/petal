@@ -4,6 +4,7 @@ export interface SystemLine {
     id: string;
     channelId: string;
     text: string;
+    values?: Record<string, string>;
     createdAt: string;
 }
 
@@ -12,8 +13,14 @@ const nudgeListeners = new Set<(channelId: string) => void>();
 
 let seq = 0;
 
-export function addSystemLine(channelId: string, text: string) {
-    const line = { id: `sys-${seq++}`, channelId, text, createdAt: new Date().toISOString() };
+export function addSystemLine(channelId: string, text: string, values?: Record<string, string>) {
+    const line = {
+        id: `sys-${seq++}`,
+        channelId,
+        text,
+        values,
+        createdAt: new Date().toISOString(),
+    };
     systemLines.set([...systemLines.get().slice(-50), line]);
 }
 

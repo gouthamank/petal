@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { AVATAR_MAX_BYTES, AVATAR_TYPES, type Me } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import {
     Avatar,
     Box,
@@ -28,6 +29,7 @@ import { errorMessage } from '#app/lib/errors';
 import { notificationsSupported, requestNotifications } from '#app/lib/notify';
 import { fonts, prefs, updatePrefs } from '#app/lib/prefs';
 import { meQuery } from '#app/lib/queries';
+import { Content, rich } from '#app/lib/rich';
 import { signOut } from '#app/lib/session';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
@@ -40,6 +42,8 @@ import { ThemePicker } from './ThemePicker';
 
 type SettingsTab = (typeof settingsTabs)[number];
 
+const s = strings.settings;
+
 function Section({
     title,
     ...props
@@ -47,13 +51,13 @@ function Section({
     return <Box {...props} title={<span className="font-bold text-fg">{title}</span>} />;
 }
 
-const tabs: Array<{ value: SettingsTab; label: string; glyph: string }> = [
-    { value: 'profile', label: 'profile', glyph: '@' },
-    { value: 'appearance', label: 'appearance', glyph: '◐' },
-    { value: 'voice', label: 'voice & video', glyph: '♪' },
-    { value: 'notifications', label: 'notifications', glyph: '!' },
-    { value: 'keys', label: 'keys', glyph: '⌨' },
-];
+const glyphs: Record<SettingsTab, string> = {
+    profile: '@',
+    appearance: '◐',
+    voice: '♪',
+    notifications: '!',
+    keys: '⌨',
+};
 
 function TabContent({ tab }: { tab: SettingsTab }) {
     switch (tab) {
@@ -67,15 +71,13 @@ function TabContent({ tab }: { tab: SettingsTab }) {
         case 'appearance':
             return (
                 <>
-                    <Section title="theme" className="flex flex-col gap-4">
+                    <Section title={s.theme.title} className="flex flex-col gap-4">
                         {import.meta.env.DEV && <StylePicker />}
                         <ThemePicker />
                     </Section>
                     <AppearanceBox />
-                    <Section title="messages" className="flex flex-col gap-3">
-                        <p className="text-dim">
-                            how conversations are laid out in channels and DMs.
-                        </p>
+                    <Section title={s.messages.title} className="flex flex-col gap-3">
+                        <p className="text-dim">{s.messages.intro}</p>
                         <MessageLayoutPicker />
                     </Section>
                 </>
@@ -97,24 +99,24 @@ export function SettingsPage() {
         <main className="flex min-w-0 flex-1 overflow-hidden">
             <div className="w-[24ch] shrink-0 border-r border-line py-3">
                 <h1 className="px-[1ch] pb-3 font-bold">
-                    <span className="text-accent">⚙</span> settings
+                    <span className="text-accent">⚙</span> {s.title}
                 </h1>
-                <div role="tablist" aria-orientation="vertical" aria-label="Settings sections">
-                    {tabs.map((t) => (
+                <div role="tablist" aria-orientation="vertical" aria-label={s.sections}>
+                    {settingsTabs.map((t) => (
                         <button
-                            key={t.value}
+                            key={t}
                             type="button"
                             role="tab"
-                            id={`settings-tab-${t.value}`}
-                            aria-selected={t.value === tab}
+                            id={`settings-tab-${t}`}
+                            aria-selected={t === tab}
                             aria-controls="settings-panel"
-                            onClick={() =>
-                                void navigate({ search: { tab: t.value }, replace: true })
-                            }
-                            className={cn(rowClass, 'w-full', t.value === tab && activeRowClass)}
+                            onClick={() => void navigate({ search: { tab: t }, replace: true })}
+                            className={cn(rowClass, 'w-full', t === tab && activeRowClass)}
                         >
-                            <span className="w-[1ch] text-accent">{t.glyph}</span>
-                            {t.label}
+                            <span aria-hidden className="w-[1ch] text-accent">
+                                {glyphs[t]}
+                            </span>
+                            {s.tabs[t]}
                         </button>
                     ))}
                 </div>
@@ -163,7 +165,7 @@ function ProfileBox() {
 
     const submitName = (e: FormEvent) => {
         e.preventDefault();
-        void run(() => api.patch<Me>('/api/me', { name }), 'display name saved');
+        void run(() => api.patch<Me>('/api/me', { name }), s.profile.nameSaved);
     };
 
     const uploadAvatar = (e: ChangeEvent<HTMLInputElement>) => {
@@ -171,24 +173,24 @@ function ProfileBox() {
         e.target.value = '';
         if (!file) return;
         if (file.size > AVATAR_MAX_BYTES) {
-            setError('avatar must be 2 MB or smaller.');
+            setError(s.profile.avatarTooBig);
             return;
         }
         const form = new FormData();
         form.append('file', file);
-        void run(() => api.post<Me>('/api/me/avatar', form), 'avatar updated');
+        void run(() => api.post<Me>('/api/me/avatar', form), s.profile.avatarUpdated);
     };
 
     return (
-        <Section title="profile" className="flex flex-col gap-4">
+        <Section title={s.profile.title} className="flex flex-col gap-4">
             {error && <Notice tone="error">{error}</Notice>}
             <div className="flex items-center gap-[2ch]">
                 <Avatar name={me.name} src={api.assetUrl(me.image)} size={48} />
-                <div className="flex flex-col">
+                <div className="flex flex-col items-start gap-1">
                     <Button onClick={() => fileInput.current?.click()} disabled={busy}>
-                        change avatar
+                        {s.profile.changeAvatar}
                     </Button>
-                    <span className="text-dim">png, jpeg, webp or gif · up to 2 MB</span>
+                    <span className="text-dim">{s.profile.avatarRules}</span>
                 </div>
                 {busy && <Spinner />}
                 <input
@@ -201,7 +203,7 @@ function ProfileBox() {
             </div>
             <form onSubmit={submitName} className="flex items-end gap-[2ch]">
                 <div className="flex-1">
-                    <Field label="display name">
+                    <Field label={s.profile.displayName}>
                         <Input
                             required
                             maxLength={32}
@@ -216,10 +218,10 @@ function ProfileBox() {
                     disabled={busy || name.trim() === me.name}
                     className="pb-1.5"
                 >
-                    save
+                    {s.profile.save}
                 </Button>
             </form>
-            <Field label="email">
+            <Field label={s.profile.email}>
                 <Input value={me.email} readOnly disabled />
             </Field>
         </Section>
@@ -229,26 +231,25 @@ function ProfileBox() {
 function AppearanceBox() {
     const p = prefs.use();
     return (
-        <Section title="text" className="flex flex-col gap-3">
-            <Field label="density">
+        <Section title={s.text.title} className="flex flex-col gap-3">
+            <Field label={s.text.density}>
                 <Choice
-                    label="Density"
+                    label={s.text.density}
                     value={p.density}
                     onChange={(density) => updatePrefs({ density })}
-                    options={[
-                        { value: 'cozy', label: 'cozy' },
-                        { value: 'compact', label: 'compact' },
-                        { value: 'dense', label: 'dense' },
-                    ]}
+                    options={(['cozy', 'compact', 'dense'] as const).map((value) => ({
+                        value,
+                        label: s.text.densities[value],
+                    }))}
                 />
             </Field>
             {p.skin === 'tui' && (
-                <Field label="font">
+                <Field label={s.text.font}>
                     <Choice
-                        label="Font"
+                        label={s.text.font}
                         value={p.font}
                         onChange={(font) => updatePrefs({ font })}
-                        options={[...fonts]}
+                        options={fonts.map((value) => ({ value, label: s.text.fonts[value] }))}
                     />
                 </Field>
             )}
@@ -270,9 +271,9 @@ function DevicesBox() {
                 value={value ?? ''}
                 onChange={(e) => updatePrefs({ [key]: e.target.value || null })}
             >
-                <option value="">system default</option>
+                <option value="">{s.voice.systemDefault}</option>
                 {list.map((d) => (
-                    <option key={d.id} value={d.id}>
+                    <option key={d.id} value={d.id} className="petal-content">
                         {d.label}
                     </option>
                 ))}
@@ -280,25 +281,19 @@ function DevicesBox() {
         </Field>
     );
     return (
-        <Section title="voice & video" className="flex flex-col gap-3">
-            {picker('microphone', mics, p.micId, 'micId')}
-            {picker('camera', cameras, p.cameraId, 'cameraId')}
-            {speakers.length > 0 && picker('speaker', speakers, p.speakerId, 'speakerId')}
+        <Section title={s.voice.title} className="flex flex-col gap-3">
+            {picker(s.voice.microphone, mics, p.micId, 'micId')}
+            {picker(s.voice.camera, cameras, p.cameraId, 'cameraId')}
+            {speakers.length > 0 && picker(s.voice.speaker, speakers, p.speakerId, 'speakerId')}
             <Check
                 checked={p.noiseSuppression}
                 onChange={(noiseSuppression) => updatePrefs({ noiseSuppression })}
             >
-                noise suppression{' '}
-                <span className="text-dim">
-                    · rnnoise in an audio worklet, applies on next join
-                </span>
+                {s.voice.noiseSuppression}{' '}
+                <span className="text-dim">· {s.voice.noiseSuppressionNote}</span>
             </Check>
             <PushToTalk />
-            {!mics.length && (
-                <p className="text-dim">
-                    device names appear after you allow microphone access once.
-                </p>
-            )}
+            {!mics.length && <p className="text-dim">{s.voice.devicesHint}</p>}
         </Section>
     );
 }
@@ -313,23 +308,25 @@ function NotificationsBox() {
         if (on && platform.kind === 'web') {
             const granted = await requestNotifications();
             setPermission(notificationsSupported() ? Notification.permission : 'denied');
-            if (!granted) return flash('notifications are blocked by the browser', 'error');
+            if (!granted) return flash(s.notifications.blocked, 'error');
         }
         updatePrefs({ notifications: on });
     };
     return (
-        <Section title="notifications" className="flex flex-col gap-1">
+        <Section title={s.notifications.title} className="flex flex-col gap-1">
             <Check
                 checked={p.notifications && permission === 'granted'}
                 onChange={(on) => void toggle(on)}
             >
-                desktop notifications{' '}
-                <span className="text-dim">
-                    · direct messages, mentions, calls and nudges while petal is in the background
-                </span>
+                {s.notifications.desktop}{' '}
+                <span className="text-dim">· {s.notifications.desktopNote}</span>
             </Check>
-            <p className="text-dim">do not disturb silences them.</p>
-            {platform.version && <p className="text-dim">petal {platform.version}</p>}
+            <p className="text-dim">{s.notifications.dnd}</p>
+            {platform.version && (
+                <p className="text-dim">
+                    {rich(s.notifications.version, { version: platform.version })}
+                </p>
+            )}
         </Section>
     );
 }
@@ -358,11 +355,13 @@ function PushToTalk() {
                     void setPushToTalk(pushToTalk);
                 }}
             >
-                push to talk <span className="text-dim">· mic is live only while you hold</span>
+                {s.voice.pushToTalk} <span className="text-dim">· {s.voice.pushToTalkNote}</span>
             </Check>
             {p.pushToTalk && (
                 <Button variant="ghost" onClick={() => setListening(true)}>
-                    {listening ? 'press a key… (esc cancels)' : `key: ${keyLabel(p.pttKey)}`}
+                    {listening
+                        ? s.voice.pressKey
+                        : rich(s.voice.key, { key: <Content>{keyLabel(p.pttKey)}</Content> })}
                 </Button>
             )}
         </div>
@@ -372,14 +371,19 @@ function PushToTalk() {
 function KeysBox() {
     const p = prefs.use();
     return (
-        <Section title="keys" className="flex flex-col gap-1">
+        <Section title={s.keys.title} className="flex flex-col gap-1">
             <Check checked={p.vimKeys} onChange={(vimKeys) => updatePrefs({ vimKeys })}>
-                vim keys{' '}
+                {s.keys.vim}{' '}
                 <span className="text-dim">
-                    · j/k between channels, gg/G, NORMAL/INSERT in the status line
+                    ·{' '}
+                    {rich(s.keys.vimNote, {
+                        jk: <Content>j/k</Content>,
+                        ends: <Content>gg/G</Content>,
+                        modes: <Content>NORMAL/INSERT</Content>,
+                    })}
                 </span>
             </Check>
-            <p className="text-dim">press ? anywhere for the full list.</p>
+            <p className="text-dim">{s.keys.help}</p>
         </Section>
     );
 }
@@ -388,9 +392,9 @@ function AccountBox() {
     const services = useServices();
     const router = useRouter();
     return (
-        <Section title="account">
+        <Section title={s.account.title}>
             <Button variant="danger" onClick={() => void signOut(services, router)}>
-                sign out
+                {s.account.signOut}
             </Button>
         </Section>
     );

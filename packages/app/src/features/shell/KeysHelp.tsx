@@ -1,34 +1,40 @@
+import type { ReactNode } from 'react';
+import { strings } from '@petal/strings';
 import { Dialog, Kbd } from '@petal/ui';
 import { closeOverlay, overlay } from '#app/lib/overlays';
 import { prefs } from '#app/lib/prefs';
+import { Content, rich } from '#app/lib/rich';
 import { shortcutLabel } from '#app/features/voice/shortcuts';
 
-const base: Array<[string, string]> = [
-    ['ctrl+k', 'jump to a server, channel or setting'],
-    ['alt+↑ / alt+↓', 'previous / next channel'],
-    [shortcutLabel('mute'), 'mute / unmute in a call'],
-    [shortcutLabel('deafen'), 'deafen / undeafen'],
-    [shortcutLabel('camera'), 'camera on / off'],
-    [shortcutLabel('screen'), 'share screen / stop'],
-    [shortcutLabel('inspect'), 'webrtc inspector'],
-    ['?', 'this help'],
-    ['esc', 'close dialogs and menus'],
+const s = strings.shell.keys;
+const k = strings.common.keys;
+
+const base: Array<[ReactNode, string]> = [
+    [k.jump, s.jump],
+    [k.channels, s.channels],
+    [shortcutLabel('mute'), s.mute],
+    [shortcutLabel('deafen'), s.deafen],
+    [shortcutLabel('camera'), s.camera],
+    [shortcutLabel('screen'), s.screen],
+    [shortcutLabel('inspect'), s.inspector],
+    ['?', s.help],
+    [k.esc, s.close],
 ];
-const vim: Array<[string, string]> = [
-    ['j / k', 'next / previous channel'],
-    ['gg / G', 'first / last channel'],
+const vim: Array<[ReactNode, string]> = [
+    [<Content key="jk">j / k</Content>, s.vimStep],
+    [<Content key="gg">gg / G</Content>, s.vimEnds],
 ];
 
 export function KeysHelp() {
     const open = overlay.use() === 'keys';
     const rows = prefs.use().vimKeys ? [...base, ...vim] : base;
     return (
-        <Dialog open={open} onOpenChange={(o) => !o && closeOverlay()} title="keys">
+        <Dialog open={open} onOpenChange={(o) => !o && closeOverlay()} title={s.title}>
             <div className="grid grid-cols-[16ch_1fr] gap-x-[2ch] gap-y-0.5">
-                {rows.map(([k, d]) => (
-                    <div key={k} className="contents">
+                {rows.map(([key, d]) => (
+                    <div key={d} className="contents">
                         <span className="text-accent">
-                            <Kbd>{k}</Kbd>
+                            <Kbd>{key}</Kbd>
                         </span>
                         <span className="text-dim">{d}</span>
                     </div>
@@ -36,8 +42,8 @@ export function KeysHelp() {
             </div>
             <p className="text-dim">
                 {prefs.get().vimKeys
-                    ? 'vim keys are on.'
-                    : 'vim keys (j/k, gg/G) can be turned on in settings.'}
+                    ? s.vimOn
+                    : rich(s.vimOff, { keys: <Content>j/k, gg/G</Content> })}
             </p>
         </Dialog>
     );

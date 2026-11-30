@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { CreateInviteInput, Invite } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Button, Choice, Dialog, Field, Notice, Spinner } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
 import { configQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
+
+const s = strings.servers.invite;
 
 type Expiry = '1' | '24' | '168' | 'never';
 type Uses = 'unlimited' | '1' | '5' | '25';
@@ -55,55 +58,50 @@ export function InviteDialog({
 
     const copy = async () => {
         await navigator.clipboard.writeText(link);
-        flash('invite link copied', 'success');
+        flash(s.copied, 'success');
     };
 
     return (
-        <Dialog
-            open={open}
-            onOpenChange={onOpenChange}
-            title="invite people"
-            description="anyone with this link can join."
-        >
+        <Dialog open={open} onOpenChange={onOpenChange} title={s.title} description={s.description}>
             {error && <Notice tone="error">{error}</Notice>}
             <div className="flex items-center gap-[1ch] rounded-box border border-line px-[1ch] py-1">
                 {link ? (
                     <input
                         readOnly
-                        aria-label="Invite link"
+                        aria-label={s.link}
                         value={link}
                         onFocus={(e) => e.target.select()}
                         className="min-w-0 flex-1 bg-transparent text-accent outline-none"
                     />
                 ) : (
                     <span className="flex-1 text-dim">
-                        <Spinner /> generating…
+                        <Spinner /> {s.generating}
                     </span>
                 )}
                 <Button variant="primary" onClick={() => void copy()} disabled={!link}>
-                    copy
+                    {strings.common.copy}
                 </Button>
             </div>
-            <Field label="expires after">
+            <Field label={s.expires}>
                 <Choice
-                    label="Expires after"
+                    label={s.expires}
                     value={expiry}
                     onChange={setExpiry}
                     options={[
-                        { value: '1', label: '1h' },
-                        { value: '24', label: '1d' },
-                        { value: '168', label: '7d' },
-                        { value: 'never', label: 'never' },
+                        { value: '1', label: s.expiries['1'] },
+                        { value: '24', label: s.expiries['24'] },
+                        { value: '168', label: s.expiries['168'] },
+                        { value: 'never', label: s.expiries.never },
                     ]}
                 />
             </Field>
-            <Field label="max uses">
+            <Field label={s.maxUses}>
                 <Choice
-                    label="Max uses"
+                    label={s.maxUses}
                     value={uses}
                     onChange={setUses}
                     options={[
-                        { value: 'unlimited', label: 'no limit' },
+                        { value: 'unlimited', label: s.noLimit },
                         { value: '1', label: '1' },
                         { value: '5', label: '5' },
                         { value: '25', label: '25' },
@@ -111,7 +109,7 @@ export function InviteDialog({
                 />
             </Field>
             <div>
-                <Button onClick={() => void generate(expiry, uses)}>generate a new link</Button>
+                <Button onClick={() => void generate(expiry, uses)}>{s.regenerate}</Button>
             </div>
         </Dialog>
     );

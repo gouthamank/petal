@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { strings } from '@petal/strings';
 import { presenceGlyph, presenceStatuses } from '@petal/protocol';
 import {
     Avatar,
@@ -140,7 +141,7 @@ function Controls() {
                 .filter((t) => t.scheme === scheme)
                 .map((t) => (
                     <option key={t.id} value={t.id}>
-                        {t.label}
+                        {strings.settings.theme.names[t.id]}
                     </option>
                 ))}
         </Compact>
@@ -191,8 +192,8 @@ function Controls() {
                     onChange={(e) => set({ font: e.target.value as Prefs['font'] })}
                 >
                     {fonts.map((f) => (
-                        <option key={f.value} value={f.value}>
-                            {f.label}
+                        <option key={f} value={f}>
+                            {strings.settings.text.fonts[f]}
                         </option>
                     ))}
                 </Compact>

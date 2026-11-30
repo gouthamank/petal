@@ -26,7 +26,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
             type={type}
             data-variant={variant}
             className={cn(
-                'petal-btn group inline-flex items-center whitespace-nowrap outline-none select-none',
+                'petal-btn group inline-flex items-center justify-center whitespace-nowrap outline-none select-none',
                 'disabled:pointer-events-none disabled:text-dim',
                 tones[variant],
                 className,

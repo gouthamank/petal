@@ -32,7 +32,7 @@ export function Choice<T extends string>({
                             on ? 'text-fg' : 'text-dim',
                         )}
                     >
-                        <span className={cn('tui-only', on && 'text-accent')}>
+                        <span aria-hidden className={cn('tui-only', on && 'text-accent')}>
                             {on ? '(•)' : '( )'}
                         </span>{' '}
                         {o.label}

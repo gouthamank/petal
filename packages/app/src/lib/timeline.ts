@@ -10,14 +10,12 @@ export type TimelineItem =
 const GROUP_MS = 5 * 60_000;
 
 const dayLabel = (d: Date) =>
-    d
-        .toLocaleDateString(undefined, {
-            weekday: 'short',
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-        })
-        .toLowerCase();
+    d.toLocaleDateString(undefined, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
 
 export function buildTimeline(
     messages: ChatMessage[],

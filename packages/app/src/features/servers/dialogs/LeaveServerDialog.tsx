@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ServerSummary } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Button, Dialog, DialogFooter, Notice } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
 import { keys } from '#app/lib/queries';
+import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useServer } from '#app/features/servers/useServer';
+
+const s = strings.servers.leave;
 
 export function LeaveServerDialog({
     open,
@@ -31,7 +35,7 @@ export function LeaveServerDialog({
             onOpenChange(false);
             await navigate({ to: '/' });
             queryClient.removeQueries({ queryKey: keys.server(server.id) });
-            flash(`left ${server.name}`);
+            flash(named(s.left, { name: server.name }));
         } catch (err) {
             setError(errorMessage(err));
             setBusy(false);
@@ -42,16 +46,16 @@ export function LeaveServerDialog({
         <Dialog
             open={open}
             onOpenChange={onOpenChange}
-            title={`leave ${server.name}?`}
-            description="you'll need a new invite to rejoin."
+            title={rich(s.title, { server: <Content>{server.name}</Content> })}
+            description={s.description}
         >
             {error && <Notice tone="error">{error}</Notice>}
             <DialogFooter>
                 <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                    cancel
+                    {strings.common.cancel}
                 </Button>
                 <Button variant="danger" disabled={busy} onClick={() => void leave()}>
-                    leave server
+                    {s.confirm}
                 </Button>
             </DialogFooter>
         </Dialog>

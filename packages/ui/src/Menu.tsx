@@ -49,10 +49,17 @@ export function MenuItem({
                 tone === 'danger' ? 'text-err' : 'text-fg',
             )}
         >
-            <span className="tui-only w-[1ch] text-accent opacity-0 group-data-[highlighted]:opacity-100">
+            <span
+                aria-hidden
+                className="tui-only w-[1ch] text-accent opacity-0 group-data-[highlighted]:opacity-100"
+            >
                 ›
             </span>
-            {icon !== undefined && <span className="w-[2ch] text-center text-dim">{icon}</span>}
+            {icon !== undefined && (
+                <span aria-hidden className="w-[2ch] text-center text-dim">
+                    {icon}
+                </span>
+            )}
             {children}
         </DropdownMenu.Item>
     );

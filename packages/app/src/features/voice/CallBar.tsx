@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Button, cn, Spinner, Tooltip } from '@petal/ui';
+import { strings } from '@petal/strings';
+import { Button, cn, Kbd, Spinner, Tooltip } from '@petal/ui';
 import {
     leaveVoice,
     toggleCamera,
@@ -13,10 +14,13 @@ import { useServices } from '#app/lib/services';
 import { inspectorOpen, inspectorPopped, toggleInspector } from '#app/voice/ui';
 import { DevicesMenu } from './DevicesMenu';
 import { prefs } from '#app/lib/prefs';
+import { Content, rich } from '#app/lib/rich';
 import { callShortcuts, shortcutLabel, type CallAction } from './shortcuts';
 import { Elapsed } from './Elapsed';
 import { useCallInfo } from './useCallInfo';
 import { keyLabel } from './usePushToTalk';
+
+const s = strings.voice.bar;
 
 export function CallBar() {
     const v = voice.use();
@@ -38,6 +42,7 @@ export function CallBar() {
         }
     };
     if (v.status === 'idle' || v.status === 'error') return null;
+    const title = call.title ?? strings.voice.call.voice;
     const toggle = (
         on: boolean,
         label: string,
@@ -45,7 +50,13 @@ export function CallBar() {
         onClick: () => void,
         danger = false,
     ) => (
-        <Tooltip content={`${label} · ${shortcutLabel(action)}`}>
+        <Tooltip
+            content={
+                <>
+                    {label} · <Kbd>{shortcutLabel(action)}</Kbd>
+                </>
+            }
+        >
             <Button
                 variant={on ? (danger ? 'danger' : 'primary') : 'default'}
                 onClick={onClick}
@@ -60,27 +71,36 @@ export function CallBar() {
     return (
         <div
             role="region"
-            aria-label="Current call"
+            aria-label={s.region}
             className="flex shrink-0 animate-rise flex-wrap items-center gap-x-[2ch] gap-y-1 border-t-2 border-accent bg-accent/10 px-[1ch] py-1.5"
         >
             <button
                 type="button"
                 onClick={openCall}
-                aria-label={`Open ${call.title.replace(/^[♪☏] /, '')}`}
+                aria-label={s.open(title)}
                 className="-mx-[0.5ch] flex min-w-0 items-center gap-[1ch] rounded-[3px] px-[0.5ch] text-left outline-none hover:bg-accent/15 focus-visible:bg-accent/15"
             >
                 {v.status !== 'connected' && <Spinner />}
-                <span className="truncate font-bold text-accent">{call.title}</span>
-                {call.place && <span className="truncate text-dim">{call.place}</span>}
+                <span className="truncate font-bold text-accent">
+                    <span aria-hidden>{call.glyph}</span>{' '}
+                    <span className={cn(call.title !== null && 'petal-content')}>{title}</span>
+                </span>
+                {call.place.text && (
+                    <span
+                        className={cn('truncate text-dim', call.place.content && 'petal-content')}
+                    >
+                        {call.place.text}
+                    </span>
+                )}
                 <span className="text-dim">·</span>
                 {v.status === 'connected' && v.since ? (
                     <span className="text-fg">
                         <Elapsed since={v.since} />
                     </span>
                 ) : (
-                    <span className="text-warn">{v.status}</span>
+                    <span className="text-warn">{s.status[v.status]}</span>
                 )}
-                {here > 0 && <span className="text-dim">· {here} in call</span>}
+                {here > 0 && <span className="text-dim">· {s.inCall(here)}</span>}
             </button>
             {v.error && (
                 <span className="text-warn">
@@ -90,7 +110,7 @@ export function CallBar() {
                             variant="ghost"
                             onClick={() => platform.openPrivacySettings?.('microphone')}
                         >
-                            open settings
+                            {s.openSettings}
                         </Button>
                     )}
                 </span>
@@ -101,12 +121,18 @@ export function CallBar() {
                         aria-live="polite"
                         className={cn('px-[1ch]', v.muted ? 'text-dim' : 'bg-ok/20 text-ok')}
                     >
-                        {v.muted ? `hold ${keyLabel(pttKey)} to talk` : '● talking'}
+                        {v.muted ? (
+                            rich(s.holdToTalk, { key: <Content>{keyLabel(pttKey)}</Content> })
+                        ) : (
+                            <>
+                                <span aria-hidden>●</span> {s.talking}
+                            </>
+                        )}
                     </span>
                 ) : (
                     toggle(
                         v.muted,
-                        v.muted ? 'unmute' : 'mute',
+                        v.muted ? s.unmute : s.mute,
                         'mute',
                         () => void toggleMute(),
                         true,
@@ -114,17 +140,17 @@ export function CallBar() {
                 )}
                 {toggle(
                     v.deafened,
-                    v.deafened ? 'undeafen' : 'deafen',
+                    v.deafened ? s.undeafen : s.deafen,
                     'deafen',
                     () => void toggleDeafen(),
                     true,
                 )}
-                {toggle(!!v.local.camera, 'camera', 'camera', () => void toggleCamera())}
-                {toggle(!!v.local.screen, 'screen', 'screen', () => void toggleScreen())}
-                {toggle(inspecting, 'inspect', 'inspect', toggleInspector)}
+                {toggle(!!v.local.camera, s.camera, 'camera', () => void toggleCamera())}
+                {toggle(!!v.local.screen, s.screen, 'screen', () => void toggleScreen())}
+                {toggle(inspecting, s.inspect, 'inspect', toggleInspector)}
                 <DevicesMenu />
                 <Button variant="danger" onClick={() => void leaveVoice()}>
-                    leave
+                    {s.leave}
                 </Button>
             </span>
         </div>

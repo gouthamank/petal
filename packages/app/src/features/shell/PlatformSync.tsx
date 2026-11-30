@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { strings } from '@petal/strings';
 import { dmsQuery, isDmUnread } from '#app/lib/dms';
 import { serversQuery } from '#app/lib/queries';
 import { readsQuery } from '#app/lib/reads';
@@ -7,8 +8,6 @@ import { useServices } from '#app/lib/services';
 import { updateReady } from '#app/lib/updates';
 import { leaveVoice, toggleDeafen, toggleMute } from '#app/voice/controller';
 import { voice } from '#app/voice/store';
-
-const BASE_TITLE = 'Petal';
 
 function useUnreadCount(): number {
     const { api } = useServices();
@@ -30,7 +29,7 @@ export function PlatformSync() {
 
     useEffect(() => {
         if (platform.setBadge) platform.setBadge(unread);
-        else document.title = unread ? `(${unread}) ${BASE_TITLE}` : BASE_TITLE;
+        else document.title = unread ? strings.shell.documentTitle(unread) : strings.shell.appName;
     }, [platform, unread]);
 
     useEffect(() => {

@@ -1,3 +1,5 @@
+import type { strings } from '@petal/strings';
+
 export type Scheme = 'dark' | 'light';
 
 export type ThemeColors = Record<
@@ -19,9 +21,10 @@ export type ThemeColors = Record<
     string
 >;
 
+export type ThemeId = keyof typeof strings.settings.theme.names;
+
 export interface Theme {
-    id: string;
-    label: string;
+    id: ThemeId;
     scheme: Scheme;
     colors: ThemeColors;
     glow?: boolean;
@@ -50,7 +53,6 @@ const lightStatus = {
 export const themes: Theme[] = [
     {
         id: 'ink',
-        label: 'ink',
         scheme: 'dark',
         colors: {
             ...darkStatus,
@@ -66,7 +68,6 @@ export const themes: Theme[] = [
     },
     {
         id: 'dusk',
-        label: 'dusk',
         scheme: 'dark',
         colors: {
             ...darkStatus,
@@ -82,7 +83,6 @@ export const themes: Theme[] = [
     },
     {
         id: 'moss',
-        label: 'moss',
         scheme: 'dark',
         colors: {
             ...darkStatus,
@@ -98,7 +98,6 @@ export const themes: Theme[] = [
     },
     {
         id: 'midnight',
-        label: 'midnight',
         scheme: 'dark',
         colors: {
             ...darkStatus,
@@ -114,7 +113,6 @@ export const themes: Theme[] = [
     },
     {
         id: 'amber',
-        label: 'amber',
         scheme: 'dark',
         glow: true,
         colors: {
@@ -137,7 +135,6 @@ export const themes: Theme[] = [
     },
     {
         id: 'paper',
-        label: 'paper',
         scheme: 'light',
         colors: {
             ...lightStatus,
@@ -153,7 +150,6 @@ export const themes: Theme[] = [
     },
     {
         id: 'sakura',
-        label: 'sakura',
         scheme: 'light',
         colors: {
             ...lightStatus,
@@ -169,7 +165,6 @@ export const themes: Theme[] = [
     },
     {
         id: 'mist',
-        label: 'mist',
         scheme: 'light',
         colors: {
             ...lightStatus,
@@ -185,7 +180,6 @@ export const themes: Theme[] = [
     },
     {
         id: 'sand',
-        label: 'sand',
         scheme: 'light',
         colors: {
             ...lightStatus,
@@ -201,7 +195,6 @@ export const themes: Theme[] = [
     },
     {
         id: 'matcha',
-        label: 'matcha',
         scheme: 'light',
         colors: {
             ...lightStatus,

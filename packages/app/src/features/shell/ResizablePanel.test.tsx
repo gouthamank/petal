@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { strings } from '@petal/strings';
 import { panelWidths, setPanelWidth } from '#app/lib/panels';
 import { ResizablePanel } from './ResizablePanel';
 
 const panel = () => screen.getByRole('complementary', { name: 'Members' });
-const handle = () => screen.getByRole('separator', { name: 'Resize members' });
+const handle = () => screen.getByRole('separator', { name: strings.shell.panel.resize('Members') });
 
 beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (

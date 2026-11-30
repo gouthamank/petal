@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { strings } from '@petal/strings';
 import { flash } from '#app/lib/status';
 import { dockInspector, inspectorPopped } from '#app/voice/ui';
 import { Inspector } from './Inspector';
@@ -15,7 +16,7 @@ export function InspectorWindow() {
         const child = window.open('', 'petal-inspector', 'popup,width=560,height=780');
         if (!child) {
             dockInspector();
-            flash('the pop-out window was blocked', 'error');
+            flash(strings.voice.inspector.popOutBlocked, 'error');
             return;
         }
         const doc = child.document;
@@ -24,7 +25,7 @@ export function InspectorWindow() {
                 n.cloneNode(true),
             ),
         );
-        doc.title = 'Petal inspector';
+        doc.title = strings.voice.inspector.windowTitle;
         // Styles and theme live on the opener's document, so they are mirrored into the child.
         const sync = () => {
             for (const attr of MIRRORED) {

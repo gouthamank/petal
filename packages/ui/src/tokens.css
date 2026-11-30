@@ -184,6 +184,24 @@
         line-height: var(--line-height);
         -webkit-font-smoothing: antialiased;
     }
+    /* Strings are written in natural case; tui lowercases interface text and leaves user content alone. */
+    html[data-skin='tui'] body {
+        text-transform: lowercase;
+    }
+    button,
+    select {
+        text-transform: inherit;
+    }
+    .petal-content,
+    input,
+    textarea,
+    code,
+    pre {
+        text-transform: none;
+    }
+    html[data-skin='tui'] :is(input, textarea)::placeholder {
+        text-transform: lowercase;
+    }
     html[data-glow] body {
         text-shadow: 0 0 4px color-mix(in srgb, var(--color-fg) 45%, transparent);
     }
@@ -226,9 +244,7 @@ html[data-skin='luna'] {
 }
 
 html[data-skin='modern'] {
-    --petal-font:
-        'gg sans', 'Noto Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
-        'Helvetica Neue', Arial, sans-serif;
+    --petal-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
     .petal-avatar {
         border-radius: 9999px;
@@ -236,6 +252,9 @@ html[data-skin='modern'] {
     .petal-row {
         margin: 1px 8px;
         border-radius: 4px;
+    }
+    .petal-row.w-full {
+        width: calc(100% - 16px);
     }
     .petal-btn:not([data-variant='ghost']) {
         border-radius: 4px;
@@ -258,6 +277,48 @@ html[data-skin='modern'] {
     }
     .petal-statusline {
         background: var(--color-bg-3);
+    }
+
+    .petal-dialog {
+        padding-top: calc(1.5em + 28px);
+        border-color: var(--color-line);
+        border-radius: 8px;
+        background: var(--color-bg-2);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+    }
+    .petal-dialog-title {
+        top: 18px;
+        /* ch scales with the title's larger font; this lines it up with the body's 2ch. */
+        left: calc(2ch / 1.15);
+        padding: 0;
+        background: transparent;
+        color: var(--color-fg);
+        font-size: 1.15em;
+    }
+    .petal-dialog-close {
+        top: 14px;
+        right: 12px;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        overflow: hidden;
+        border-radius: 4px;
+        background: transparent;
+        color: transparent;
+    }
+    .petal-dialog-close::after {
+        content: '✕';
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: var(--color-dim);
+    }
+    .petal-dialog-close:hover {
+        background: var(--color-bg-3);
+    }
+    .petal-dialog-close:hover::after {
+        color: var(--color-fg);
     }
 }
 
@@ -334,13 +395,13 @@ html[data-skin='luna'] {
     --xp-thumb: linear-gradient(90deg, #c9d9fc, #b8cdfa 50%, #a9c1f5);
     --xp-thumb-border: #b8c9f0;
     --xp-corner: #ece9d8;
-    font-size: 12px;
+    font-size: 12.5px;
 
     &[data-density='compact'] {
-        font-size: 11.5px;
+        font-size: 12px;
     }
     &[data-density='dense'] {
-        font-size: 11px;
+        font-size: 11.5px;
     }
 
     &[data-scheme='dark'] {

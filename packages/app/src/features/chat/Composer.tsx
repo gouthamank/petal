@@ -7,10 +7,12 @@ import {
     type KeyboardEvent,
 } from 'react';
 import type { Attachment, Member } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { cn, IconButton, Spinner } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
 import type { ChatMessage } from '#app/lib/messages';
 import { decodeMentions, encodeMentions, memberLabel, mentionQuery } from '#app/lib/mentions';
+import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import type { PetalSocket } from '#app/lib/socket';
 import { flash } from '#app/lib/status';
@@ -19,6 +21,8 @@ import { findCommand, matchCommands } from './commands';
 import { fileSize, plainText } from './format';
 
 const TYPING_INTERVAL_MS = 3000;
+const s = strings.chat.composer;
+const keyHint = (text: string) => <span className="text-fg">{text}</span>;
 
 interface Upload {
     key: string;
@@ -72,7 +76,7 @@ export function Composer({
     const matches = matchCommands(value, target);
     const current = Math.min(sel, Math.max(0, matches.length - 1));
     const uploading = uploads.some((u) => !u.attachment && !u.error);
-    const label = (id: string) => displayName(id, 'unknown');
+    const label = (id: string) => displayName(id, strings.chat.unknownUser);
     const labelRef = useRef(label);
     labelRef.current = label;
     const mention = !matches.length && !mentionDismissed ? mentionQuery(value, caret) : null;
@@ -193,7 +197,7 @@ export function Composer({
             text.split(/\s/)[0]!.length > 1 &&
             !uploads.length
         ) {
-            flash(`unknown command ${text.split(/\s/)[0]} · type / to see them`, 'error');
+            flash(named(s.unknownCommand, { name: text.split(/\s/)[0]! }), 'error');
             return;
         }
         const ids = uploads.flatMap((u) => (u.attachment ? [u.attachment.id] : []));
@@ -286,7 +290,7 @@ export function Composer({
             {matches.length > 0 && (
                 <ul
                     role="listbox"
-                    aria-label="Commands"
+                    aria-label={s.commands}
                     className="absolute right-[2ch] bottom-full left-[2ch] mb-1 animate-drop rounded-box border border-line bg-bg-2 py-1"
                 >
                     {matches.map((c, i) => (
@@ -310,14 +314,14 @@ export function Composer({
                         </li>
                     ))}
                     <li className="border-t border-line px-[1ch] pt-1 text-dim">
-                        ↑↓ choose · tab complete · enter run
+                        {rich(s.commandKeys, { arrows: '↑↓' })}
                     </li>
                 </ul>
             )}
             {mentionMatches.length > 0 && (
                 <ul
                     role="listbox"
-                    aria-label="Mention someone"
+                    aria-label={s.mentions}
                     className="absolute right-[2ch] bottom-full left-[2ch] mb-1 animate-drop rounded-box border border-line bg-bg-2 py-1"
                 >
                     {mentionMatches.map((m, i) => (
@@ -337,31 +341,37 @@ export function Composer({
                             <span className="w-[1ch] text-accent">
                                 {i === currentMention ? '›' : ''}
                             </span>
-                            <span className="text-accent">@{memberLabel(m)}</span>
-                            {m.nickname && <span className="text-dim">{m.name}</span>}
+                            <span className="petal-content text-accent">@{memberLabel(m)}</span>
+                            {m.nickname && <span className="petal-content text-dim">{m.name}</span>}
                         </li>
                     ))}
                     <li className="border-t border-line px-[1ch] pt-1 text-dim">
-                        ↑↓ choose · tab insert · esc dismiss
+                        {rich(s.mentionKeys, { arrows: '↑↓' })}
                     </li>
                 </ul>
             )}
             {(replyTo || editing) && (
                 <div className="flex animate-fade-in gap-[1ch] px-[1ch] text-dim">
                     {editing ? (
-                        <span className="text-accent">✎ editing message</span>
+                        <span className="text-accent">✎ {s.editing}</span>
                     ) : (
                         <span className="min-w-0 truncate">
-                            <span className="text-accent">↪</span> replying to{' '}
-                            <span className="text-fg">
-                                {displayName(replyTo!.authorId, replyTo!.authorName)}
-                            </span>
-                            {replyTo!.content
-                                ? `: ${plainText(decodeMentions(replyTo!.content, label))}`
-                                : ''}
+                            <span className="text-accent">↪</span>{' '}
+                            {rich(replyTo!.content ? s.replyingToText : s.replyingTo, {
+                                name: (
+                                    <span className="petal-content text-fg">
+                                        {displayName(replyTo!.authorId, replyTo!.authorName)}
+                                    </span>
+                                ),
+                                text: (
+                                    <Content>
+                                        {plainText(decodeMentions(replyTo!.content ?? '', label))}
+                                    </Content>
+                                ),
+                            })}
                         </span>
                     )}
-                    <span className="ml-auto shrink-0">esc cancel</span>
+                    <span className="ml-auto shrink-0">{s.escCancel}</span>
                 </div>
             )}
             {uploads.length > 0 && (
@@ -381,11 +391,11 @@ export function Composer({
                             ) : (
                                 <Spinner />
                             )}
-                            <span className="truncate">{u.file.name}</span>
+                            <span className="petal-content truncate">{u.file.name}</span>
                             <span>{u.error ?? fileSize(u.file.size)}</span>
                             <button
                                 type="button"
-                                aria-label={`Remove ${u.file.name}`}
+                                aria-label={s.removeFile(u.file.name)}
                                 onClick={() => {
                                     setUploads((list) => list.filter((x) => x.key !== u.key));
                                     if (u.attachment) {
@@ -413,16 +423,16 @@ export function Composer({
                     ref={input}
                     rows={1}
                     value={value}
-                    aria-label={threadId ? 'Reply in thread' : `Message ${target.name}`}
-                    placeholder={threadId ? 'reply in thread' : `message ${targetLabel(target)}`}
+                    aria-label={threadId ? s.replyInThread : s.messageLabel(target.name)}
+                    placeholder={threadId ? s.replyInThread : s.placeholder(targetLabel(target))}
                     onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
                     onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
                     onKeyDown={onKeyDown}
                     onPaste={onPaste}
                     className="min-h-[1.55em] flex-1 resize-none bg-transparent caret-accent outline-none placeholder:text-dim"
                 />
-                <IconButton label="Attach files" onClick={() => fileInput.current?.click()}>
-                    + file
+                <IconButton label={s.attach} onClick={() => fileInput.current?.click()}>
+                    + {s.file}
                 </IconButton>
                 <input
                     ref={fileInput}
@@ -437,17 +447,14 @@ export function Composer({
             </div>
             <div className="flex justify-between gap-[2ch] px-[0.5ch] pt-1 whitespace-nowrap text-dim">
                 <span className="min-w-0 truncate">
-                    <span className="text-fg">/</span> commands · <span className="text-fg">↑</span>{' '}
-                    edit last · <span className="text-fg">shift+enter</span> newline
+                    {rich(s.footer, {
+                        slash: keyHint('/'),
+                        up: keyHint('↑'),
+                        newline: keyHint(s.shiftEnter),
+                    })}
                 </span>
                 <span className="shrink-0">
-                    {uploading ? (
-                        'uploading…'
-                    ) : (
-                        <>
-                            <span className="text-fg">?</span> keys
-                        </>
-                    )}
+                    {uploading ? s.uploading : rich(s.keys, { help: keyHint('?') })}
                 </span>
             </div>
         </div>

@@ -1,0 +1,23 @@
+export const common = {
+    cancel: 'Cancel',
+    save: 'Save',
+    close: 'Close',
+    delete: 'Delete',
+    remove: 'Remove',
+    edit: 'Edit',
+    retry: 'Retry',
+    copy: 'Copy',
+    copied: 'Copied',
+    create: 'Create',
+    confirm: 'Confirm',
+    back: 'Back',
+    loading: 'Loading…',
+    somethingWrong: 'Something went wrong.',
+    keys: {
+        jump: 'Ctrl+K',
+        channels: 'Alt+↑ / Alt+↓',
+        channelsShort: 'Alt+↑↓',
+        esc: 'Esc',
+        enter: 'Enter',
+    },
+} as const;

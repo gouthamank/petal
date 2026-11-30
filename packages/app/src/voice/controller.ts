@@ -1,8 +1,11 @@
+import { strings } from '@petal/strings';
 import { prefs } from '#app/lib/prefs';
 import type { PetalSocket } from '#app/lib/socket';
 import { flash } from '#app/lib/status';
 import { isDenied, VoiceSession, type SessionOptions } from './session';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
+
+const errors = strings.voice.errors;
 
 let session: VoiceSession | null = null;
 let socketRef: PetalSocket | null = null;
@@ -14,8 +17,7 @@ export function configureVoice(options: typeof sessionOptions) {
     sessionOptions = options;
 }
 
-const errorText = (err: unknown) =>
-    (err instanceof Error ? err.message : String(err)).toLowerCase();
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 export async function joinVoice(socket: PetalSocket, channelId: string, serverId: string | null) {
     if (voice.get().channelId === channelId && voice.get().status === 'connected') return;
@@ -37,7 +39,7 @@ export async function joinVoice(socket: PetalSocket, channelId: string, serverId
             await s.leave(false);
             session = null;
             patchVoice({ ...idleVoice, status: 'error', error: errorText(err) });
-            flash(`could not join voice: ${errorText(err)}`, 'error');
+            flash(errors.join(errorText(err)), 'error');
         }
     }
 }
@@ -54,10 +56,7 @@ export async function endVoice(reason: string) {
     session = null;
     if (s) await s.leave(false);
     patchVoice(idleVoice);
-    flash(
-        reason === 'moved' ? 'voice moved to another window' : 'you were disconnected from voice',
-        'error',
-    );
+    flash(reason === 'moved' ? errors.moved : errors.disconnected, 'error');
 }
 
 export function voiceDisconnected() {
@@ -124,7 +123,7 @@ export const toggleCamera = () =>
         if (!session) return;
         if (voice.get().local.camera) await session.disableCamera();
         else await session.enableCamera(prefs.get().cameraId);
-    }, 'camera blocked, check your system privacy settings');
+    }, errors.cameraBlocked);
 
 export const toggleScreen = () =>
     run(async () => {

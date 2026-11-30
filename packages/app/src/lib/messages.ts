@@ -1,4 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { strings } from '@petal/strings';
 import {
     MESSAGE_PAGE_SIZE,
     type Message,
@@ -183,13 +184,12 @@ export async function sendMessage(
     try {
         const res = await socket.timeout(SEND_TIMEOUT_MS).emitWithAck('message:send', input);
         if (res.ok) upsertMessage(qc, res.data, tempId);
-        else
-            upsertMessage(qc, { ...temp, pending: false, failed: res.error.message.toLowerCase() });
+        else upsertMessage(qc, { ...temp, pending: false, failed: res.error.message });
     } catch {
         upsertMessage(qc, {
             ...temp,
             pending: false,
-            failed: 'not sent, the connection timed out',
+            failed: strings.chat.message.failed.timeout,
         });
     }
 }

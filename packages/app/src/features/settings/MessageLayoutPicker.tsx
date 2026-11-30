@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react';
+import { strings } from '@petal/strings';
 import { cn } from '@petal/ui';
 import type { ChatMessage } from '#app/lib/messages';
 import { activeLayout, layoutsFor, prefs, updatePrefs, type MessageLayout } from '#app/lib/prefs';
@@ -17,12 +18,8 @@ const runs: ChatMessage[][] = [
     [sample('p3', ME, 'basil and mint, **lots** of mint', 2)],
 ];
 
-const allOptions: Array<{ value: MessageLayout; label: string }> = [
-    { value: 'tree', label: 'tree' },
-    { value: 'grouped', label: 'avatars' },
-    { value: 'boxed', label: 'boxed' },
-    { value: 'inline', label: 'inline' },
-];
+const s = strings.settings.messages;
+const allLayouts: MessageLayout[] = ['tree', 'grouped', 'boxed', 'inline'];
 
 function Preview({ layout }: { layout: MessageLayout }) {
     if (layout === 'inline') {
@@ -38,7 +35,9 @@ function Preview({ layout }: { layout: MessageLayout }) {
 export function MessageLayoutPicker() {
     const p = prefs.use();
     const current = activeLayout(p);
-    const options = allOptions.filter((o) => layoutsFor(p.skin).includes(o.value));
+    const options = allLayouts
+        .filter((value) => layoutsFor(p.skin).includes(value))
+        .map((value) => ({ value, label: s.layouts[value] }));
     const pick = (value: MessageLayout) => updatePrefs({ messageLayout: value });
     const onKey = (e: KeyboardEvent, index: number) => {
         const step =
@@ -59,7 +58,7 @@ export function MessageLayoutPicker() {
     return (
         <div
             role="radiogroup"
-            aria-label="Message layout"
+            aria-label={s.layout}
             className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,34ch),1fr))] gap-[2ch]"
         >
             {options.map((o, i) => {

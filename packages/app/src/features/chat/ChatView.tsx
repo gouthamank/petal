@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { strings } from '@petal/strings';
 import { cn } from '@petal/ui';
 import { onNudge } from '#app/lib/ephemeral';
 import { messagesQuery, type ChatMessage } from '#app/lib/messages';
@@ -123,7 +124,7 @@ export function ChatView({
                     dragging && 'flex animate-fade-in',
                 )}
             >
-                drop files to attach
+                {strings.chat.dropFiles}
             </div>
         </div>
     );

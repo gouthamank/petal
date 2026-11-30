@@ -2,11 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { GROUP_DM_MAX } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Button, Check, Dialog, DialogFooter, Field, Input, Spinner } from '@petal/ui';
 import { contactsQuery } from '#app/lib/dms';
+import { Content } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { openDm } from './openDm';
 import { PresenceGlyph } from './PresenceGlyph';
+
+const s = strings.dms.newDm;
 
 export function NewDmDialog({
     open,
@@ -53,26 +57,26 @@ export function NewDmDialog({
         <Dialog
             open={open}
             onOpenChange={onOpenChange}
-            title="new message"
-            description={`message anyone who shares a server with you. up to ${GROUP_DM_MAX - 1} people.`}
+            title={s.title}
+            description={s.description(GROUP_DM_MAX - 1)}
         >
             <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-                <Field label="find">
+                <Field label={s.find}>
                     <Input
                         autoFocus
                         value={filter}
-                        placeholder="name"
+                        placeholder={s.placeholder}
                         onChange={(e) => setFilter(e.target.value)}
                     />
                 </Field>
                 <div
                     className="flex max-h-[30vh] flex-col overflow-y-auto"
                     role="group"
-                    aria-label="People"
+                    aria-label={s.people}
                 >
                     {contacts.isLoading ? (
                         <span className="text-dim">
-                            <Spinner /> loading people…
+                            <Spinner /> {s.loading}
                         </span>
                     ) : list.length ? (
                         list.map((c) => {
@@ -91,7 +95,7 @@ export function NewDmDialog({
                                             )
                                         }
                                     >
-                                        {c.name}
+                                        <Content>{c.name}</Content>
                                     </Check>
                                     <PresenceGlyph userId={c.userId} />
                                 </div>
@@ -99,14 +103,12 @@ export function NewDmDialog({
                         })
                     ) : (
                         <span className="text-dim">
-                            {contacts.data?.length
-                                ? 'nobody matches.'
-                                : 'join a server to find people.'}
+                            {contacts.data?.length ? s.noMatch : s.noContacts}
                         </span>
                     )}
                 </div>
                 {picked.length > 1 && (
-                    <Field label="group name" hint="optional">
+                    <Field label={s.groupName} hint={s.optional}>
                         <Input
                             value={name}
                             maxLength={48}
@@ -116,7 +118,7 @@ export function NewDmDialog({
                 )}
                 <DialogFooter>
                     <Button type="submit" variant="primary" disabled={busy || !picked.length}>
-                        {picked.length > 1 ? `start group (${picked.length + 1})` : 'message'}
+                        {picked.length > 1 ? s.startGroup(picked.length + 1) : s.message}
                     </Button>
                 </DialogFooter>
             </form>

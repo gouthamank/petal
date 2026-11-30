@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Dialog as RadixDialog } from 'radix-ui';
+import { strings } from '@petal/strings';
 import { cn } from './cn';
 
 export interface DialogProps {
     open: boolean;
     onOpenChange(open: boolean): void;
-    title: string;
+    title: ReactNode;
     description?: ReactNode;
     children: ReactNode;
     className?: string;
@@ -33,8 +34,11 @@ export function Dialog({
                     <RadixDialog.Title className="petal-dialog-title absolute -top-[0.8em] left-[1ch] bg-bg px-[0.5ch] font-bold text-accent">
                         {title}
                     </RadixDialog.Title>
-                    <RadixDialog.Close className="petal-dialog-close absolute -top-[0.8em] right-[1ch] bg-bg px-[0.5ch] text-dim outline-none hover:text-fg focus-visible:text-accent">
-                        esc
+                    <RadixDialog.Close
+                        aria-label={strings.ui.dialog.close}
+                        className="petal-dialog-close absolute -top-[0.8em] right-[1ch] bg-bg px-[0.5ch] text-dim outline-none hover:text-fg focus-visible:text-accent"
+                    >
+                        {strings.ui.dialog.esc}
                     </RadixDialog.Close>
                     {description ? (
                         <RadixDialog.Description className="text-dim">

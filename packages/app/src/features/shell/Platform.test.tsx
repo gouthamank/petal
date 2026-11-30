@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { ChannelRead, Dm, Message } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
@@ -119,7 +120,7 @@ function setup(routes: Routes = {}) {
     return { platform, hooks, router };
 }
 
-const ready = () => screen.findByRole('navigation', { name: 'Navigation' });
+const ready = () => screen.findByRole('navigation', { name: strings.nav.label });
 
 afterEach(() => {
     status.set(null);
@@ -155,18 +156,22 @@ it('picks a screen source and reports cancel as null', async () => {
 
     let result!: Promise<ScreenPick | null>;
     act(() => void (result = hooks.pick!(request)));
-    const dialog = await screen.findByRole('dialog', { name: 'share your screen' });
-    await user.click(within(dialog).getByRole('button', { name: /open settings/ }));
+    const dialog = await screen.findByRole('dialog', { name: strings.voice.picker.title });
+    await user.click(
+        within(dialog).getByRole('button', { name: strings.voice.picker.openSettings }),
+    );
     expect(platform.openPrivacySettings).toHaveBeenCalledWith('screen');
-    await user.click(within(dialog).getByRole('tab', { name: 'windows' }));
+    await user.click(within(dialog).getByRole('tab', { name: strings.voice.picker.windows }));
     await user.click(within(dialog).getByRole('option', { name: /Notes/ }));
-    await user.click(within(dialog).getByRole('checkbox', { name: /system audio/ }));
-    await user.click(within(dialog).getByRole('button', { name: /share$/ }));
+    await user.click(
+        within(dialog).getByRole('checkbox', { name: strings.voice.picker.systemAudio }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: strings.voice.picker.share }));
     await expect(result).resolves.toEqual({ sourceId: 'window:7', audio: true });
 
     act(() => void (result = hooks.pick!(request)));
-    const again = await screen.findByRole('dialog', { name: 'share your screen' });
-    await user.click(within(again).getByRole('button', { name: /cancel/ }));
+    const again = await screen.findByRole('dialog', { name: strings.voice.picker.title });
+    await user.click(within(again).getByRole('button', { name: strings.common.cancel }));
     await expect(result).resolves.toBeNull();
 });
 
@@ -197,7 +202,7 @@ it('offers a downloaded update in the status line', async () => {
     act(() => hooks.update!('0.7.0'));
     await userEvent
         .setup()
-        .click(await screen.findByRole('button', { name: /update 0\.7\.0 ready/ }));
+        .click(await screen.findByRole('button', { name: strings.shell.status.update('0.7.0') }));
     expect(platform.updates!.install).toHaveBeenCalled();
 });
 
@@ -245,7 +250,11 @@ describe('notifications', () => {
         act(() =>
             sockets.at(-1)!.fire('call:ring', { channelId: 'd1', userId: 'u2', name: 'June' }),
         );
-        await waitFor(() => expect(shown.map((n) => n.title)).toEqual(['June is calling']));
+        await waitFor(() =>
+            expect(shown.map((n) => n.title)).toEqual([
+                strings.alerts.calling.replace('{name}', 'June'),
+            ]),
+        );
     });
 });
 
@@ -257,9 +266,9 @@ it('pops the inspector out into its own window', async () => {
     vi.spyOn(window, 'open').mockReturnValue(frame.contentWindow);
     act(() => popOutInspector());
     await waitFor(() =>
-        expect(frame.contentDocument!.body.textContent).toContain('webrtc inspector'),
+        expect(frame.contentDocument!.body.textContent).toContain(strings.voice.inspector.title),
     );
-    expect(frame.contentDocument!.title).toBe('Petal inspector');
+    expect(frame.contentDocument!.title).toBe(strings.voice.inspector.windowTitle);
     act(() => inspectorPopped.set(false));
     frame.remove();
 });

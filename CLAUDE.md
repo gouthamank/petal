@@ -11,6 +11,7 @@ apps/
   desktop/    electron-vite: main (protocol, tray, picker, updater), preload bridge, renderer
 packages/
   protocol/   Zod schemas shared by both sides: REST DTOs, socket events, acks, permissions
+  strings/    Every interface string (app, ui, desktop menus, emails) in natural case
   app/        The React app: routes, features, realtime, voice engine
   ui/         TUI design system: tokens.css, bracketed buttons, boxes, dialogs, menus
   config/     Shared tsconfig, ESLint, path aliases
@@ -43,5 +44,6 @@ Server tests need Postgres running (`pnpm infra:up`); they recreate a `petal_tes
 
 - Imports across folders use package aliases: `#app/…`, `#server/…`, `#server-test/…`, `#desktop/…` (package.json `imports` + base tsconfig `paths`). ESLint rejects `../` imports.
 - Prettier: 4-space indent (2 for YAML). Run `pnpm format`.
+- Interface text comes from `@petal/strings`, written in natural case; `petal/no-ui-literals` rejects text typed into components. The tui style lowercases with CSS, so anything showing user content (names, messages, channel and server names, topics, file names) needs `petal-content` or `<Content>` from `#app/lib/rich`; use `rich()`/`named()` for templates that embed it.
 - UI follows the TUI look: JetBrains Mono, box-drawn panels, `ink`/`paper` themes from the tokens in `packages/ui/src/tokens.css`, short fades and slides only.
 - Tests sit next to the code (`*.test.ts(x)`). App tests use `src/test/fakes.ts` (fake API and socket); voice tests use mediasoup-client's `FakeHandler` against a real router.

@@ -1,5 +1,6 @@
 import { memo, useState, type MouseEvent } from 'react';
 import { can, type MemberRole } from '@petal/protocol';
+import { list, plural, strings } from '@petal/strings';
 import {
     Button,
     cn,
@@ -15,8 +16,12 @@ import type { ChatMessage } from '#app/lib/messages';
 import type { MessageLayout } from '#app/lib/prefs';
 import { ago, fileSize, plainText, QUICK_REACTIONS, time } from './format';
 import { decodeMentions } from '#app/lib/mentions';
+import { Content } from '#app/lib/rich';
 import { viewer, viewerScope } from '#app/lib/viewer';
 import { Markdown } from './Markdown';
+
+const s = strings.chat;
+const t = s.message;
 
 export interface LineActions {
     reply(m: ChatMessage): void;
@@ -56,7 +61,7 @@ export const MessageLine = memo(function MessageLine({
     const live = !m.pending && !m.failed && !m.deletedAt;
     const canDelete = mine || (!!role && can(role, 'message:manage'));
     const mentionsMe = !mine && !m.deletedAt && m.mentions.includes(meId);
-    const label = (id: string) => displayName(id, 'unknown');
+    const label = (id: string) => displayName(id, s.unknownUser);
     const preview = (text: string) => plainText(decodeMentions(text, label));
 
     const onDelete = (e: MouseEvent) => {
@@ -67,16 +72,25 @@ export const MessageLine = memo(function MessageLine({
     const reply = m.replyTo && (
         <div className="truncate text-dim">
             ↪{' '}
-            <span className={nameColor(m.replyTo.authorId ?? '', m.replyTo.authorId === meId)}>
+            <span
+                className={cn(
+                    'petal-content',
+                    nameColor(m.replyTo.authorId ?? '', m.replyTo.authorId === meId),
+                )}
+            >
                 {displayName(m.replyTo.authorId, m.replyTo.authorName)}
             </span>{' '}
-            {m.replyTo.content !== null ? preview(m.replyTo.content) : <em>message deleted</em>}
+            {m.replyTo.content !== null ? (
+                <Content>{preview(m.replyTo.content)}</Content>
+            ) : (
+                <em>{t.deleted}</em>
+            )}
         </div>
     );
     const details = (
         <>
             {m.deletedAt ? (
-                <em className="text-dim">message deleted</em>
+                <em className="text-dim">{t.deleted}</em>
             ) : (
                 m.content && (
                     <Markdown meId={meId} displayName={label}>
@@ -84,7 +98,7 @@ export const MessageLine = memo(function MessageLine({
                     </Markdown>
                 )
             )}
-            {m.editedAt && !m.deletedAt && <span className="text-dim"> (edited)</span>}
+            {m.editedAt && !m.deletedAt && <span className="text-dim"> {t.edited}</span>}
             {m.attachments.map((a) => (
                 <div key={a.id} className="mt-1">
                     <a
@@ -94,13 +108,13 @@ export const MessageLine = memo(function MessageLine({
                         className="inline-flex max-w-full gap-[1ch] rounded-[4px] border border-line px-[1ch] text-dim hover:border-accent hover:text-fg"
                     >
                         <span className="text-accent">▣</span>
-                        <span className="truncate">{a.name}</span>
+                        <span className="petal-content truncate">{a.name}</span>
                         <span>· {fileSize(a.size)}</span>
                     </a>
                     {showPreviews && a.mime.startsWith('image/') && (
                         <button
                             type="button"
-                            aria-label={`View ${a.name}`}
+                            aria-label={t.view(a.name)}
                             onClick={() =>
                                 viewer.set({
                                     scope: viewerScope(m),
@@ -113,7 +127,7 @@ export const MessageLine = memo(function MessageLine({
                                 src={actions.open(a.url)}
                                 alt={a.name}
                                 loading="lazy"
-                                className="max-h-[300px] max-w-[min(480px,100%)] animate-fade-in rounded-box border border-line object-contain hover:border-accent"
+                                className="petal-content max-h-[300px] max-w-[min(480px,100%)] animate-fade-in rounded-box border border-line object-contain hover:border-accent"
                             />
                         </button>
                     )}
@@ -148,12 +162,14 @@ export const MessageLine = memo(function MessageLine({
                     onClick={() => actions.thread?.(m)}
                     className="mt-1 flex items-center gap-[1ch] text-dim outline-none hover:text-fg focus-visible:text-accent"
                 >
-                    <span className="text-accent">↳</span>
-                    <span className="text-accent">
-                        {m.thread.replyCount} {m.thread.replyCount === 1 ? 'reply' : 'replies'}
+                    <span aria-hidden className="text-accent">
+                        ↳
                     </span>
+                    <span className="text-accent">{plural(m.thread.replyCount, s.replies)}</span>
                     <span>
-                        {m.thread.participantIds.map((id) => displayName(id, 'someone')).join(', ')}{' '}
+                        <Content>
+                            {list(m.thread.participantIds.map((id) => displayName(id, s.someone)))}
+                        </Content>{' '}
                         · {ago(m.thread.lastReplyAt)}
                     </span>
                 </button>
@@ -162,10 +178,10 @@ export const MessageLine = memo(function MessageLine({
                 <div className="flex flex-wrap gap-[2ch] text-err">
                     <span>✗ {m.failed}</span>
                     <Button variant="ghost" onClick={() => actions.retry(m)}>
-                        retry
+                        {strings.common.retry}
                     </Button>
                     <Button variant="ghost" onClick={() => actions.discard(m)}>
-                        discard
+                        {t.discard}
                     </Button>
                 </div>
             )}
@@ -176,10 +192,10 @@ export const MessageLine = memo(function MessageLine({
             <span className="text-dim">* </span>
             {layout === 'inline' && (
                 <>
-                    <span className={color}>{name}</span>{' '}
+                    <span className={cn('petal-content', color)}>{name}</span>{' '}
                 </>
             )}
-            {decodeMentions(m.content!.slice(4), label)}
+            <Content>{decodeMentions(m.content!.slice(4), label)}</Content>
         </span>
     );
     const toolbar = live && (
@@ -191,39 +207,39 @@ export const MessageLine = memo(function MessageLine({
         >
             {confirming ? (
                 <>
-                    <span className="text-err">delete?</span>
+                    <span className="text-err">{t.confirmDelete}</span>
                     <Button variant="danger" onClick={() => actions.remove(m)}>
-                        yes
+                        {t.yes}
                     </Button>
                     <Button variant="ghost" onClick={() => setConfirming(false)}>
-                        no
+                        {t.no}
                     </Button>
                 </>
             ) : (
                 <>
-                    <Tooltip content="reply">
-                        <IconButton label="Reply" onClick={() => actions.reply(m)}>
+                    <Tooltip content={t.reply}>
+                        <IconButton label={t.reply} onClick={() => actions.reply(m)}>
                             ↩
                         </IconButton>
                     </Tooltip>
                     {actions.thread && !m.threadId && (
-                        <Tooltip content="reply in thread">
-                            <IconButton label="Reply in thread" onClick={() => actions.thread?.(m)}>
+                        <Tooltip content={t.replyInThread}>
+                            <IconButton label={t.replyInThread} onClick={() => actions.thread?.(m)}>
                                 ↳
                             </IconButton>
                         </Tooltip>
                     )}
                     <Menu>
-                        <Tooltip content="react">
+                        <Tooltip content={t.react}>
                             <MenuTrigger asChild>
-                                <IconButton label="React">+</IconButton>
+                                <IconButton label={t.react}>+</IconButton>
                             </MenuTrigger>
                         </Tooltip>
                         <MenuGrid>
                             {QUICK_REACTIONS.map((emoji) => (
                                 <MenuGridItem
                                     key={emoji}
-                                    label={`React ${emoji}`}
+                                    label={t.reactWith(emoji)}
                                     onSelect={() => actions.react(m, emoji)}
                                 >
                                     {emoji}
@@ -232,16 +248,16 @@ export const MessageLine = memo(function MessageLine({
                         </MenuGrid>
                     </Menu>
                     {mine && !isAction && (
-                        <Tooltip content="edit">
-                            <IconButton label="Edit" onClick={() => actions.edit(m)}>
+                        <Tooltip content={strings.common.edit}>
+                            <IconButton label={strings.common.edit} onClick={() => actions.edit(m)}>
                                 ✎
                             </IconButton>
                         </Tooltip>
                     )}
                     {canDelete && (
-                        <Tooltip content="delete (shift-click to skip confirm)">
+                        <Tooltip content={t.deleteHint}>
                             <IconButton
-                                label="Delete"
+                                label={strings.common.delete}
                                 onClick={onDelete}
                                 className="hover:text-err"
                             >
@@ -280,7 +296,7 @@ export const MessageLine = memo(function MessageLine({
                     {action || (
                         <>
                             <span className="float-left mr-[1ch]">
-                                <span className={color} title={m.authorName}>
+                                <span className={cn('petal-content', color)} title={m.authorName}>
                                     {name}
                                 </span>
                                 <span className="text-dim">:</span>

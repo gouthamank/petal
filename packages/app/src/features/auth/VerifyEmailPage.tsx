@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { strings } from '@petal/strings';
 import { Button, Notice } from '@petal/ui';
 import { verifyEmailRoute } from '#app/router';
 import { configQuery } from '#app/lib/queries';
+import { rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
+
+const s = strings.auth;
 
 export function VerifyEmailPage() {
     const { auth, api, platform } = useServices();
@@ -22,41 +26,32 @@ export function VerifyEmailPage() {
 
     return (
         <AuthCard
-            title="check your inbox"
+            title={s.verify.title}
             subtitle={
-                email ? (
-                    <>
-                        we sent a verification link to <span className="text-fg">{email}</span>
-                    </>
-                ) : (
-                    'we sent you a verification link'
-                )
+                email
+                    ? rich(s.verify.sentTo, {
+                          email: <span className="petal-content text-fg">{email}</span>,
+                      })
+                    : s.verify.sentNoEmail
             }
             footer={
                 <Link to="/sign-in" className={linkClass}>
-                    ← back to sign in
+                    <span aria-hidden>← </span>
+                    {s.backToSignIn}
                 </Link>
             }
         >
-            <p className="text-dim">
-                if this email already has an account, the mail says so and links to sign in instead.
-            </p>
-            {platform.kind === 'desktop' && (
-                <Notice>
-                    the link opens in your browser. once verified, come back and sign in.
-                </Notice>
-            )}
-            {status === 'sent' && <Notice tone="success">sent. check your inbox again.</Notice>}
-            {status === 'error' && (
-                <Notice tone="error">could not send the email. try again shortly.</Notice>
-            )}
+            <p className="text-dim">{s.verify.existing}</p>
+            {platform.kind === 'desktop' && <Notice>{s.verify.desktop}</Notice>}
+            {status === 'sent' && <Notice tone="success">{s.verify.resent}</Notice>}
+            {status === 'error' && <Notice tone="error">{s.sendFailed}</Notice>}
             {email && (
                 <div>
                     <Button
                         onClick={() => void resend()}
                         disabled={status === 'sending' || !config}
                     >
-                        {status === 'sending' ? 'sending…' : 'resend email'}
+                        {status === 'sending' ? s.sending : s.verify.resend}
                     </Button>
                 </div>
             )}

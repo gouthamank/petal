@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from 'electron';
 import { join, resolve } from 'node:path';
+import { strings } from '@petal/strings';
 import { DEEP_LINK_SCHEME, IPC, type PrivacyPane, type TrayState } from '#desktop/shared';
 import { watchSystemIdle } from './idle';
 import { installPermissions, openPrivacySettings } from './permissions';
@@ -80,7 +81,7 @@ function createWindow(): void {
                     height: 780,
                     minWidth: 420,
                     minHeight: 400,
-                    title: 'Petal inspector',
+                    title: strings.desktop.inspectorTitle,
                     autoHideMenuBar: true,
                     backgroundColor: '#16141a',
                 },

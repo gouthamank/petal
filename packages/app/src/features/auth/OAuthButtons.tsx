@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { OAuthProvider } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Button, Notice } from '@petal/ui';
 import { configQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
 
-const labels: Record<OAuthProvider, string> = { github: 'github', google: 'google' };
+const s = strings.auth.oauth;
 
 export function OAuthButtons() {
     const { api, auth, platform } = useServices();
@@ -29,15 +30,15 @@ export function OAuthButtons() {
 
     return (
         <div className="flex flex-col gap-2">
-            <p className="text-center text-dim">── or ──</p>
+            <p className="text-center text-dim">── {s.or} ──</p>
             <div className="flex flex-wrap justify-center gap-[3ch]">
                 {config.providers.map((provider) => (
                     <Button key={provider} onClick={() => void start(provider)}>
-                        continue with {labels[provider]}
+                        {s.continueWith(s.providers[provider])}
                     </Button>
                 ))}
             </div>
-            {waiting && <Notice>finish signing in in your browser, then come back here.</Notice>}
+            {waiting && <Notice>{s.waiting}</Notice>}
         </div>
     );
 }

@@ -4,6 +4,7 @@
     "type": "module",
     "exports": {
         "./eslint": "./eslint.js",
+        "./eslint-strings": "./eslint-strings.js",
         "./tsconfig.base.json": "./tsconfig.base.json",
         "./tsconfig.react.json": "./tsconfig.react.json",
         "./tsconfig.node.json": "./tsconfig.node.json"

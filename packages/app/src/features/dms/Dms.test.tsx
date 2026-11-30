@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, vi } from 'vitest';
 import type { Dm, Message } from '@petal/protocol';
+import { list, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { incomingCalls } from '#app/lib/calls';
@@ -10,6 +11,15 @@ import { presence } from '#app/lib/presence';
 import { status } from '#app/lib/status';
 import { createServices } from '#app/lib/services';
 import { ada, fakeApi, fakeAuth, platform, sockets, type Routes } from '#app/test/fakes';
+import { hasText } from '#app/test/text';
+
+const s = strings.dms;
+const chat = strings.chat;
+const newFromJune = strings.alerts.newMessage.replace('{name}', 'June');
+const fill = (template: string, values: Record<string, string>) =>
+    template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
+const startLine = (text: string) => (_: string, el: Element | null) =>
+    el?.tagName === 'P' && el.textContent === `── ${text} ──`;
 
 vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
@@ -85,12 +95,12 @@ it('lists conversations with presence and unread state', async () => {
     setup('/');
     const nav = await screen.findByRole('navigation', { name: 'Navigation' });
     const row = await within(nav).findByRole('link', { name: /June/ });
-    expect(within(row).getByLabelText('offline')).toBeInTheDocument();
-    expect(within(row).getByLabelText('unread')).toBeInTheDocument();
+    expect(within(row).getByLabelText(s.status.offline)).toBeInTheDocument();
+    expect(within(row).getByLabelText(s.nav.unread)).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: /plot/ })).toBeInTheDocument();
 
     act(() => sockets.at(-1)!.fire('presence', { userId: 'u2', status: 'dnd', text: 'busy' }));
-    expect(await within(row).findByLabelText('dnd')).toBeInTheDocument();
+    expect(await within(row).findByLabelText(s.status.dnd)).toBeInTheDocument();
 });
 
 it('opens a 1:1 conversation with status, chat and dm-only commands', async () => {
@@ -98,7 +108,7 @@ it('opens a 1:1 conversation with status, chat and dm-only commands', async () =
     expect(await screen.findByRole('heading', { name: 'June' })).toBeInTheDocument();
     expect(await screen.findByText('hey ada')).toBeInTheDocument();
     expect(
-        screen.getByText('── this is the start of your conversation with June ──'),
+        screen.getByText(startLine(fill(chat.list.start.dm, { name: 'June' }))),
     ).toBeInTheDocument();
     act(() =>
         sockets.at(-1)!.fire('presence:snapshot', {
@@ -107,8 +117,8 @@ it('opens a 1:1 conversation with status, chat and dm-only commands', async () =
     );
     expect(await screen.findByText('gardening')).toBeInTheDocument();
 
-    const box = screen.getByRole('textbox', { name: 'Message June' });
-    expect(box).toHaveAttribute('placeholder', 'message @June');
+    const box = screen.getByRole('textbox', { name: chat.composer.messageLabel('June') });
+    expect(box).toHaveAttribute('placeholder', chat.composer.placeholder('@June'));
     const user = userEvent.setup();
     await user.type(box, '/');
     const commands = screen.getByRole('listbox');
@@ -121,7 +131,11 @@ it('moves a conversation up and flashes when a message arrives elsewhere', async
     setup('/dm/d2');
     await screen.findByRole('heading', { name: 'plot' });
     expect(
-        await screen.findByText('── this is the start of plot · with June, Bo ──'),
+        await screen.findByText(
+            startLine(
+                fill(chat.list.start.namedGroup, { group: 'plot', names: list(['June', 'Bo']) }),
+            ),
+        ),
     ).toBeInTheDocument();
     act(() =>
         sockets.at(-1)!.fire(
@@ -132,7 +146,7 @@ it('moves a conversation up and flashes when a message arrives elsewhere', async
             }),
         ),
     );
-    expect(await screen.findByText('new message from June')).toBeInTheDocument();
+    expect(await screen.findByText(hasText(newFromJune))).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Navigation' });
     const links = within(nav)
         .getAllByRole('link')
@@ -170,7 +184,7 @@ it('stays quiet in do not disturb', async () => {
         ),
     );
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText('new message from June')).not.toBeInTheDocument();
+    expect(screen.queryByText(hasText(newFromJune))).not.toBeInTheDocument();
 });
 
 it('rings for incoming calls and declines', async () => {
@@ -178,8 +192,8 @@ it('rings for incoming calls and declines', async () => {
     await screen.findByRole('navigation', { name: 'Navigation' });
     const socket = sockets.at(-1)!;
     act(() => socket.fire('call:ring', { channelId: 'd1', userId: 'u2', name: 'June' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'June is calling' });
-    await userEvent.setup().click(within(dialog).getByRole('button', { name: /decline/ }));
+    const dialog = await screen.findByRole('alertdialog', { name: s.incoming.label('June') });
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: s.incoming.decline }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(socket.emitted).toContainEqual(['call:decline', { channelId: 'd1' }]);
 
@@ -198,11 +212,11 @@ it('sets status from the user menu', async () => {
         text: null,
     });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Status and settings' }));
-    await user.click(await screen.findByRole('menuitem', { name: /do not disturb/ }));
+    await user.click(await screen.findByRole('button', { name: s.statusMenu.trigger }));
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(s.status.dnd) }));
     expect(socket.emitted).toContainEqual(['presence:set', { status: 'dnd' }]);
-    const trigger = screen.getByRole('button', { name: 'Status and settings' });
-    await waitFor(() => expect(within(trigger).getByText(/do not disturb/)).toBeInTheDocument());
+    const trigger = screen.getByRole('button', { name: s.statusMenu.trigger });
+    await waitFor(() => expect(within(trigger).getByText(s.status.dnd)).toBeInTheDocument());
 });
 
 it('starts a conversation from the new message dialog', async () => {
@@ -219,9 +233,9 @@ it('starts a conversation from the new message dialog', async () => {
         'GET /api/channels/d3/messages?limit=50': { messages: [], hasMore: false },
     });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'New message' }));
+    await user.click(await screen.findByRole('button', { name: s.nav.newMessage }));
     await user.click(await screen.findByRole('checkbox', { name: /Bo/ }));
-    await user.click(screen.getByRole('button', { name: /^\[?\s*message/ }));
+    await user.click(screen.getByRole('button', { name: s.newDm.message }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/dm/d3'));
     expect(await screen.findByRole('heading', { name: 'Bo' })).toBeInTheDocument();
 });

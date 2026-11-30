@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { strings } from '@petal/strings';
 import { createTestApp, linkIn, signUpVerified, type TestApp } from '#server-test/helpers';
 
 let t: TestApp;
@@ -19,7 +20,7 @@ describe('accounts', () => {
             payload: { email: 'bob@example.com', password: 'correct-horse', name: 'Bob' },
         });
         expect(t.mails).toHaveLength(1);
-        expect(t.mails[0]!.subject).toMatch(/verify/i);
+        expect(t.mails[0]!.subject).toBe(strings.email.verify.subject);
 
         const res = await t.app.http.inject({
             method: 'POST',
@@ -44,14 +45,14 @@ describe('accounts', () => {
         expect(Object.keys(taken.json()).sort()).toEqual(Object.keys(fresh.json()).sort());
         await expect
             .poll(() => t.mails.find((m) => m.to === 'ada@example.com')?.subject)
-            .toBe('You already have a Petal account');
+            .toBe(strings.email.existingAccount.subject);
 
         await signUp('Bob', 'bob@example.com');
         t.mails.length = 0;
         await signUp('Bob', 'bob@example.com');
         await expect
             .poll(() => t.mails.find((m) => m.to === 'bob@example.com')?.subject)
-            .toMatch(/verify/i);
+            .toBe(strings.email.verify.subject);
     });
 
     it('signs in after verification and serves /api/me over bearer auth', async () => {

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { strings } from '@petal/strings';
 import { Button, Field, Input, Notice } from '@petal/ui';
 import { signInRoute } from '#app/router';
 import { refreshMe } from '#app/lib/session';
@@ -7,10 +8,7 @@ import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
 import { OAuthButtons } from './OAuthButtons';
 
-const notices = {
-    'password-reset': 'password updated. sign in with your new password.',
-    'signed-out': 'you have been signed out.',
-};
+const s = strings.auth;
 
 export function SignInPage() {
     const services = useServices();
@@ -31,7 +29,7 @@ export function SignInPage() {
         setPending(false);
         if (error) {
             if (error.code === 'EMAIL_NOT_VERIFIED') setUnverified(true);
-            else setError(error.message ?? 'sign-in failed.');
+            else setError(error.message ?? s.signIn.failed);
             return;
         }
         await refreshMe(services);
@@ -40,36 +38,34 @@ export function SignInPage() {
 
     return (
         <AuthCard
-            title="sign in"
-            subtitle="welcome back"
+            title={s.signIn.title}
+            subtitle={s.signIn.subtitle}
             footer={
                 <>
-                    new to petal?{' '}
+                    {s.signIn.newHere}{' '}
                     <Link to="/sign-up" className={linkClass}>
-                        create an account
+                        {s.signIn.createAccount}
                     </Link>
                 </>
             }
         >
-            {search.notice && <Notice tone="success">{notices[search.notice]}</Notice>}
-            {search.error && !error && (
-                <Notice tone="error">sign-in with that provider failed.</Notice>
-            )}
+            {search.notice && <Notice tone="success">{s.signIn.notices[search.notice]}</Notice>}
+            {search.error && !error && <Notice tone="error">{s.signIn.providerFailed}</Notice>}
             {error && <Notice tone="error">{error}</Notice>}
             {unverified && (
                 <Notice tone="error">
-                    verify your email before signing in.{' '}
+                    {s.signIn.unverified}{' '}
                     <Link
                         to="/verify-email"
                         search={{ email }}
                         className="underline underline-offset-4"
                     >
-                        resend the link
+                        {s.signIn.resend}
                     </Link>
                 </Notice>
             )}
             <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field label="email">
+                <Field label={s.fields.email}>
                     <Input
                         type="email"
                         autoComplete="email"
@@ -78,7 +74,7 @@ export function SignInPage() {
                         onChange={(e) => setEmail(e.target.value)}
                     />
                 </Field>
-                <Field label="password">
+                <Field label={s.fields.password}>
                     <Input
                         type="password"
                         autoComplete="current-password"
@@ -89,10 +85,10 @@ export function SignInPage() {
                 </Field>
                 <div className="flex items-center justify-between">
                     <Link to="/forgot-password" className={linkClass}>
-                        forgot password?
+                        {s.signIn.forgot}
                     </Link>
                     <Button type="submit" variant="primary" disabled={pending}>
-                        {pending ? 'signing in…' : 'sign in'}
+                        {pending ? s.signIn.pending : s.signIn.submit}
                     </Button>
                 </div>
             </form>

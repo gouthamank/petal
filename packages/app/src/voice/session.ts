@@ -9,6 +9,7 @@ import {
     type MediaSource,
     type RemoteProducer,
 } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { createDenoisedStream, type DenoisedStream } from '#app/audio/denoiseAudio';
 import type { PetalSocket } from '#app/lib/socket';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
@@ -16,8 +17,8 @@ import { idleVoice, logSignal, patchVoice, voice } from './store';
 // Every Opus producer on a transport shares one payload type, so their fmtp params must match.
 const OPUS_OPTIONS = { opusStereo: false, opusDtx: true, opusFec: true };
 
-export const MIC_BLOCKED = 'microphone blocked, you can still listen';
-const MIC_UNAVAILABLE = 'microphone unavailable, you can still listen';
+export const MIC_BLOCKED = strings.voice.errors.micBlocked;
+const MIC_UNAVAILABLE = strings.voice.errors.micUnavailable;
 
 export const isDenied = (err: unknown) =>
     (err as { name?: string } | null)?.name === 'NotAllowedError';

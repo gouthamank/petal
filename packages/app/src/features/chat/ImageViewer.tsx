@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { strings } from '@petal/strings';
 import { Button, Dialog } from '@petal/ui';
 import { timelineQuery, type Scope } from '#app/lib/messages';
+import { Content } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { viewer, viewerScope } from '#app/lib/viewer';
 import { fileSize, time } from './format';
+
+const s = strings.chat.viewer;
 
 export function ImageViewer({
     scope,
@@ -72,7 +76,7 @@ export function ImageViewer({
         <Dialog
             open={!!image}
             onOpenChange={(o) => !o && viewer.set(null)}
-            title={shown?.name ?? 'image'}
+            title={shown ? <Content>{shown.name}</Content> : s.image}
             className="max-w-[min(92vw,1200px)]"
         >
             {shown && (
@@ -82,14 +86,16 @@ export function ImageViewer({
                             key={shown.id}
                             src={url}
                             alt={shown.name}
-                            className="max-h-[70vh] max-w-full animate-fade-in rounded-[4px] border border-line object-contain"
+                            className="petal-content max-h-[70vh] max-w-full animate-fade-in rounded-[4px] border border-line object-contain"
                         />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-[2ch] gap-y-1">
                         <span className="text-dim">
                             {shownIndex + 1} / {images.length} · {fileSize(shown.size)} ·{' '}
-                            {displayName(shown.message.authorId, shown.message.authorName)} ·{' '}
-                            {time(shown.message.createdAt)}
+                            <Content>
+                                {displayName(shown.message.authorId, shown.message.authorName)}
+                            </Content>{' '}
+                            · {time(shown.message.createdAt)}
                         </span>
                         <span className="ml-auto flex flex-wrap gap-[2ch]">
                             <Button
@@ -97,17 +103,21 @@ export function ImageViewer({
                                 onClick={() => go(-1)}
                                 disabled={images.length < 2}
                             >
-                                ← prev
+                                <span aria-hidden>←</span> {s.previous}
                             </Button>
                             <Button
                                 variant="ghost"
                                 onClick={() => go(1)}
                                 disabled={images.length < 2}
                             >
-                                next →
+                                {s.next} <span aria-hidden>→</span>
                             </Button>
-                            <Button onClick={openExternal}>o open</Button>
-                            <Button onClick={download}>d download</Button>
+                            <Button onClick={openExternal}>
+                                <span aria-hidden>o</span> {s.open}
+                            </Button>
+                            <Button onClick={download}>
+                                <span aria-hidden>d</span> {s.download}
+                            </Button>
                         </span>
                     </div>
                 </>

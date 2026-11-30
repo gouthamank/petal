@@ -1,11 +1,13 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { dmTitle, type Dm } from '@petal/protocol';
+import { list, strings } from '@petal/strings';
 import { Avatar, Button, cn, IconButton, nameColor, Tooltip } from '@petal/ui';
 import { dmMembers, dmsQuery } from '#app/lib/dms';
 import { sidePanel, toggleSidePanel } from '#app/lib/panels';
 import { usePresence } from '#app/lib/presence';
 import { useRealtime } from '#app/lib/realtime';
+import { Content } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import type { ChatTarget } from '#app/lib/target';
 import { joinVoice } from '#app/voice/controller';
@@ -20,14 +22,13 @@ import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { SlidePanel } from '#app/features/shell/SlidePanel';
 import { PresenceGlyph } from './PresenceGlyph';
 
+const s = strings.dms.page;
+
 function StatusText({ userId }: { userId: string }) {
     const p = usePresence(userId);
-    if (p.status === 'offline') return <span className="text-dim">offline</span>;
-    return (
-        <span className="min-w-0 truncate text-dim">
-            {p.text ?? (p.status === 'dnd' ? 'do not disturb' : p.status)}
-        </span>
-    );
+    if (p.status === 'offline' || !p.text)
+        return <span className="text-dim">{strings.dms.status[p.status]}</span>;
+    return <span className="petal-content min-w-0 truncate text-dim">{p.text}</span>;
 }
 
 function People({ dm }: { dm: Dm }) {
@@ -37,14 +38,14 @@ function People({ dm }: { dm: Dm }) {
         <ResizablePanel
             id="members"
             side="right"
-            label="People"
+            label={s.people}
             defaultWidth="28ch"
             min={180}
             max={420}
             className="border-l border-line"
             bodyClassName="overflow-y-auto py-2"
         >
-            <h3 className="px-[1ch] text-dim">── people {dm.participants.length}</h3>
+            <h3 className="px-[1ch] text-dim">── {s.peopleHeading(dm.participants.length)}</h3>
             {dm.participants.map((p) => (
                 <div
                     key={p.userId}
@@ -53,7 +54,7 @@ function People({ dm }: { dm: Dm }) {
                     <Avatar name={p.name} src={api.assetUrl(p.image)} size={16} />
                     <span
                         className={cn(
-                            'min-w-0 flex-1 truncate',
+                            'petal-content min-w-0 flex-1 truncate',
                             nameColor(p.userId, p.userId === me.id),
                         )}
                     >
@@ -81,10 +82,7 @@ export function DmPage() {
     const inspecting = inspectorOpen.use();
     const showPeople = sidePanel.use();
 
-    if (!dm)
-        return (
-            <div className="m-auto text-dim">this conversation is closed or does not exist.</div>
-        );
+    if (!dm) return <div className="m-auto text-dim">{s.closed}</div>;
 
     const title = dmTitle(dm, me.id);
     const other = dm.kind === 'dm' ? dm.participants.find((p) => p.userId !== me.id) : undefined;
@@ -108,11 +106,11 @@ export function DmPage() {
                     ) : (
                         <span className="font-bold text-accent">&amp;</span>
                     )}
-                    <h1 className="font-bold">{title}</h1>
+                    <h1 className="petal-content font-bold">{title}</h1>
                     {other ? (
                         <StatusText userId={other.userId} />
                     ) : (
-                        <span className="text-dim">{dm.participants.length} people</span>
+                        <span className="text-dim">{s.count(dm.participants.length)}</span>
                     )}
                     <div className="ml-auto flex items-baseline gap-[2ch]">
                         {!inCall && (
@@ -121,17 +119,17 @@ export function DmPage() {
                                 disabled={!socket || v.status === 'joining'}
                                 onClick={() => socket && void joinVoice(socket, dm.id, null)}
                             >
-                                {live ? '☏ join call' : '☏ call'}
+                                <span aria-hidden>☏</span> {live ? s.joinCall : s.call}
                             </Button>
                         )}
                         {dm.kind === 'group' && (
-                            <Tooltip content={showPeople ? 'hide people' : 'show people'}>
+                            <Tooltip content={showPeople ? s.hidePeople : s.showPeople}>
                                 <IconButton
-                                    label="Toggle people"
+                                    label={s.togglePeople}
                                     onClick={toggleSidePanel}
                                     className={cn(showPeople && 'text-fg')}
                                 >
-                                    people
+                                    {s.people}
                                 </IconButton>
                             </Tooltip>
                         )}
@@ -144,14 +142,16 @@ export function DmPage() {
                 )}
                 {!inCall && live && (
                     <div className="shrink-0 animate-fade-in border-b border-line px-[2ch] py-1 text-dim">
-                        <span className="text-ok">☏</span> call in progress ·{' '}
-                        {here
-                            .map(
-                                (p) =>
-                                    dm.participants.find((x) => x.userId === p.userId)?.name ??
-                                    'someone',
-                            )
-                            .join(', ')}
+                        <span className="text-ok">☏</span> {s.callInProgress} ·{' '}
+                        <Content>
+                            {list(
+                                here.map(
+                                    (p) =>
+                                        dm.participants.find((x) => x.userId === p.userId)?.name ??
+                                        s.someone,
+                                ),
+                            )}
+                        </Content>
                     </div>
                 )}
                 <div key={dm.id} className="flex min-h-0 flex-1 animate-view-in flex-col">

@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from 'react';
 import { useParams } from '@tanstack/react-router';
+import { strings } from '@petal/strings';
 import { DmNav } from '#app/features/dms/DmNav';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { usePortal } from '#app/features/shell/usePortal';
@@ -31,7 +32,7 @@ export function NavPane() {
             id="nav"
             side="left"
             as="nav"
-            label="Navigation"
+            label={strings.nav.label}
             defaultWidth="30ch"
             min={200}
             max={480}

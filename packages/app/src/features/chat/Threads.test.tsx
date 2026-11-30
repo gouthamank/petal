@@ -3,10 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { vi } from 'vitest';
 import type { Channel, Member, Message } from '@petal/protocol';
+import { plural, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
 import { ada, fakeApi, fakeAuth, platform, sockets } from '#app/test/fakes';
+
+const s = strings.chat;
 
 vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
@@ -80,17 +83,19 @@ function setup() {
 
 it('opens a thread from the reply summary and replies inside it', async () => {
     const router = setup();
-    const log = await screen.findByRole('log', { name: 'Messages in general' });
-    await userEvent.setup().click(within(log).getByRole('button', { name: /1 reply/ }));
+    const log = await screen.findByRole('log', { name: s.list.label('general') });
+    await userEvent
+        .setup()
+        .click(within(log).getByRole('button', { name: new RegExp(plural(1, s.replies)) }));
     await waitFor(() => expect(router.state.location.search).toEqual({ thread: root.id }));
 
-    const panel = await screen.findByRole('complementary', { name: 'Thread' });
+    const panel = await screen.findByRole('complementary', { name: s.thread.label });
     expect(await within(panel).findByText('tomatoes')).toBeInTheDocument();
     expect(within(panel).getByText('what should we plant?')).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.type(
-        within(panel).getByRole('textbox', { name: 'Reply in thread' }),
+        within(panel).getByRole('textbox', { name: s.composer.replyInThread }),
         'basil{Enter}',
     );
     await waitFor(() =>
@@ -105,7 +110,7 @@ it('opens a thread from the reply summary and replies inside it', async () => {
 
 it('routes live thread replies to the thread and updates the summary', async () => {
     setup();
-    const log = await screen.findByRole('log', { name: 'Messages in general' });
+    const log = await screen.findByRole('log', { name: s.list.label('general') });
     const socket = sockets.at(-1)!;
     act(() =>
         socket.fire('message:created', msg('01900000000005', 'peppers', { threadId: root.id })),
@@ -116,6 +121,8 @@ it('routes live thread replies to the thread and updates the summary', async () 
             thread: { ...root.thread!, replyCount: 2, participantIds: ['u1', 'olive'] },
         }),
     );
-    expect(await within(log).findByRole('button', { name: /2 replies/ })).toBeInTheDocument();
+    expect(
+        await within(log).findByRole('button', { name: new RegExp(plural(2, s.replies)) }),
+    ).toBeInTheDocument();
     expect(within(log).queryByText('peppers')).not.toBeInTheDocument();
 });

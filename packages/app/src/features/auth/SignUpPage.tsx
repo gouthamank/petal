@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { strings } from '@petal/strings';
 import { Button, Field, Input, Notice } from '@petal/ui';
 import { configQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
 import { OAuthButtons } from './OAuthButtons';
+
+const s = strings.auth;
 
 export function SignUpPage() {
     const { auth, api } = useServices();
@@ -30,7 +33,7 @@ export function SignUpPage() {
         });
         setPending(false);
         if (error) {
-            setError(error.message ?? 'could not create the account.');
+            setError(error.message ?? s.signUp.failed);
             return;
         }
         await navigate({ to: '/verify-email', search: { email } });
@@ -38,20 +41,20 @@ export function SignUpPage() {
 
     return (
         <AuthCard
-            title="create an account"
-            subtitle="it takes a few seconds"
+            title={s.signUp.title}
+            subtitle={s.signUp.subtitle}
             footer={
                 <>
-                    already have an account?{' '}
+                    {s.signUp.haveAccount}{' '}
                     <Link to="/sign-in" className={linkClass}>
-                        sign in
+                        {s.signUp.signIn}
                     </Link>
                 </>
             }
         >
             {error && <Notice tone="error">{error}</Notice>}
             <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field label="display name">
+                <Field label={s.fields.displayName}>
                     <Input
                         autoComplete="nickname"
                         required
@@ -60,7 +63,7 @@ export function SignUpPage() {
                         onChange={(e) => setName(e.target.value)}
                     />
                 </Field>
-                <Field label="email">
+                <Field label={s.fields.email}>
                     <Input
                         type="email"
                         autoComplete="email"
@@ -69,7 +72,7 @@ export function SignUpPage() {
                         onChange={(e) => setEmail(e.target.value)}
                     />
                 </Field>
-                <Field label="password" hint="at least 8 characters">
+                <Field label={s.fields.password} hint={s.fields.passwordHint}>
                     <Input
                         type="password"
                         autoComplete="new-password"
@@ -81,7 +84,7 @@ export function SignUpPage() {
                 </Field>
                 <div className="flex justify-end">
                     <Button type="submit" variant="primary" disabled={pending || !config}>
-                        {pending ? 'creating…' : 'create account'}
+                        {pending ? s.signUp.pending : s.signUp.submit}
                     </Button>
                 </div>
             </form>

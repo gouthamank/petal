@@ -1,9 +1,9 @@
-import { cloneElement, useId, type ReactElement } from 'react';
+import { cloneElement, useId, type ReactElement, type ReactNode } from 'react';
 
 export interface FieldProps {
-    label: string;
+    label: ReactNode;
     error?: string | null;
-    hint?: string;
+    hint?: ReactNode;
     children: ReactElement<{ id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }>;
 }
 

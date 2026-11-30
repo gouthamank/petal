@@ -2,10 +2,13 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { bearer, oneTimeToken } from 'better-auth/plugins';
 import type { OAuthProvider } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import type { Db } from './db';
 import { schema } from './db';
 import type { Env } from './env';
 import { actionMail, type Mailer } from './services/mailer';
+
+const mail = strings.email;
 
 export function enabledProviders(env: Env): OAuthProvider[] {
     const providers: OAuthProvider[] = [];
@@ -36,9 +39,9 @@ export function createAuth(env: Env, db: Db, mailer: Mailer) {
                 await mailer.send(
                     actionMail(
                         user.email,
-                        'You already have a Petal account',
-                        'Someone tried to create a Petal account with this email, but you already have one. If it was you, sign in instead; use "forgot password" on the sign-in page if you need a new password. If it was not you, you can ignore this email.',
-                        'Sign in',
+                        mail.existingAccount.subject,
+                        mail.existingAccount.intro,
+                        mail.existingAccount.action,
                         `${env.APP_URL}/sign-in`,
                     ),
                 );
@@ -47,9 +50,9 @@ export function createAuth(env: Env, db: Db, mailer: Mailer) {
                 await mailer.send(
                     actionMail(
                         user.email,
-                        'Reset your Petal password',
-                        'Someone asked to reset the password for your Petal account. If it was not you, ignore this email.',
-                        'Choose a new password',
+                        mail.reset.subject,
+                        mail.reset.intro,
+                        mail.reset.action,
                         url,
                     ),
                 );
@@ -62,9 +65,9 @@ export function createAuth(env: Env, db: Db, mailer: Mailer) {
                 await mailer.send(
                     actionMail(
                         user.email,
-                        'Verify your Petal email',
-                        `Welcome to Petal, ${user.name}.`,
-                        'Verify email',
+                        mail.verify.subject,
+                        mail.verify.intro(user.name),
+                        mail.verify.action,
                         url,
                     ),
                 );

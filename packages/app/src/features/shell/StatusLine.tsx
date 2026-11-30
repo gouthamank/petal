@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams, useRouterState } from '@tanstack/react-router';
 import { Avatar, cn } from '@petal/ui';
 import { dmTitle } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { dmsQuery } from '#app/lib/dms';
 import { prefs } from '#app/lib/prefs';
 import { serverQuery } from '#app/lib/queries';
+import { Content } from '#app/lib/rich';
 import { useRealtime } from '#app/lib/realtime';
 import { useServices } from '#app/lib/services';
 import { status } from '#app/lib/status';
@@ -13,6 +15,8 @@ import { updateReady } from '#app/lib/updates';
 import { StatusMenu } from '#app/features/dms/StatusMenu';
 import { isTyping } from './useShortcuts';
 import { useMe } from './useMe';
+
+const s = strings.shell;
 
 function useInsertMode() {
     const [insert, setInsert] = useState(() => isTyping(document.activeElement));
@@ -41,12 +45,14 @@ function Location() {
     if (dm) {
         return (
             <>
-                direct <span className="text-dim">›</span> {dm.kind === 'dm' ? '@' : '&'}
-                {dmTitle(dm, me.id)}
+                {s.location.direct} <span className="text-dim">›</span>{' '}
+                {dm.kind === 'dm' ? '@' : '&'}
+                <Content>{dmTitle(dm, me.id)}</Content>
             </>
         );
     }
-    if (!serverId) return <>{path.startsWith('/settings') ? 'settings' : 'home'}</>;
+    if (!serverId)
+        return <>{path.startsWith('/settings') ? s.location.settings : s.location.home}</>;
     const channel = detail?.channels.find((c) => c.id === channelId);
     return (
         <>
@@ -58,12 +64,12 @@ function Location() {
                     className="mr-[1ch] -translate-y-px align-middle"
                 />
             )}
-            {detail?.server.name ?? '…'}
+            {detail ? <Content>{detail.server.name}</Content> : '…'}
             {channel && (
                 <>
                     {' '}
                     <span className="text-dim">›</span> {channel.type === 'text' ? '#' : '♪ '}
-                    {channel.name}
+                    <Content>{channel.name}</Content>
                 </>
             )}
         </>
@@ -81,11 +87,11 @@ export function StatusLine() {
     return (
         <footer
             className="petal-statusline flex shrink-0 overflow-hidden border-t border-line whitespace-nowrap"
-            aria-label="Status"
+            aria-label={s.status.label}
         >
             {vim && (
                 <span className="bg-accent px-[1ch] font-bold text-accent-ink">
-                    {insert ? 'INSERT' : 'NORMAL'}
+                    <Content>{insert ? s.status.insert : s.status.normal}</Content>
                 </span>
             )}
             <span className="border-r border-line px-[1ch]">
@@ -100,7 +106,7 @@ export function StatusLine() {
                     message?.tone === 'success' && 'text-ok',
                 )}
             >
-                {message?.text ?? 'ready'}
+                {message?.text ?? s.status.ready}
             </span>
             {update && platform.updates && (
                 <button
@@ -108,19 +114,19 @@ export function StatusLine() {
                     onClick={() => platform.updates?.install()}
                     className="animate-fade-in border-l border-line px-[1ch] text-accent outline-none hover:bg-bg-2 focus-visible:bg-select"
                 >
-                    ↑ update {update} ready · restart
+                    <span aria-hidden>↑</span> {s.status.update(update)}
                 </button>
             )}
             {state !== 'online' && (
                 <span
                     role="status"
-                    aria-label="Connection"
+                    aria-label={s.status.connection}
                     className={cn(
                         'animate-fade-in border-l border-line px-[1ch]',
                         state === 'offline' ? 'text-warn' : 'text-dim',
                     )}
                 >
-                    ○ {state === 'offline' ? 'reconnecting…' : 'connecting…'}
+                    ○ {state === 'offline' ? s.status.reconnecting : s.status.connecting}
                 </span>
             )}
             <StatusMenu />

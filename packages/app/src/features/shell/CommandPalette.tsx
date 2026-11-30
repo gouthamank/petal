@@ -2,17 +2,25 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { dmTitle, type ServerDetail, type ServerSummary } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { cn, Dialog } from '@petal/ui';
 import { closeOverlay, openOverlay, overlay } from '#app/lib/overlays';
 import { dmsQuery } from '#app/lib/dms';
 import { serversQuery } from '#app/lib/queries';
+import { rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { useMe } from './useMe';
 
+const s = strings.shell.palette;
+const settingsTabs = ['profile', 'appearance', 'voice', 'notifications', 'keys'] as const;
+
 interface Entry {
     key: string;
+    glyph?: string;
     label: string;
     where: string;
+    userLabel?: boolean;
+    userWhere?: boolean;
     run(): void;
 }
 
@@ -42,83 +50,91 @@ export function CommandPalette() {
         const list: Entry[] = [
             {
                 key: 'home',
-                label: '~ home',
-                where: 'petal',
+                glyph: '~ ',
+                label: s.home,
+                where: s.where.petal,
                 run: go(() => void navigate({ to: '/' })),
             },
-            ...(
-                [
-                    ['profile', 'profile'],
-                    ['appearance', 'appearance and message layout'],
-                    ['voice', 'voice and video'],
-                    ['notifications', 'notifications'],
-                    ['keys', 'keys'],
-                ] as const
-            ).map(([tab, label]) => ({
+            ...settingsTabs.map((tab) => ({
                 key: `settings:${tab}`,
-                label: `⚙ ${label}`,
-                where: 'settings',
+                glyph: '⚙ ',
+                label: strings.settings.tabs[tab],
+                where: s.where.settings,
                 run: go(() => void navigate({ to: '/settings', search: { tab } })),
             })),
             ...(import.meta.env.DEV
                 ? [
                       {
                           key: 'debug',
-                          label: '⚑ ui debug',
-                          where: 'dev',
+                          glyph: '⚑ ',
+                          label: s.debug,
+                          where: s.where.dev,
                           run: go(() => void navigate({ to: '/debug' })),
                       },
                   ]
                 : []),
             {
                 key: 'create',
-                label: '+ create a server',
-                where: 'action',
+                glyph: '+ ',
+                label: s.createServer,
+                where: s.where.action,
                 run: () => openOverlay('create-server'),
             },
             {
                 key: 'join',
-                label: '+ join with an invite',
-                where: 'action',
+                glyph: '+ ',
+                label: s.joinServer,
+                where: s.where.action,
                 run: () => openOverlay('join-server'),
             },
             {
                 key: 'new-dm',
-                label: '+ new message',
-                where: 'action',
+                glyph: '+ ',
+                label: s.newMessage,
+                where: s.where.action,
                 run: () => openOverlay('new-dm'),
             },
         ];
         for (const dm of dms ?? []) {
             list.push({
                 key: `d:${dm.id}`,
-                label: `${dm.kind === 'dm' ? '@' : '&'}${dmTitle(dm, meId)}`,
-                where: 'direct',
+                glyph: dm.kind === 'dm' ? '@' : '&',
+                label: dmTitle(dm, meId),
+                where: s.where.direct,
+                userLabel: true,
                 run: go(
                     () => void navigate({ to: '/dm/$channelId', params: { channelId: dm.id } }),
                 ),
             });
         }
-        for (const s of (servers ?? []) as ServerSummary[]) {
+        for (const server of (servers ?? []) as ServerSummary[]) {
             list.push({
-                key: `s:${s.id}`,
-                label: s.name,
-                where: 'server',
+                key: `s:${server.id}`,
+                label: server.name,
+                where: s.where.server,
+                userLabel: true,
                 run: go(
-                    () => void navigate({ to: '/servers/$serverId', params: { serverId: s.id } }),
+                    () =>
+                        void navigate({
+                            to: '/servers/$serverId',
+                            params: { serverId: server.id },
+                        }),
                 ),
             });
-            const detail = queryClient.getQueryData<ServerDetail>(['server', s.id]);
+            const detail = queryClient.getQueryData<ServerDetail>(['server', server.id]);
             for (const c of detail?.channels ?? []) {
                 list.push({
                     key: `c:${c.id}`,
-                    label: `${c.type === 'text' ? '#' : '♪ '}${c.name}`,
-                    where: s.name,
+                    glyph: c.type === 'text' ? '#' : '♪ ',
+                    label: c.name,
+                    where: server.name,
+                    userLabel: true,
+                    userWhere: true,
                     run: go(
                         () =>
                             void navigate({
                                 to: '/servers/$serverId/$channelId',
-                                params: { serverId: s.id, channelId: c.id },
+                                params: { serverId: server.id, channelId: c.id },
                             }),
                     ),
                 });
@@ -129,12 +145,7 @@ export function CommandPalette() {
 
     const q = query.trim().toLowerCase();
     const matches = q
-        ? entries.filter((e) =>
-              `${e.label} ${e.where}`
-                  .toLowerCase()
-                  .replace(/[#♪~⚙+@&]/g, '')
-                  .includes(q),
-          )
+        ? entries.filter((e) => `${e.label} ${e.where}`.toLowerCase().includes(q))
         : entries;
     const current = Math.min(sel, Math.max(0, matches.length - 1));
 
@@ -155,25 +166,25 @@ export function CommandPalette() {
         <Dialog
             open={open}
             onOpenChange={(o) => !o && closeOverlay()}
-            title="jump to"
+            title={s.title}
             className="top-[30%]"
         >
             <div className="flex gap-[1ch] rounded-box border border-line px-[1ch] py-1 focus-within:border-accent">
                 <span className="font-bold text-accent">›</span>
                 <input
                     autoFocus
-                    aria-label="Jump to"
+                    aria-label={s.input}
                     value={query}
                     onChange={(e) => {
                         setQuery(e.target.value);
                         setSel(0);
                     }}
                     onKeyDown={onKey}
-                    placeholder="server, channel or setting"
+                    placeholder={s.placeholder}
                     className="flex-1 bg-transparent caret-accent outline-none placeholder:text-dim"
                 />
             </div>
-            <ul role="listbox" aria-label="Results" className="max-h-[40vh] overflow-y-auto">
+            <ul role="listbox" aria-label={s.results} className="max-h-[40vh] overflow-y-auto">
                 {matches.map((e, i) => (
                     <li
                         key={e.key}
@@ -187,13 +198,29 @@ export function CommandPalette() {
                         )}
                     >
                         <span className="w-[1ch] text-accent">{i === current ? '›' : ''}</span>
-                        <span className="truncate">{e.label}</span>
-                        <span className="ml-auto shrink-0 text-dim">{e.where}</span>
+                        <span className="truncate">
+                            {e.glyph && <span aria-hidden>{e.glyph}</span>}
+                            <span className={cn(e.userLabel && 'petal-content')}>{e.label}</span>
+                        </span>
+                        <span
+                            className={cn(
+                                'ml-auto shrink-0 text-dim',
+                                e.userWhere && 'petal-content',
+                            )}
+                        >
+                            {e.where}
+                        </span>
                     </li>
                 ))}
-                {!matches.length && <li className="px-[1ch] text-dim">no matches</li>}
+                {!matches.length && <li className="px-[1ch] text-dim">{s.empty}</li>}
             </ul>
-            <p className="text-dim">↑↓ choose · enter open · esc close</p>
+            <p className="text-dim">
+                {rich(s.help, {
+                    move: '↑↓',
+                    open: strings.common.keys.enter,
+                    close: strings.common.keys.esc,
+                })}
+            </p>
         </Dialog>
     );
 }

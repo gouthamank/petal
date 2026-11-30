@@ -35,6 +35,7 @@ import {
     MenuTrigger,
     nameColor,
 } from '@petal/ui';
+import { strings } from '@petal/strings';
 import { joinVoice } from '#app/voice/controller';
 import { participants, voice } from '#app/voice/store';
 import { useRealtime } from '#app/lib/realtime';
@@ -55,6 +56,8 @@ import { useServer } from '#app/features/servers/useServer';
 import { useMe } from '#app/features/shell/useMe';
 import { activeRowClass, rowClass, SectionHead } from './NavPane';
 import { ServerSwitcher } from './ServerSwitcher';
+
+const s = strings.nav;
 
 type DialogState =
     | { kind: 'invite' }
@@ -121,43 +124,53 @@ export function ServerNav() {
     const serverMenu = (
         <Menu>
             <MenuTrigger asChild>
-                <IconButton label="Server menu">⋯</IconButton>
+                <IconButton label={s.server.menu}>⋯</IconButton>
             </MenuTrigger>
             <MenuContent align="end">
-                <MenuItem icon="+" onSelect={() => setDialog({ kind: 'invite' })}>
-                    invite people
+                <MenuItem
+                    icon={<span aria-hidden>+</span>}
+                    onSelect={() => setDialog({ kind: 'invite' })}
+                >
+                    {s.server.invite}
                 </MenuItem>
-                <MenuItem icon="✎" onSelect={() => setDialog({ kind: 'profile' })}>
-                    edit server profile
+                <MenuItem
+                    icon={<span aria-hidden>✎</span>}
+                    onSelect={() => setDialog({ kind: 'profile' })}
+                >
+                    {s.server.profile}
                 </MenuItem>
                 {can(role, 'server:manage') && (
                     <MenuItem
-                        icon="⚙"
+                        icon={<span aria-hidden>⚙</span>}
                         onSelect={() => setDialog({ kind: 'settings', tab: 'general' })}
                     >
-                        server settings
+                        {s.server.settings}
                     </MenuItem>
                 )}
                 {manage && (
                     <MenuItem
-                        icon="#"
+                        icon={<span aria-hidden>#</span>}
                         onSelect={() => setDialog({ kind: 'create-channel', type: 'text' })}
                     >
-                        create channel
+                        {s.server.createChannel}
                     </MenuItem>
                 )}
                 <MenuSeparator />
                 {role === 'owner' ? (
                     <MenuItem
                         tone="danger"
-                        icon="✗"
+                        icon={<span aria-hidden>✗</span>}
                         onSelect={() => setDialog({ kind: 'settings', tab: 'danger' })}
                     >
-                        delete server
+                        {s.server.delete}
                     </MenuItem>
                 ) : (
-                    <MenuItem tone="danger" icon="←" onSelect={() => setDialog({ kind: 'leave' })}>
-                        leave server
+                    <MenuItem
+                        tone="danger"
+                        icon={<span aria-hidden>←</span>}
+                        onSelect={() => setDialog({ kind: 'leave' })}
+                    >
+                        {s.server.leave}
                     </MenuItem>
                 )}
             </MenuContent>
@@ -171,7 +184,7 @@ export function ServerNav() {
         void joinVoice(socket, channelId, server.id);
     };
 
-    const section = (type: ChannelType, label: string) => {
+    const section = (type: ChannelType) => {
         const list = channels.filter((c) => c.type === type);
         const items = list.map((channel) => (
             <ChannelRow
@@ -197,7 +210,7 @@ export function ServerNav() {
                             <VoiceParticipant
                                 key={p.userId}
                                 participant={p}
-                                name={member ? (member.nickname ?? member.name) : 'someone'}
+                                name={member ? (member.nickname ?? member.name) : null}
                                 image={member?.image ?? null}
                                 isMe={p.userId === me.id}
                             />
@@ -211,7 +224,7 @@ export function ServerNav() {
                     aside={
                         manage && (
                             <IconButton
-                                label={`Create ${type} channel`}
+                                label={s.server.createOfType[type]}
                                 onClick={() => setDialog({ kind: 'create-channel', type })}
                             >
                                 +
@@ -219,7 +232,7 @@ export function ServerNav() {
                         )
                     }
                 >
-                    {label}
+                    {s.server.sections[type]}
                 </SectionHead>
                 {manage ? (
                     <DndContext
@@ -244,8 +257,8 @@ export function ServerNav() {
     return (
         <>
             <ServerSwitcher aside={serverMenu} />
-            {section('text', 'text')}
-            {section('voice', 'voice')}
+            {section('text')}
+            {section('voice')}
 
             <InviteDialog
                 open={dialog?.kind === 'invite'}
@@ -305,7 +318,7 @@ function ChannelRow({
             style={{ transform: CSS.Translate.toString(transform), transition }}
             className={cn('relative', isDragging && 'z-10')}
             {...(sortable ? { ...attributes, ...listeners } : {})}
-            aria-roledescription={sortable ? 'sortable channel' : undefined}
+            aria-roledescription={sortable ? s.channel.sortable : undefined}
         >
             <Link
                 to="/servers/$serverId/$channelId"
@@ -321,20 +334,24 @@ function ChannelRow({
                     onOpen?.();
                 }}
             >
-                <span className="w-[1ch] text-accent">{channel.type === 'text' ? '#' : '♪'}</span>
-                <span className={cn('flex-1 truncate', unread && 'font-bold text-fg')}>
+                <span aria-hidden className="w-[1ch] text-accent">
+                    {channel.type === 'text' ? '#' : '♪'}
+                </span>
+                <span
+                    className={cn('petal-content flex-1 truncate', unread && 'font-bold text-fg')}
+                >
                     {channel.name}
                 </span>
                 {mentions > 0 ? (
                     <span
                         className="rounded-[3px] bg-accent px-[0.5ch] text-accent-ink"
-                        aria-label={`${mentions} unread mentions`}
+                        aria-label={s.activity.mentions(mentions)}
                     >
                         @{mentions}
                     </span>
                 ) : (
                     unread && (
-                        <span className="text-accent" aria-label="unread">
+                        <span className="text-accent" aria-label={s.activity.unread}>
                             •
                         </span>
                     )
@@ -343,7 +360,7 @@ function ChannelRow({
                     <span
                         role="button"
                         tabIndex={0}
-                        aria-label={`Edit ${channel.name}`}
+                        aria-label={s.channel.edit(channel.name)}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                             e.preventDefault();
@@ -375,7 +392,7 @@ function VoiceParticipant({
     isMe,
 }: {
     participant: Participant;
-    name: string;
+    name: string | null;
     image: string | null;
     isMe: boolean;
 }) {
@@ -388,12 +405,14 @@ function VoiceParticipant({
             className="group flex animate-slide-in items-center gap-[1ch] py-[calc(var(--row-pad)/2)] pr-[1ch] pl-[3ch] text-dim"
         >
             <Avatar
-                name={name}
+                name={name ?? s.channel.someone}
                 src={api.assetUrl(image)}
                 size={16}
                 className="ring-ok ring-offset-1 ring-offset-bg transition-shadow duration-200 group-data-[speaking]:ring-2"
             />
-            <span className={cn('truncate', nameColor(p.userId, isMe))}>{name}</span>
+            <span className={cn('truncate', name && 'petal-content', nameColor(p.userId, isMe))}>
+                {name ?? s.channel.someone}
+            </span>
             <span className="ml-auto text-err">{p.deafened ? '⊘d' : p.muted ? '⊘' : ''}</span>
             {p.camera && <span>▣</span>}
             {p.screen && <span>⧉</span>}

@@ -1,10 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { strings } from '@petal/strings';
 import { Button, Field, Input, Notice } from '@petal/ui';
 import { configQuery } from '#app/lib/queries';
+import { Content, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
+
+const s = strings.auth;
 
 export function ForgotPasswordPage() {
     const { auth, api } = useServices();
@@ -25,24 +29,23 @@ export function ForgotPasswordPage() {
 
     return (
         <AuthCard
-            title="reset your password"
-            subtitle="we'll email you a link to choose a new one"
+            title={s.forgot.title}
+            subtitle={s.forgot.subtitle}
             footer={
                 <Link to="/sign-in" className={linkClass}>
-                    ← back to sign in
+                    <span aria-hidden>← </span>
+                    {s.backToSignIn}
                 </Link>
             }
         >
             {status === 'sent' ? (
                 <Notice tone="success">
-                    if an account exists for {email}, a reset link is on its way.
+                    {rich(s.forgot.sent, { email: <Content>{email}</Content> })}
                 </Notice>
             ) : (
                 <form onSubmit={submit} className="flex flex-col gap-4">
-                    {status === 'error' && (
-                        <Notice tone="error">could not send the email. try again shortly.</Notice>
-                    )}
-                    <Field label="email">
+                    {status === 'error' && <Notice tone="error">{s.sendFailed}</Notice>}
+                    <Field label={s.fields.email}>
                         <Input
                             type="email"
                             autoComplete="email"
@@ -57,7 +60,7 @@ export function ForgotPasswordPage() {
                             variant="primary"
                             disabled={status === 'sending' || !config}
                         >
-                            {status === 'sending' ? 'sending…' : 'send reset link'}
+                            {status === 'sending' ? s.sending : s.forgot.submit}
                         </Button>
                     </div>
                 </form>

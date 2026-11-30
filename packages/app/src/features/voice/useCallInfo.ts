@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { dmTitle } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { dmsQuery } from '#app/lib/dms';
 import { membersQuery, serverQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
 import { voice } from '#app/voice/store';
 import { useMe } from '#app/features/shell/useMe';
+
+const s = strings.voice.call;
 
 export function useCallInfo() {
     const { api } = useServices();
@@ -18,15 +21,17 @@ export function useCallInfo() {
     );
     if (dm) {
         return {
-            title: `☏ ${dmTitle(dm, me.id)}`,
-            place: dm.kind === 'dm' ? 'direct call' : 'group call',
+            glyph: '☏',
+            title: dmTitle(dm, me.id),
+            place: { text: dm.kind === 'dm' ? s.direct : s.group, content: false },
             name: (id?: string) =>
                 dm.participants.find((p) => p.userId === id)?.name ?? id?.slice(0, 6) ?? '?',
         };
     }
     return {
-        title: `♪ ${detail?.channels.find((c) => c.id === v.channelId)?.name ?? 'voice'}`,
-        place: detail?.server.name ?? '',
+        glyph: '♪',
+        title: detail?.channels.find((c) => c.id === v.channelId)?.name ?? null,
+        place: { text: detail?.server.name ?? '', content: true },
         name: (id?: string) => {
             const m = members?.find((x) => x.userId === id);
             return m?.nickname ?? m?.name ?? id?.slice(0, 6) ?? '?';

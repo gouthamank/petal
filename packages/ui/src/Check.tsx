@@ -21,7 +21,10 @@ export function Check({
                 checked ? 'text-fg' : 'text-dim',
             )}
         >
-            <span className="tui-only text-accent">{checked ? '[x]' : '[ ]'}</span> {children}
+            <span aria-hidden className="tui-only text-accent">
+                {checked ? '[x]' : '[ ]'}
+            </span>{' '}
+            {children}
         </button>
     );
 }

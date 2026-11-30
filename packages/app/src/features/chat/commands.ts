@@ -1,10 +1,12 @@
 import { can, type Invite, type PublicConfig } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { addSystemLine, noteNudge } from '#app/lib/ephemeral';
 import { openOverlay } from '#app/lib/overlays';
 import type { Services } from '#app/lib/services';
 import type { PetalSocket } from '#app/lib/socket';
 import { flash } from '#app/lib/status';
 import type { ChatTarget } from '#app/lib/target';
+import { named } from '#app/lib/rich';
 
 export interface CommandContext {
     args: string;
@@ -22,63 +24,59 @@ export interface Command {
     run(ctx: CommandContext): Promise<void> | void;
 }
 
+const s = strings.chat.commands;
+
 export const commands: Command[] = [
     {
         name: '/me',
-        usage: '/me <action>',
-        hint: 'describe what you are doing',
+        ...s.me,
         run: ({ args, send }) => {
-            if (!args) return flash('usage: /me <action>', 'error');
+            if (!args) return flash(s.meUsage, 'error');
             send(`/me ${args}`);
         },
     },
     {
         name: '/shrug',
-        usage: '/shrug [text]',
-        hint: 'append ¯\\_(ツ)_/¯',
+        ...s.shrug,
         run: ({ args, send }) => send(`${args} ¯\\_(ツ)_/¯`.trim()),
     },
     {
         name: '/nudge',
-        usage: '/nudge',
-        hint: 'give everyone here a little shake',
+        ...s.nudge,
         run: async ({ socket, target, services }) => {
-            if (!socket) return flash('not connected', 'error');
+            if (!socket) return flash(strings.chat.notConnected, 'error');
             const res = await socket.emitWithAck('nudge', { channelId: target.channelId });
-            if (!res.ok) return flash(res.error.message.toLowerCase(), 'error');
-            addSystemLine(target.channelId, 'you sent a nudge');
+            if (!res.ok) return flash(res.error.message, 'error');
+            addSystemLine(target.channelId, strings.chat.system.youNudged);
             noteNudge(target.channelId);
             services.platform.shakeWindow?.();
         },
     },
     {
         name: '/nick',
-        usage: '/nick [name]',
-        hint: 'set or clear your nickname in this server',
+        ...s.nick,
         serverOnly: true,
         run: async ({ args, target, services }) => {
             await services.api.patch(`/api/servers/${target.serverId}/members/me`, {
                 nickname: args,
             });
-            flash(args ? `nickname set to ${args}` : 'nickname cleared', 'success');
+            flash(args ? named(s.nickSet, { name: args }) : s.nickCleared, 'success');
         },
     },
     {
         name: '/topic',
-        usage: '/topic [text]',
-        hint: 'set the channel topic (admins)',
+        ...s.topic,
         serverOnly: true,
         run: async ({ args, target, services }) => {
             if (!target.role || !can(target.role, 'channel:manage'))
-                return flash('only admins can change the topic', 'error');
+                return flash(s.topicAdminsOnly, 'error');
             await services.api.patch(`/api/channels/${target.channelId}`, { topic: args || null });
-            flash(args ? 'topic updated' : 'topic cleared', 'success');
+            flash(args ? s.topicUpdated : s.topicCleared, 'success');
         },
     },
     {
         name: '/invite',
-        usage: '/invite',
-        hint: 'copy an invite link (1 day)',
+        ...s.invite,
         serverOnly: true,
         run: async ({ target, services }) => {
             const [invite, config] = await Promise.all([
@@ -86,13 +84,12 @@ export const commands: Command[] = [
                 services.api.get<PublicConfig>('/api/config'),
             ]);
             await navigator.clipboard.writeText(`${config.appUrl}/invite/${invite.code}`);
-            flash('invite link copied · expires in 1 day', 'success');
+            flash(s.inviteCopied, 'success');
         },
     },
     {
         name: '/keys',
-        usage: '/keys',
-        hint: 'show keyboard shortcuts',
+        ...s.keys,
         run: () => openOverlay('keys'),
     },
 ];

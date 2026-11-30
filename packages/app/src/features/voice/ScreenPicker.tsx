@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { strings } from '@petal/strings';
 import { Button, Check, cn, Dialog, DialogFooter, Notice, Tabs } from '@petal/ui';
 import { createStore } from '#app/lib/store';
 import { useServices } from '#app/lib/services';
@@ -8,6 +9,8 @@ interface Pending {
     request: ScreenPickRequest;
     resolve(pick: ScreenPick | null): void;
 }
+
+const s = strings.voice.picker;
 
 const pending = createStore<Pending | null>(null);
 
@@ -32,7 +35,7 @@ export function ScreenPicker() {
 
     useEffect(() => {
         if (!current) return;
-        const first = current.request.sources.find((s) => s.kind === 'screen');
+        const first = current.request.sources.find((x) => x.kind === 'screen');
         setKind(first ? 'screen' : 'window');
         setSelected(first?.id ?? current.request.sources[0]?.id ?? null);
         setAudio(false);
@@ -43,26 +46,25 @@ export function ScreenPicker() {
         pending.set(null);
     };
 
-    const sources = current?.request.sources.filter((s) => s.kind === kind) ?? [];
+    const sources = current?.request.sources.filter((x) => x.kind === kind) ?? [];
     const blocked = current && ['denied', 'restricted'].includes(current.request.permission);
 
     return (
         <Dialog
             open={!!current}
             onOpenChange={(open) => !open && finish(null)}
-            title="share your screen"
+            title={s.title}
             className="max-w-[96ch]"
         >
             {blocked && (
                 <Notice tone="error">
-                    petal needs screen recording permission. allow it in system settings, then
-                    restart petal.{' '}
+                    {s.blocked}{' '}
                     {platform.openPrivacySettings && (
                         <Button
                             variant="ghost"
                             onClick={() => platform.openPrivacySettings?.('screen')}
                         >
-                            open settings
+                            {s.openSettings}
                         </Button>
                     )}
                 </Notice>
@@ -71,63 +73,65 @@ export function ScreenPicker() {
                 value={kind}
                 onChange={(k) => {
                     setKind(k);
-                    setSelected(current?.request.sources.find((s) => s.kind === k)?.id ?? null);
+                    setSelected(current?.request.sources.find((x) => x.kind === k)?.id ?? null);
                 }}
                 tabs={[
-                    { value: 'screen', label: 'screens' },
-                    { value: 'window', label: 'windows' },
+                    { value: 'screen', label: s.screens },
+                    { value: 'window', label: s.windows },
                 ]}
             />
             <div
                 role="listbox"
-                aria-label={kind === 'screen' ? 'Screens' : 'Windows'}
+                aria-label={kind === 'screen' ? s.screens : s.windows}
                 className="grid grid-cols-[repeat(auto-fill,minmax(24ch,1fr))] gap-[2ch]"
             >
-                {sources.map((s) => (
+                {sources.map((source) => (
                     <button
-                        key={s.id}
+                        key={source.id}
                         type="button"
                         role="option"
-                        aria-selected={s.id === selected}
-                        onClick={() => setSelected(s.id)}
-                        onDoubleClick={() => finish({ sourceId: s.id, audio })}
+                        aria-selected={source.id === selected}
+                        onClick={() => setSelected(source.id)}
+                        onDoubleClick={() => finish({ sourceId: source.id, audio })}
                         className={cn(
                             'flex flex-col gap-1 rounded-box border p-1 text-left outline-none',
-                            s.id === selected
+                            source.id === selected
                                 ? 'border-accent'
                                 : 'border-line hover:border-dim focus-visible:border-accent',
                         )}
                     >
                         <img
-                            src={s.thumbnail}
+                            src={source.thumbnail}
                             alt=""
                             className="aspect-video w-full rounded-[3px] bg-bg-3 object-contain"
                         />
                         <span className="flex min-w-0 items-center gap-[1ch]">
-                            {s.icon && <img src={s.icon} alt="" className="size-4 shrink-0" />}
-                            <span className="truncate">{s.name}</span>
+                            {source.icon && (
+                                <img src={source.icon} alt="" className="size-4 shrink-0" />
+                            )}
+                            <span className="petal-content truncate">{source.name}</span>
                         </span>
                     </button>
                 ))}
-                {!sources.length && <p className="text-dim">nothing to share here.</p>}
+                {!sources.length && <p className="text-dim">{s.empty}</p>}
             </div>
             <DialogFooter>
                 {current?.request.audio && (
                     <span className="mr-auto">
                         <Check checked={audio} onChange={setAudio}>
-                            share system audio
+                            {s.systemAudio}
                         </Check>
                     </span>
                 )}
                 <Button variant="ghost" onClick={() => finish(null)}>
-                    cancel
+                    {strings.common.cancel}
                 </Button>
                 <Button
                     variant="primary"
                     disabled={!selected}
                     onClick={() => selected && finish({ sourceId: selected, audio })}
                 >
-                    share
+                    {s.share}
                 </Button>
             </DialogFooter>
         </Dialog>

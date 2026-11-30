@@ -1,4 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test';
+import { strings } from '@petal/strings';
+
+const a = strings.auth;
 
 const MAILPIT = 'http://localhost:8025/api/v1';
 
@@ -32,14 +35,15 @@ export async function signUp(browser: Browser, name: string): Promise<Person> {
     const page = await context.newPage();
     const email = `${name.toLowerCase()}-${Date.now()}@e2e.test`;
     await page.goto('/sign-up');
-    await page.getByLabel('display name').fill(name);
-    await page.getByLabel('email').fill(email);
-    await page.getByLabel('password').fill('correct-horse');
-    await page.getByRole('button', { name: /create account/ }).click();
-    await expect(page.getByText('check your inbox')).toBeVisible();
+    await page.getByLabel(a.fields.displayName).fill(name);
+    await page.getByLabel(a.fields.email).fill(email);
+    await page.getByLabel(a.fields.password).fill('correct-horse');
+    await page.getByRole('button', { name: a.signUp.submit }).click();
+    await expect(page.getByText(a.verify.title)).toBeVisible();
     await page.goto(await verificationLink(email));
-    await expect(page.getByRole('heading', { name: 'home' })).toBeAttached();
+    await expect(page.getByRole('heading', { name: strings.home.title })).toBeAttached();
     return { page, name };
 }
 
-export const status = (page: Page) => page.getByRole('contentinfo', { name: 'Status' });
+export const status = (page: Page) =>
+    page.getByRole('contentinfo', { name: strings.shell.status.label });

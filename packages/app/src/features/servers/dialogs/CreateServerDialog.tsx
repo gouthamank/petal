@@ -1,20 +1,19 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { parseInviteCode, type ServerSummary } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Button, cn, Dialog, DialogFooter, Field, Input, Notice } from '@petal/ui';
 import { upsertBy } from '#app/lib/channels';
 import { errorMessage } from '#app/lib/errors';
 import { keys } from '#app/lib/queries';
+import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 
 export type CreateStep = 'choose' | 'create' | 'join';
 
-const titles: Record<CreateStep, string> = {
-    choose: 'add a server',
-    create: 'create a server',
-    join: 'join a server',
-};
+const s = strings.servers.createServer;
+const c = strings.common;
 
 export function CreateServerDialog({
     open,
@@ -42,12 +41,12 @@ export function CreateServerDialog({
         }
     }, [open, initialStep]);
 
-    const done = async (server: ServerSummary, verb: string) => {
+    const done = async (server: ServerSummary, message: string) => {
         queryClient.setQueryData<ServerSummary[]>(keys.servers, (list) =>
             list ? upsertBy(list, server, (s) => s.id) : [server],
         );
         onOpenChange(false);
-        flash(`${verb} ${server.name}`, 'success');
+        flash(named(message, { name: server.name }), 'success');
         await navigate({ to: '/servers/$serverId', params: { serverId: server.id } });
     };
 
@@ -59,12 +58,12 @@ export function CreateServerDialog({
             if (step === 'create') {
                 await done(
                     await api.post<ServerSummary>('/api/servers', { name: value }),
-                    'created',
+                    s.created,
                 );
             } else {
                 const code = parseInviteCode(value);
-                if (!code) throw new Error('that does not look like an invite link.');
-                await done(await api.post<ServerSummary>(`/api/invites/${code}/accept`), 'joined');
+                if (!code) throw new Error(s.notInvite);
+                await done(await api.post<ServerSummary>(`/api/invites/${code}/accept`), s.joined);
             }
         } catch (err) {
             setError(errorMessage(err));
@@ -73,17 +72,24 @@ export function CreateServerDialog({
         }
     };
 
-    const options: Array<{ step: CreateStep; label: string; hint: string }> = [
-        { step: 'create', label: 'create my own', hint: 'starts with #general and ♪ Lounge' },
-        { step: 'join', label: 'join with an invite', hint: 'paste a link someone shared' },
+    const options: Array<{ step: CreateStep; label: string; hint: ReactNode }> = [
+        {
+            step: 'create',
+            label: s.create,
+            hint: rich(s.createHint, {
+                text: <Content>#general</Content>,
+                voice: <Content>♪ Lounge</Content>,
+            }),
+        },
+        { step: 'join', label: s.join, hint: s.joinHint },
     ];
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange} title={titles[step]}>
+        <Dialog open={open} onOpenChange={onOpenChange} title={s.titles[step]}>
             {step === 'choose' ? (
                 <ul
                     role="listbox"
-                    aria-label="Add a server"
+                    aria-label={s.options}
                     tabIndex={0}
                     autoFocus
                     className="outline-none"
@@ -109,7 +115,9 @@ export function CreateServerDialog({
                                 i === pick && 'bg-select',
                             )}
                         >
-                            <span className="w-[1ch] text-accent">{i === pick ? '›' : ''}</span>
+                            <span aria-hidden className="w-[1ch] text-accent">
+                                {i === pick ? '›' : ''}
+                            </span>
                             <span>{o.label}</span>
                             <span className="ml-auto text-dim">{o.hint}</span>
                         </li>
@@ -119,20 +127,23 @@ export function CreateServerDialog({
                 <form onSubmit={submit} className="flex flex-col gap-4">
                     {error && <Notice tone="error">{error}</Notice>}
                     {step === 'create' ? (
-                        <Field label="server name">
+                        <Field label={s.name}>
                             <Input
                                 autoFocus
                                 required
                                 maxLength={48}
                                 value={value}
                                 onChange={(e) => setValue(e.target.value)}
-                                placeholder="weekend club"
+                                placeholder={s.namePlaceholder}
                             />
                         </Field>
                     ) : (
                         <Field
-                            label="invite link"
-                            hint="e.g. https://petal.app/invite/aBc12345 or aBc12345"
+                            label={s.inviteLink}
+                            hint={rich(s.inviteHint, {
+                                link: <Content>https://petal.app/invite/aBc12345</Content>,
+                                code: <Content>aBc12345</Content>,
+                            })}
                         >
                             <Input
                                 autoFocus
@@ -145,11 +156,12 @@ export function CreateServerDialog({
                     <DialogFooter>
                         {initialStep === 'choose' && (
                             <Button variant="ghost" onClick={() => setStep('choose')}>
-                                ← back
+                                <span aria-hidden>← </span>
+                                {c.back}
                             </Button>
                         )}
                         <Button type="submit" variant="primary" disabled={busy || !value.trim()}>
-                            {step === 'create' ? 'create' : 'join'}
+                            {step === 'create' ? c.create : s.submitJoin}
                         </Button>
                     </DialogFooter>
                 </form>

@@ -1,10 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Member } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Button, Dialog, DialogFooter, Field, Input, Notice } from '@petal/ui';
 import { upsertBy } from '#app/lib/channels';
 import { errorMessage } from '#app/lib/errors';
 import { keys } from '#app/lib/queries';
+import { Content, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
+
+const s = strings.servers.nickname;
 
 export function NicknameDialog({
     open,
@@ -59,16 +63,18 @@ export function NicknameDialog({
         <Dialog
             open={open}
             onOpenChange={onOpenChange}
-            title={self ? 'server profile' : `nickname for ${member.name}`}
-            description={
-                self ? 'your nickname is only shown in this server.' : 'only shown in this server.'
+            title={
+                self ? s.titleSelf : rich(s.titleOther, { name: <Content>{member.name}</Content> })
             }
+            description={self ? s.descriptionSelf : s.descriptionOther}
         >
             <form onSubmit={submit} className="flex flex-col gap-4">
                 {error && <Notice tone="error">{error}</Notice>}
                 <Field
-                    label="nickname"
-                    hint={`leave empty to show ${self ? 'your' : 'their'} name, ${member.name}`}
+                    label={s.label}
+                    hint={rich(self ? s.hintSelf : s.hintOther, {
+                        name: <Content>{member.name}</Content>,
+                    })}
                 >
                     <Input
                         autoFocus
@@ -81,7 +87,7 @@ export function NicknameDialog({
                 <DialogFooter>
                     {member.nickname && (
                         <Button variant="ghost" disabled={busy} onClick={() => void save('')}>
-                            reset
+                            {s.reset}
                         </Button>
                     )}
                     <Button
@@ -89,7 +95,7 @@ export function NicknameDialog({
                         variant="primary"
                         disabled={busy || nickname.trim() === (member.nickname ?? '')}
                     >
-                        save
+                        {strings.common.save}
                     </Button>
                 </DialogFooter>
             </form>

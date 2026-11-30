@@ -1,9 +1,13 @@
 import { useEffect } from 'react';
 import { useRouter } from '@tanstack/react-router';
+import { strings } from '@petal/strings';
 import { Button } from '@petal/ui';
 import { incomingCalls, RING_TIMEOUT_MS, stopRinging, type IncomingCall } from '#app/lib/calls';
 import { useRealtime } from '#app/lib/realtime';
+import { rich } from '#app/lib/rich';
 import { joinVoice } from '#app/voice/controller';
+
+const s = strings.dms.incoming;
 
 function Ringing({ call }: { call: IncomingCall }) {
     const { socket } = useRealtime();
@@ -31,23 +35,26 @@ function Ringing({ call }: { call: IncomingCall }) {
     return (
         <div
             role="alertdialog"
-            aria-label={`${call.name} is calling`}
+            aria-label={s.label(call.name)}
             className="pointer-events-auto relative w-[40ch] animate-rise rounded-box border border-accent bg-bg px-[2ch] pt-3 pb-2"
         >
             <span className="absolute -top-[0.8em] left-[1ch] bg-bg px-[0.5ch] font-bold text-accent">
-                incoming call
+                {s.title}
             </span>
             <p>
                 <span className="animate-blink text-accent">☏</span>{' '}
-                <span className="font-bold">{call.name}</span>{' '}
-                <span className="text-dim">is calling…</span>
+                <span className="text-dim">
+                    {rich(s.calling, {
+                        name: <span className="petal-content font-bold text-fg">{call.name}</span>,
+                    })}
+                </span>
             </p>
             <div className="mt-2 flex justify-end gap-[2ch]">
                 <Button variant="danger" onClick={decline}>
-                    decline
+                    {s.decline}
                 </Button>
                 <Button variant="primary" onClick={accept} autoFocus>
-                    accept
+                    {s.accept}
                 </Button>
             </div>
         </div>

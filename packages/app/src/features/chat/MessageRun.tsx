@@ -23,7 +23,7 @@ export function MessageRun({ messages, layout, ...line }: RunProps) {
     const name = line.displayName(first.authorId, first.authorName);
     const color = nameColor(first.authorId ?? first.authorName, mine);
     const author = (
-        <b className={cn('font-bold', color)} title={first.authorName}>
+        <b className={cn('petal-content font-bold', color)} title={first.authorName}>
             {name}
         </b>
     );

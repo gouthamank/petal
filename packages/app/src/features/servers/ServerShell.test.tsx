@@ -3,11 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, vi } from 'vitest';
 import type { Channel, Member, MemberRole, ServerDetail } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
 import { ada, fakeApi, fakeAuth, platform, sockets } from '#app/test/fakes';
+import { hasText } from '#app/test/text';
 
 vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
@@ -67,37 +69,49 @@ it('opens the first text channel with channels and members', async () => {
     expect(screen.getByText('say hi')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Lounge/ })).toBeInTheDocument();
     expect(await screen.findByText('Olive')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create text channel' })).not.toBeInTheDocument();
+    expect(
+        screen.queryByRole('button', { name: strings.nav.server.createOfType.text }),
+    ).not.toBeInTheDocument();
 });
 
 it('shows the active server in the switcher and switches from its menu', async () => {
     const router = setup('member');
     await screen.findByRole('heading', { name: 'general' });
-    const switcher = screen.getByRole('button', { name: 'Switch server, current: Garden' });
+    const switcher = screen.getByRole('button', { name: strings.nav.switcher.label('Garden') });
     expect(screen.queryByText(/── Garden/)).not.toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(switcher);
     expect(await screen.findByRole('menuitem', { name: /Garden/ })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: /add server/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('menuitem', { name: /home/ }));
+    expect(
+        screen.getByRole('menuitem', { name: strings.nav.switcher.addServer }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: strings.nav.home }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(
-        await screen.findByRole('button', { name: 'Switch server, current: home' }),
+        await screen.findByRole('button', { name: strings.nav.switcher.label(strings.nav.home) }),
     ).toBeInTheDocument();
 });
 
 it('toggles the member list from the header and shows the count', async () => {
     setup('member');
     await screen.findByRole('heading', { name: 'general' });
-    const toggle = await screen.findByRole('button', { name: 'Toggle member list' });
-    await waitFor(() => expect(toggle).toHaveTextContent('members 2'));
-    expect(screen.getByRole('complementary', { name: 'Members' })).toBeInTheDocument();
+    const toggle = await screen.findByRole('button', {
+        name: strings.servers.channel.toggleMembers,
+    });
+    await waitFor(() => expect(toggle).toHaveTextContent(`${strings.servers.channel.members} 2`));
+    expect(
+        screen.getByRole('complementary', { name: strings.servers.members.title }),
+    ).toBeInTheDocument();
     await userEvent.setup().click(toggle);
-    expect(screen.queryByRole('complementary', { name: 'Members' })).not.toBeInTheDocument();
+    expect(
+        screen.queryByRole('complementary', { name: strings.servers.members.title }),
+    ).not.toBeInTheDocument();
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await userEvent.setup().click(toggle);
-    expect(screen.getByRole('complementary', { name: 'Members' })).toBeInTheDocument();
+    expect(
+        screen.getByRole('complementary', { name: strings.servers.members.title }),
+    ).toBeInTheDocument();
 });
 
 it('shows the connection in the status line only while it is down', async () => {
@@ -105,16 +119,24 @@ it('shows the connection in the status line only while it is down', async () => 
     await screen.findByRole('heading', { name: 'general' });
     const socket = sockets.at(-1)!;
     act(() => socket.fire('hello', { serverVersion: 'test' }));
-    expect(screen.queryByRole('status', { name: 'Connection' })).not.toBeInTheDocument();
+    expect(
+        screen.queryByRole('status', { name: strings.shell.status.connection }),
+    ).not.toBeInTheDocument();
     act(() => socket.fire('disconnect'));
-    expect(screen.getByRole('status', { name: 'Connection' })).toHaveTextContent('reconnecting');
+    expect(screen.getByRole('status', { name: strings.shell.status.connection })).toHaveTextContent(
+        strings.shell.status.reconnecting,
+    );
     act(() => socket.fire('hello', { serverVersion: 'test' }));
-    expect(screen.queryByRole('status', { name: 'Connection' })).not.toBeInTheDocument();
+    expect(
+        screen.queryByRole('status', { name: strings.shell.status.connection }),
+    ).not.toBeInTheDocument();
 });
 
 it('shows channel management to admins', async () => {
     setup('admin');
-    expect(await screen.findByRole('button', { name: 'Create text channel' })).toBeInTheDocument();
+    expect(
+        await screen.findByRole('button', { name: strings.nav.server.createOfType.text }),
+    ).toBeInTheDocument();
 });
 
 it('applies realtime channel and member events to the cache', async () => {
@@ -135,8 +157,12 @@ it('applies realtime channel and member events to the cache', async () => {
     act(() =>
         socket.fire('member:upserted', { serverId: 's1', member: member('u1', 'Ada', 'admin') }),
     );
-    expect(await screen.findByRole('button', { name: 'Create text channel' })).toBeInTheDocument();
-    const admins = screen.getByText(/admins/).closest('section')!;
+    expect(
+        await screen.findByRole('button', { name: strings.nav.server.createOfType.text }),
+    ).toBeInTheDocument();
+    const admins = screen
+        .getByText(new RegExp(strings.servers.members.groups.admin))
+        .closest('section')!;
     expect(within(admins).getByText('Ada')).toBeInTheDocument();
 });
 
@@ -145,7 +171,11 @@ it('leaves the server view when the user is removed', async () => {
     await screen.findByRole('heading', { name: 'general' });
     act(() => sockets.at(-1)!.fire('server:removed', { serverId: 's1', reason: 'kicked' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
-    expect(await screen.findByText('you were removed from Garden')).toBeInTheDocument();
+    expect(
+        await screen.findByText(
+            hasText(strings.alerts.removed.kicked.replace('{server}', 'Garden')),
+        ),
+    ).toBeInTheDocument();
 });
 
 it('shows nicknames with the real name as a hint', async () => {
@@ -169,7 +199,10 @@ describe('keyboard', () => {
         await screen.findByRole('heading', { name: 'general' });
         const user = userEvent.setup();
         await user.keyboard('{Control>}k{/Control}');
-        await user.type(await screen.findByRole('textbox', { name: 'Jump to' }), 'lounge{Enter}');
+        await user.type(
+            await screen.findByRole('textbox', { name: strings.shell.palette.input }),
+            'lounge{Enter}',
+        );
         await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
     });
 
@@ -184,7 +217,7 @@ describe('keyboard', () => {
         updatePrefs({ vimKeys: true });
         const router = setup('member');
         await screen.findByRole('heading', { name: 'general' });
-        expect(screen.getByText('NORMAL')).toBeInTheDocument();
+        expect(screen.getByText(strings.shell.status.normal)).toBeInTheDocument();
         await userEvent.setup().keyboard('j');
         await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
     });

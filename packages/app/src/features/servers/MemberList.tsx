@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { can, outranks, type Member, type MemberRole } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import {
     Avatar,
     cn,
@@ -25,11 +26,9 @@ import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { NicknameDialog } from './dialogs/NicknameDialog';
 import { useServer } from './useServer';
 
-const groups: Array<{ role: MemberRole; label: string }> = [
-    { role: 'owner', label: 'owner' },
-    { role: 'admin', label: 'admins' },
-    { role: 'member', label: 'members' },
-];
+const s = strings.servers.members;
+
+const groups: MemberRole[] = ['owner', 'admin', 'member'];
 
 export function MemberList() {
     const services = useServices();
@@ -55,7 +54,7 @@ export function MemberList() {
         if (can(role, 'member:nickname') && outranks(role, member.role)) {
             items.push(
                 <MenuItem key="nickname" icon="✎" onSelect={() => setRenaming(member)}>
-                    change nickname
+                    {s.changeNickname}
                 </MenuItem>,
             );
         }
@@ -73,7 +72,7 @@ export function MemberList() {
                         )
                     }
                 >
-                    {next === 'admin' ? 'make admin' : 'remove admin'}
+                    {next === 'admin' ? s.makeAdmin : s.removeAdmin}
                 </MenuItem>,
             );
         }
@@ -89,7 +88,7 @@ export function MemberList() {
                         )
                     }
                 >
-                    remove from server
+                    {s.kick}
                 </MenuItem>,
             );
         }
@@ -99,14 +98,14 @@ export function MemberList() {
                 icon="✉"
                 onSelect={() => void openDm(services, router, [member.userId])}
             >
-                send message
+                {s.sendMessage}
             </MenuItem>
         );
         return (
             <Menu>
                 <MenuTrigger asChild>
                     <IconButton
-                        label={`Actions for ${member.name}`}
+                        label={s.actionsFor(member.name)}
                         className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
                     >
                         ⋯
@@ -125,14 +124,14 @@ export function MemberList() {
         <ResizablePanel
             id="members"
             side="right"
-            label="Members"
+            label={s.title}
             defaultWidth="28ch"
             min={180}
             max={420}
             className="petal-sidebar border-l border-line"
             bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
-            {groups.map(({ role: groupRole, label }) => {
+            {groups.map((groupRole) => {
                 const list = members
                     .filter((m) => m.role === groupRole)
                     .sort(
@@ -145,7 +144,7 @@ export function MemberList() {
                     <section key={groupRole} className="mb-3">
                         <h3 className="petal-section-head px-[1ch] text-dim">
                             <span className="tui-only">── </span>
-                            {label} {list.length}
+                            {s.groups[groupRole]} {list.length}
                         </h3>
                         {list.map((member) => {
                             const isMe = member.userId === me.id;
@@ -166,13 +165,16 @@ export function MemberList() {
                                         size={16}
                                     />
                                     <span
-                                        className={`min-w-0 flex-1 truncate ${nameColor(member.userId, isMe)}`}
+                                        className={cn(
+                                            'petal-content min-w-0 flex-1 truncate',
+                                            nameColor(member.userId, isMe),
+                                        )}
                                         title={member.nickname ? member.name : undefined}
                                     >
                                         {member.nickname ?? member.name}
                                     </span>
                                     <span className="text-dim">
-                                        {isMe ? 'you' : member.role === 'owner' ? '★' : ''}
+                                        {isMe ? s.you : member.role === 'owner' ? '★' : ''}
                                     </span>
                                     {actions(member)}
                                 </div>

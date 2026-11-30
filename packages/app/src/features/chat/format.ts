@@ -1,3 +1,7 @@
+import { strings } from '@petal/strings';
+
+const s = strings.chat;
+
 export const time = (iso: string) =>
     new Date(iso).toLocaleTimeString(undefined, {
         hour: '2-digit',
@@ -13,7 +17,7 @@ export function fileSize(bytes: number): string {
 
 export function plainText(markdown: string): string {
     return markdown
-        .replace(/```[\s\S]*?```/g, '[code]')
+        .replace(/```[\s\S]*?```/g, s.codePreview)
         .replace(/[*_~`>#]/g, '')
         .replace(/\s+/g, ' ')
         .trim();
@@ -22,9 +26,11 @@ export function plainText(markdown: string): string {
 export const QUICK_REACTIONS = ['👍', '🌸', '😂', '❤️', '🎉', '👀', '🙏', '🔥'];
 
 export function ago(iso: string, now = Date.now()): string {
-    const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-    if (s < 60) return 'just now';
-    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-    if (s < 86_400) return `${Math.floor(s / 3600)}h ago`;
-    return `${Math.floor(s / 86_400)}d ago`;
+    const secs = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+    const unit = (template: string, size: number) =>
+        template.replace('#', String(Math.floor(secs / size)));
+    if (secs < 60) return s.ago.now;
+    if (secs < 3600) return unit(s.ago.minutes, 60);
+    if (secs < 86_400) return unit(s.ago.hours, 3600);
+    return unit(s.ago.days, 86_400);
 }

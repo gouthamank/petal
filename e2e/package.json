@@ -9,6 +9,7 @@
     },
     "devDependencies": {
         "@petal/config": "workspace:*",
+        "@petal/strings": "workspace:*",
         "@playwright/test": "^1.58.0",
         "@types/node": "^26.6.11",
         "postgres": "^4.1.1"

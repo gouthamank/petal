@@ -1,8 +1,11 @@
 import { useEffect, useRef } from 'react';
+import { strings } from '@petal/strings';
 import { Avatar, cn, nameColor } from '@petal/ui';
 import { useServices } from '#app/lib/services';
 import { preferWidth } from '#app/voice/controller';
 import { useSpeaking } from './useSpeaking';
+
+const s = strings.voice.tile;
 
 export interface TileProps {
     userId: string;
@@ -88,13 +91,20 @@ export function VideoTile({
                 </div>
             )}
             <div className="absolute inset-x-0 bottom-0 flex items-center gap-[1ch] bg-bg/80 px-[1ch]">
-                <span className={cn('truncate', nameColor(userId, isMe))}>{name}</span>
-                {screen && <span className="text-dim">· screen</span>}
+                <span className={cn('truncate petal-content', nameColor(userId, isMe))}>
+                    {name}
+                </span>
+                {isMe && !screen && <span className="text-dim">{s.you}</span>}
+                {screen && <span className="text-dim">· {s.screen}</span>}
                 <span className="ml-auto text-dim">
                     {deafened ? (
-                        <span className="text-err">⊘ deaf</span>
+                        <span className="text-err">
+                            <span aria-hidden>⊘</span> {s.deafened}
+                        </span>
                     ) : muted ? (
-                        <span className="text-err">⊘ muted</span>
+                        <span className="text-err">
+                            <span aria-hidden>⊘</span> {s.muted}
+                        </span>
                     ) : (
                         ''
                     )}

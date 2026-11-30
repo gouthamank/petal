@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { list, strings } from '@petal/strings';
 import { Spinner } from '@petal/ui';
-import { systemLines } from '#app/lib/ephemeral';
+import { systemLines, type SystemLine } from '#app/lib/ephemeral';
 import { errorMessage } from '#app/lib/errors';
 import { loadOlder, timelineQuery, type Scope } from '#app/lib/messages';
 import { activeLayout, prefs } from '#app/lib/prefs';
+import { Content, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { targetLabel, type ChatTarget } from '#app/lib/target';
@@ -14,14 +16,27 @@ import { MessageRun } from './MessageRun';
 
 const NEAR_BOTTOM_PX = 120;
 
-function startOf(target: ChatTarget, meId: string): string {
-    if (target.glyph === '#') return `this is the start of ${targetLabel(target)}`;
+const s = strings.chat.list;
+
+function startOf(target: ChatTarget, meId: string): ReactNode {
+    if (target.glyph === '#')
+        return rich(s.start.channel, { channel: <Content>{targetLabel(target)}</Content> });
+    if (target.glyph === '@') return rich(s.start.dm, { name: <Content>{target.name}</Content> });
     const others = target.members.filter((m) => m.userId !== meId).map((m) => m.name);
-    if (target.glyph === '@') return `this is the start of your conversation with ${target.name}`;
-    const names = others.join(', ');
-    return names === target.name
-        ? `this is the start of your group with ${names}`
-        : `this is the start of ${target.name} · with ${names}`;
+    const names = <Content>{list(others)}</Content>;
+    return others.join(', ') === target.name
+        ? rich(s.start.group, { names })
+        : rich(s.start.namedGroup, { group: <Content>{target.name}</Content>, names });
+}
+
+function systemText(line: SystemLine): ReactNode {
+    if (!line.values) return line.text;
+    return rich(
+        line.text,
+        Object.fromEntries(
+            Object.entries(line.values).map(([k, v]) => [k, <Content key={k}>{v}</Content>]),
+        ),
+    );
 }
 
 export function MessageList({
@@ -110,7 +125,7 @@ export function MessageList({
     if (isLoading) {
         return (
             <div className="flex flex-1 items-center justify-center text-dim">
-                <Spinner /> loading {targetLabel(target)}…
+                <Spinner /> {rich(s.loading, { target: <Content>{targetLabel(target)}</Content> })}
             </div>
         );
     }
@@ -121,7 +136,7 @@ export function MessageList({
             ref={scroller}
             onScroll={onScroll}
             role="log"
-            aria-label={inThread ? 'Thread replies' : `Messages in ${target.name}`}
+            aria-label={inThread ? s.threadLabel : s.label(target.name)}
             className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2"
         >
             <div className="flex-1" />
@@ -129,7 +144,7 @@ export function MessageList({
                 <div className="py-1 text-center text-dim">
                     {loadingOlder ? (
                         <>
-                            <Spinner /> loading older messages…
+                            <Spinner /> {s.loadingOlder}
                         </>
                     ) : (
                         <button
@@ -137,7 +152,7 @@ export function MessageList({
                             onClick={() => void older()}
                             className="hover:text-fg"
                         >
-                            ↑ load older messages
+                            <span aria-hidden>↑</span> {s.loadOlder}
                         </button>
                     )}
                 </div>
@@ -149,7 +164,7 @@ export function MessageList({
                         <MessageRun messages={[data.root]} layout={layout} {...lineProps} />
                     )}
                     <p className="mt-1 px-[2ch] text-dim">
-                        ── {data.messages.length ? 'replies' : 'no replies yet'} ──
+                        ── {data.messages.length ? s.replies : s.noReplies} ──
                     </p>
                 </div>
             ) : (
@@ -170,14 +185,14 @@ export function MessageList({
                                 className="my-1 flex items-center gap-[1ch] px-[2ch] text-accent"
                             >
                                 <span className="h-px flex-1 bg-accent/50" />
-                                new
+                                {s.new}
                                 <span className="h-px flex-1 bg-accent/50" />
                             </p>
                         );
                     case 'system':
                         return (
                             <p key={item.key} className="my-1 animate-fade-in text-center text-dim">
-                                ── {item.line.text} ──
+                                ── {systemText(item.line)} ──
                             </p>
                         );
                     case 'message':

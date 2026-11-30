@@ -1,0 +1,17 @@
+{
+    "name": "@petal/strings",
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "test": "vitest run",
+        "typecheck": "tsc",
+        "lint": "eslint ."
+    },
+    "devDependencies": {
+        "@petal/config": "workspace:*",
+        "vitest": "^5.1.2"
+    }
+}

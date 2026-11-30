@@ -213,6 +213,9 @@ importers:
       '@petal/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@petal/strings':
+        specifier: workspace:*
+        version: link:../../packages/strings
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
@@ -264,6 +267,9 @@ importers:
       '@petal/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@petal/strings':
+        specifier: workspace:*
+        version: link:../../packages/strings
       better-auth:
         specifier: ^1.7.28
         version: 1.7.28(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(kysely@0.29.9)(postgres@4.1.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
@@ -356,6 +362,9 @@ importers:
       '@petal/config':
         specifier: workspace:*
         version: link:../packages/config
+      '@petal/strings':
+        specifier: workspace:*
+        version: link:../packages/strings
       '@playwright/test':
         specifier: ^1.58.0
         version: 1.65.1
@@ -383,6 +392,9 @@ importers:
       '@petal/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@petal/strings':
+        specifier: workspace:*
+        version: link:../strings
       '@petal/ui':
         specifier: workspace:*
         version: link:../ui
@@ -488,6 +500,15 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/strings:
+    devDependencies:
+      '@petal/config':
+        specifier: workspace:*
+        version: link:../config
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/ui:
     dependencies:
       '@fontsource-variable/cascadia-code':
@@ -505,6 +526,9 @@ importers:
       '@fontsource-variable/source-code-pro':
         specifier: ^5.3.1
         version: 5.3.1
+      '@petal/strings':
+        specifier: workspace:*
+        version: link:../strings
       radix-ui:
         specifier: ^1.8.1
         version: 1.8.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

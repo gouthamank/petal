@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { presenceGlyph, STATUS_TEXT_MAX, type Me, type SelectableStatus } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import {
     Avatar,
     Button,
@@ -23,14 +24,16 @@ import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
 
+const s = strings.dms.statusMenu;
+
 const options: Array<{ status: SelectableStatus; label: string; hint: string }> = [
-    { status: 'online', label: 'online', hint: '' },
-    { status: 'idle', label: 'idle', hint: '' },
-    { status: 'dnd', label: 'do not disturb', hint: 'mutes alerts' },
-    { status: 'invisible', label: 'invisible', hint: 'appear offline' },
+    { status: 'online', label: strings.dms.status.online, hint: '' },
+    { status: 'idle', label: strings.dms.status.idle, hint: '' },
+    { status: 'dnd', label: strings.dms.status.dnd, hint: s.hints.dnd },
+    { status: 'invisible', label: strings.dms.status.invisible, hint: s.hints.invisible },
 ];
 
-const shown = (s: SelectableStatus) => (s === 'invisible' ? 'offline' : s);
+const shown = (status: SelectableStatus) => (status === 'invisible' ? 'offline' : status);
 
 export function StatusMenu() {
     const { api } = useServices();
@@ -46,9 +49,9 @@ export function StatusMenu() {
     }, [editing, me.statusText]);
 
     const set = async (next: { status: SelectableStatus; text?: string | null }) => {
-        if (!socket) return flash('not connected', 'error');
+        if (!socket) return flash(s.notConnected, 'error');
         const res = await socket.emitWithAck('presence:set', next);
-        if (!res.ok) return flash(res.error.message.toLowerCase(), 'error');
+        if (!res.ok) return flash(res.error.message, 'error');
         qc.setQueryData<Me | null>(keys.me, (m) =>
             m ? { ...m, status: res.data.status, statusText: res.data.text } : m,
         );
@@ -67,7 +70,7 @@ export function StatusMenu() {
                 <MenuTrigger asChild>
                     <button
                         type="button"
-                        aria-label="Status and settings"
+                        aria-label={s.trigger}
                         className="flex max-w-[40ch] items-center gap-[1ch] border-l border-line px-[1ch] text-left outline-none hover:bg-bg-2 focus-visible:bg-select data-[state=open]:bg-select"
                     >
                         <span className={tone}>{presenceGlyph[shown(me.status)]}</span>
@@ -77,11 +80,19 @@ export function StatusMenu() {
                             size={14}
                             className="-translate-y-px"
                         />
-                        <span className="text-accent">{me.name}</span>
-                        <span className="min-w-0 truncate text-dim">
-                            {me.statusText ?? options.find((o) => o.status === me.status)?.label}
+                        <span className="petal-content text-accent">{me.name}</span>
+                        {me.statusText ? (
+                            <span className="petal-content min-w-0 truncate text-dim">
+                                {me.statusText}
+                            </span>
+                        ) : (
+                            <span className="min-w-0 truncate text-dim">
+                                {options.find((o) => o.status === me.status)?.label}
+                            </span>
+                        )}
+                        <span className="text-dim" aria-hidden>
+                            ▴
                         </span>
-                        <span className="text-dim">▴</span>
                     </button>
                 </MenuTrigger>
                 <MenuContent align="end">
@@ -103,41 +114,41 @@ export function StatusMenu() {
                     ))}
                     <MenuSeparator />
                     <MenuItem icon="✎" onSelect={() => setEditing(true)}>
-                        {me.statusText ? 'edit status text' : 'set status text'}
+                        {me.statusText ? s.editText : s.setText}
                     </MenuItem>
                     {me.statusText && (
                         <MenuItem
                             icon="×"
                             onSelect={() => void set({ status: me.status, text: null })}
                         >
-                            clear status text
+                            {s.clearText}
                         </MenuItem>
                     )}
                     <MenuSeparator />
                     <MenuItem icon="⚙" onSelect={() => void navigate({ to: '/settings' })}>
-                        settings
+                        {s.settings}
                     </MenuItem>
                 </MenuContent>
             </Menu>
             <Dialog
                 open={editing}
                 onOpenChange={setEditing}
-                title="status text"
-                description="shown next to your name to people you share a server with."
+                title={s.dialogTitle}
+                description={s.dialogDescription}
             >
                 <form onSubmit={submit} className="flex flex-col gap-4">
-                    <Field label="status">
+                    <Field label={s.field}>
                         <Input
                             autoFocus
                             value={text}
                             maxLength={STATUS_TEXT_MAX}
-                            placeholder="out for lunch"
+                            placeholder={s.placeholder}
                             onChange={(e) => setText(e.target.value)}
                         />
                     </Field>
                     <DialogFooter>
                         <Button type="submit" variant="primary">
-                            save
+                            {strings.common.save}
                         </Button>
                     </DialogFooter>
                 </form>

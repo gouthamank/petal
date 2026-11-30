@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { strings } from '@petal/strings';
 import { errorMessage } from '#app/lib/errors';
 import {
     discardMessage,
@@ -53,13 +54,13 @@ export function useConversation(
                 if (!socket) return;
                 const res = await socket.emitWithAck('message:delete', { messageId: m.id });
                 if (res.ok) markDeleted(qc, m, m.id);
-                else flash(res.error.message.toLowerCase(), 'error');
+                else flash(res.error.message, 'error');
             },
             react: async (m, emoji) => {
                 if (!socket) return;
                 const res = await socket.emitWithAck('reaction:toggle', { messageId: m.id, emoji });
                 if (res.ok) setReactions(qc, m, m.id, res.data);
-                else flash(res.error.message.toLowerCase(), 'error');
+                else flash(res.error.message, 'error');
             },
             retry: (m) => {
                 if (socket && m.draft) void sendMessage(socket, qc, me, m.draft, m.replyTo, m.id);
@@ -72,7 +73,7 @@ export function useConversation(
     );
 
     const onSend = (content: string, attachmentIds: string[]) => {
-        if (!socket) return flash('not connected yet', 'error');
+        if (!socket) return flash(strings.chat.notConnected, 'error');
         const reply = replyTo;
         setReplyTo(null);
         void sendMessage(

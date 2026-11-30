@@ -1,10 +1,14 @@
-import { Box, Button, nameColor, Spinner } from '@petal/ui';
+import { strings } from '@petal/strings';
+import { Box, Button, cn, nameColor, Spinner } from '@petal/ui';
 import { useRealtime } from '#app/lib/realtime';
+import { Content, rich } from '#app/lib/rich';
 import type { ChatTarget } from '#app/lib/target';
 import { joinVoice } from '#app/voice/controller';
 import { participants, voice } from '#app/voice/store';
 import { useMe } from '#app/features/shell/useMe';
 import { VideoTile } from './VideoTile';
+
+const s = strings.voice.stage;
 
 export function VoiceStage({ target }: { target: ChatTarget }) {
     const { socket } = useRealtime();
@@ -15,28 +19,39 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
     const channel = { id: target.channelId, name: target.name };
     const name = (userId: string) => {
         const m = members.find((x) => x.userId === userId);
-        return m?.nickname ?? m?.name ?? 'someone';
+        return m?.nickname ?? m?.name ?? s.someone;
     };
     const inCall = v.channelId === channel.id && v.status !== 'idle' && v.status !== 'error';
 
     if (!inCall) {
         return (
             <div className="m-auto flex w-full max-w-[60ch] animate-rise flex-col gap-4 px-[2ch]">
-                <Box title={<span className="text-accent">♪ {channel.name}</span>}>
+                <Box
+                    title={
+                        <span className="text-accent">
+                            ♪ <Content>{channel.name}</Content>
+                        </span>
+                    }
+                >
                     {here.length ? (
                         <ul className="mb-3">
                             {here.map((p) => (
                                 <li key={p.userId} className="flex gap-[1ch]">
                                     <span className="text-ok">●</span>
-                                    <span className={nameColor(p.userId, p.userId === me.id)}>
+                                    <span
+                                        className={cn(
+                                            'petal-content',
+                                            nameColor(p.userId, p.userId === me.id),
+                                        )}
+                                    >
                                         {name(p.userId)}
                                     </span>
                                     <span className="text-dim">
                                         {[
-                                            p.muted && 'muted',
-                                            p.deafened && 'deafened',
-                                            p.camera && 'camera',
-                                            p.screen && 'sharing',
+                                            p.muted && s.muted,
+                                            p.deafened && s.deafened,
+                                            p.camera && s.camera,
+                                            p.screen && s.sharing,
                                         ]
                                             .filter(Boolean)
                                             .join(' · ')}
@@ -45,7 +60,7 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
                             ))}
                         </ul>
                     ) : (
-                        <p className="mb-3 text-dim">nobody is here yet.</p>
+                        <p className="mb-3 text-dim">{s.empty}</p>
                     )}
                     <Button
                         variant="primary"
@@ -54,7 +69,16 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
                             socket && void joinVoice(socket, target.channelId, target.serverId)
                         }
                     >
-                        {v.status === 'joining' ? 'joining…' : `join ♪ ${channel.name}`}
+                        {v.status === 'joining'
+                            ? s.joining
+                            : rich(s.join, {
+                                  channel: (
+                                      <>
+                                          <span aria-hidden>♪ </span>
+                                          <Content>{channel.name}</Content>
+                                      </>
+                                  ),
+                              })}
                     </Button>
                     {v.status === 'error' && v.error && (
                         <p className="mt-2 text-err">✗ {v.error}</p>
@@ -67,7 +91,14 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
     if (v.status === 'joining') {
         return (
             <div className="m-auto text-dim">
-                <Spinner /> connecting to ♪ {channel.name}…
+                <Spinner />{' '}
+                {rich(s.connecting, {
+                    channel: (
+                        <>
+                            ♪ <Content>{channel.name}</Content>
+                        </>
+                    ),
+                })}
             </div>
         );
     }
@@ -119,7 +150,7 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
                         <VideoTile
                             key={p.userId}
                             userId={p.userId}
-                            name={`${name(p.userId)}${isMe ? ' (you)' : ''}`}
+                            name={name(p.userId)}
                             track={isMe ? v.local.camera : remote?.camera?.track}
                             consumerId={isMe ? undefined : remote?.camera?.consumerId}
                             mirror={isMe}

@@ -1,6 +1,9 @@
 import { Menu, nativeImage, Tray } from 'electron';
+import { strings } from '@petal/strings';
 import type { TrayAction, TrayState } from '#desktop/shared';
 import { resource } from './resources';
+
+const s = strings.desktop;
 
 export function createTray(handlers: { show(): void; action(action: TrayAction): void }) {
     const image =
@@ -9,35 +12,35 @@ export function createTray(handlers: { show(): void; action(action: TrayAction):
             : nativeImage.createFromPath(resource('tray.png')).resize({ width: 16, height: 16 });
     if (process.platform === 'darwin') image.setTemplateImage(true);
     const tray = new Tray(image);
-    tray.setToolTip('Petal');
+    tray.setToolTip(s.appName);
     let state: TrayState = { inCall: false, muted: false, deafened: false };
 
     const render = () => {
         tray.setContextMenu(
             Menu.buildFromTemplate([
-                { label: 'Open Petal', click: handlers.show },
+                { label: s.tray.open, click: handlers.show },
                 { type: 'separator' },
                 {
-                    label: 'Mute',
+                    label: s.tray.mute,
                     type: 'checkbox',
                     checked: state.muted,
                     enabled: state.inCall,
                     click: () => handlers.action('mute'),
                 },
                 {
-                    label: 'Deafen',
+                    label: s.tray.deafen,
                     type: 'checkbox',
                     checked: state.deafened,
                     enabled: state.inCall,
                     click: () => handlers.action('deafen'),
                 },
                 {
-                    label: 'Leave call',
+                    label: s.tray.leave,
                     enabled: state.inCall,
                     click: () => handlers.action('leave'),
                 },
                 { type: 'separator' },
-                { label: 'Quit Petal', role: 'quit' },
+                { label: s.tray.quit, role: 'quit' },
             ]),
         );
     };

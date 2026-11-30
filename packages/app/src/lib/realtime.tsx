@@ -1,3 +1,4 @@
+import { fill, strings } from '@petal/strings';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import type { Member, ServerDetail, ServerSummary } from '@petal/protocol';
@@ -18,6 +19,7 @@ import { keys } from './queries';
 import { useServices } from './services';
 import { createSocket, type PetalSocket } from './socket';
 import { flash } from './status';
+import { named } from '#app/lib/rich';
 
 export type ConnectionState = 'connecting' | 'online' | 'offline';
 
@@ -28,11 +30,7 @@ interface RealtimeValue {
 
 const RealtimeContext = createContext<RealtimeValue>({ socket: null, state: 'connecting' });
 
-const removalText = {
-    left: 'you left',
-    kicked: 'you were removed from',
-    deleted: 'server deleted:',
-};
+const s = strings.alerts;
 
 export function RealtimeProvider({ meId, children }: { meId: string; children: ReactNode }) {
     const { platform, tokens, queryClient: qc } = useServices();
@@ -55,7 +53,7 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         const quiet = () => qc.getQueryData<{ status: string } | null>(keys.me)?.status === 'dnd';
         const dmName = (channelId: string) => {
             const dm = dmFor(qc, channelId);
-            return dm ? dmTitle(dm, meId) : 'a conversation';
+            return dm ? dmTitle(dm, meId) : s.conversation;
         };
 
         const openChannel = (channelId: string, threadId?: string | null) => {
@@ -77,10 +75,10 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             (message.content
                 ? replaceMentions(
                       message.content,
-                      (id) => `@${memberName(message.channelId, id, 'someone')}`,
+                      (id) => `@${memberName(message.channelId, id, s.someone)}`,
                   )
                 : message.attachments.length
-                  ? `[${message.attachments.length} file${message.attachments.length > 1 ? 's' : ''}]`
+                  ? s.files(message.attachments.length)
                   : ''
             ).slice(0, 140);
 
@@ -131,15 +129,15 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             if (call.userId === meId) return;
             ring(call);
             notify(platform, {
-                title: `${call.name} is calling`,
-                body: 'open petal to answer',
+                title: fill(s.calling, { name: call.name }),
+                body: s.callBody,
                 tag: `call:${call.channelId}`,
                 onClick: () => openChannel(call.channelId),
             });
         });
         socket.on('call:declined', ({ channelId, userId }) => {
             if (userId === meId) stopRinging(channelId);
-            else flash(`${memberName(channelId, userId, 'someone')} declined the call`);
+            else flash(named(s.declined, { name: memberName(channelId, userId, s.someone) }));
         });
         socket.on('voice:ended', ({ reason }) => void endVoice(reason));
         socket.on('connect_error', () => setState('offline'));
@@ -162,7 +160,8 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             qc.removeQueries({ queryKey: keys.members(serverId) });
             if (params().serverId === serverId) {
                 void router.navigate({ to: '/' });
-                if (reason !== 'left' && name) flash(`${removalText[reason]} ${name}`, 'error');
+                if (reason !== 'left' && name)
+                    flash(named(s.removed[reason], { server: name }), 'error');
             }
         });
 
@@ -228,14 +227,20 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
                 if (!viewing) {
                     flash(
                         group
-                            ? `${message.authorName} in ${dmName(message.channelId)}`
-                            : `new message from ${message.authorName}`,
+                            ? named(s.inConversation, {
+                                  name: message.authorName,
+                                  conversation: dmName(message.channelId),
+                              })
+                            : named(s.newMessage, { name: message.authorName }),
                     );
                 }
                 if (!seen) {
                     notify(platform, {
                         title: group
-                            ? `${message.authorName} in ${dmName(message.channelId)}`
+                            ? fill(s.inConversation, {
+                                  name: message.authorName,
+                                  conversation: dmName(message.channelId),
+                              })
                             : message.authorName,
                         body: preview(message),
                         tag: message.channelId,
@@ -254,11 +259,18 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
                 const who = message.authorId
                     ? memberName(message.channelId, message.authorId, message.authorName)
                     : message.authorName;
-                const where = channel ? ` in #${channel.name}` : '';
-                if (!viewing) flash(`${who} mentioned you${where}`);
+                if (!viewing) {
+                    flash(
+                        channel
+                            ? named(s.mentionedIn, { name: who, channel: channel.name })
+                            : named(s.mentioned, { name: who }),
+                    );
+                }
                 if (!seen) {
                     notify(platform, {
-                        title: `${who}${where}`,
+                        title: channel
+                            ? fill(s.inChannel, { name: who, channel: channel.name })
+                            : who,
                         body: preview(message),
                         tag: message.channelId,
                         onClick: () => openChannel(message.channelId, message.threadId),
@@ -279,16 +291,16 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         });
         socket.on('nudge', ({ channelId, userId, name: rawName }) => {
             const name = memberName(channelId, userId, rawName);
-            addSystemLine(channelId, `${name} sent a nudge`);
+            addSystemLine(channelId, strings.chat.system.nudged, { name });
             if (quiet()) return;
             if (params().channelId === channelId) {
                 noteNudge(channelId);
                 platform.shakeWindow?.();
             } else if (serverIdForChannel(qc, channelId) || dmFor(qc, channelId)) {
-                flash(`${name} nudged you`);
+                flash(named(s.nudged, { name }));
             }
             notify(platform, {
-                title: `${name} nudged you`,
+                title: fill(s.nudged, { name }),
                 tag: `nudge:${channelId}`,
                 onClick: () => openChannel(channelId),
             });

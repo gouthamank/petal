@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { strings } from '@petal/strings';
 import { Button, Field, Input, Notice } from '@petal/ui';
 import { resetPasswordRoute } from '#app/router';
 import { useServices } from '#app/lib/services';
 import { AuthCard, linkClass } from './AuthLayout';
+
+const s = strings.auth;
 
 export function ResetPasswordPage() {
     const { auth, queryClient } = useServices();
@@ -16,16 +19,17 @@ export function ResetPasswordPage() {
 
     const footer = (
         <Link to="/sign-in" className={linkClass}>
-            ← back to sign in
+            <span aria-hidden>← </span>
+            {s.backToSignIn}
         </Link>
     );
 
     if (!token || linkError) {
         return (
-            <AuthCard title="link expired" footer={footer}>
-                <Notice tone="error">this reset link is invalid or has expired.</Notice>
+            <AuthCard title={s.reset.expiredTitle} footer={footer}>
+                <Notice tone="error">{s.reset.invalid}</Notice>
                 <Link to="/forgot-password" className={linkClass}>
-                    request a new link
+                    {s.reset.requestNew}
                 </Link>
             </AuthCard>
         );
@@ -34,7 +38,7 @@ export function ResetPasswordPage() {
     const submit = async (e: FormEvent) => {
         e.preventDefault();
         if (password !== confirm) {
-            setError('passwords do not match.');
+            setError(s.reset.mismatch);
             return;
         }
         setPending(true);
@@ -42,7 +46,7 @@ export function ResetPasswordPage() {
         const result = await auth.resetPassword({ newPassword: password, token });
         setPending(false);
         if (result.error) {
-            setError(result.error.message ?? 'could not reset the password.');
+            setError(result.error.message ?? s.reset.failed);
             return;
         }
         queryClient.clear();
@@ -50,10 +54,10 @@ export function ResetPasswordPage() {
     };
 
     return (
-        <AuthCard title="choose a new password" footer={footer}>
+        <AuthCard title={s.reset.title} footer={footer}>
             {error && <Notice tone="error">{error}</Notice>}
             <form onSubmit={submit} className="flex flex-col gap-4">
-                <Field label="new password" hint="at least 8 characters">
+                <Field label={s.reset.newPassword} hint={s.fields.passwordHint}>
                     <Input
                         type="password"
                         autoComplete="new-password"
@@ -63,7 +67,7 @@ export function ResetPasswordPage() {
                         onChange={(e) => setPassword(e.target.value)}
                     />
                 </Field>
-                <Field label="confirm password">
+                <Field label={s.reset.confirm}>
                     <Input
                         type="password"
                         autoComplete="new-password"
@@ -74,7 +78,7 @@ export function ResetPasswordPage() {
                 </Field>
                 <div className="flex justify-end">
                     <Button type="submit" variant="primary" disabled={pending}>
-                        {pending ? 'saving…' : 'save password'}
+                        {pending ? s.reset.pending : s.reset.submit}
                     </Button>
                 </div>
             </form>

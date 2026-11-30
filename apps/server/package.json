@@ -21,6 +21,7 @@
         "@fastify/cors": "^11.4.3",
         "@fastify/multipart": "^10.1.9",
         "@petal/protocol": "workspace:*",
+        "@petal/strings": "workspace:*",
         "better-auth": "^1.7.28",
         "drizzle-orm": "^0.45.4",
         "fastify": "^5.12.8",

@@ -5,6 +5,7 @@ import {
     type PointerEvent,
     type ReactNode,
 } from 'react';
+import { strings } from '@petal/strings';
 import { cn } from '@petal/ui';
 import { panelWidths, setPanelWidth, type PanelId } from '#app/lib/panels';
 
@@ -90,7 +91,7 @@ export function ResizablePanel({
             <div
                 role="separator"
                 aria-orientation="vertical"
-                aria-label={`Resize ${label.toLowerCase()}`}
+                aria-label={strings.shell.panel.resize(label)}
                 aria-valuemin={min}
                 aria-valuemax={max}
                 aria-valuenow={stored}

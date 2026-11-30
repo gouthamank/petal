@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { strings } from '@petal/strings';
 
 export function useMediaDevices() {
     const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -17,6 +18,10 @@ export function useMediaDevices() {
     const of = (kind: MediaDeviceKind) =>
         devices
             .filter((d) => d.kind === kind && d.deviceId)
-            .map((d, i) => ({ id: d.deviceId, label: d.label || `${kind} ${i + 1}` }));
+            .map((d, i) => ({
+                id: d.deviceId,
+                label: d.label || strings.voice.devices.fallback[kind](i + 1),
+                named: !!d.label,
+            }));
     return { mics: of('audioinput'), cameras: of('videoinput'), speakers: of('audiooutput') };
 }

@@ -1,28 +1,19 @@
 import { Choice, Field } from '@petal/ui';
+import { strings } from '@petal/strings';
 import { prefs, updatePrefs } from '#app/lib/prefs';
+import { skins } from '#app/lib/themes';
+
+const s = strings.settings.theme;
 
 export function StylePicker() {
     const p = prefs.use();
     return (
-        <Field
-            label="style"
-            hint={
-                p.skin === 'tui'
-                    ? 'monospace terminal look, with the colour themes below'
-                    : p.skin === 'modern'
-                      ? 'clean sans-serif chat look'
-                      : 'classic desktop look, after windows xp'
-            }
-        >
+        <Field label={s.style} hint={s.styleHints[p.skin]}>
             <Choice
-                label="Style"
+                label={s.style}
                 value={p.skin}
                 onChange={(skin) => updatePrefs({ skin })}
-                options={[
-                    { value: 'tui', label: 'tui' },
-                    { value: 'luna', label: 'luna' },
-                    { value: 'modern', label: 'modern' },
-                ]}
+                options={skins.map((value) => ({ value, label: s.styles[value] }))}
             />
         </Field>
     );

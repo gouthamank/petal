@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useQueries, useSuspenseQuery } from '@tanstack/react-query';
+import { strings } from '@petal/strings';
 import { Avatar, cn, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@petal/ui';
 import { dmsQuery, isDmUnread } from '#app/lib/dms';
 import { openOverlay } from '#app/lib/overlays';
@@ -8,19 +9,21 @@ import { serversQuery } from '#app/lib/queries';
 import { isUnread, readsQuery } from '#app/lib/reads';
 import { useServices } from '#app/lib/services';
 
+const s = strings.nav;
+
 function Activity({ mentions, unread }: { mentions: number; unread: boolean }) {
     if (mentions > 0) {
         return (
             <span
                 className="ml-auto rounded-[3px] bg-accent px-[0.5ch] font-normal text-accent-ink"
-                aria-label={`${mentions} unread mentions`}
+                aria-label={s.activity.mentions(mentions)}
             >
                 @{mentions}
             </span>
         );
     }
     return unread ? (
-        <span className="ml-auto font-normal text-accent" aria-label="unread">
+        <span className="ml-auto font-normal text-accent" aria-label={s.activity.unread}>
             •
         </span>
     ) : null;
@@ -51,7 +54,7 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
                 <MenuTrigger asChild>
                     <button
                         type="button"
-                        aria-label={`Switch server, current: ${current?.name ?? 'home'}`}
+                        aria-label={s.switcher.label(current?.name ?? s.home)}
                         className="flex min-w-0 flex-1 items-center gap-[1ch] px-[0.5ch] py-1 text-left font-bold text-fg outline-none hover:bg-bg-2 focus-visible:bg-select"
                     >
                         {current ? (
@@ -63,14 +66,19 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
                         ) : (
                             <span className="w-[1ch] text-accent">~</span>
                         )}
-                        <span className="truncate">{current?.name ?? 'home'}</span>
+                        <span className={cn('truncate', current && 'petal-content')}>
+                            {current?.name ?? s.home}
+                        </span>
                         <span className="font-normal text-dim">▾</span>
                         <Activity mentions={elsewhereMentions} unread={elsewhereUnread} />
                     </button>
                 </MenuTrigger>
                 <MenuContent align="start" className="w-[29ch]">
-                    <MenuItem icon="~" onSelect={() => void navigate({ to: '/' })}>
-                        <span className={cn(!serverId && 'font-bold text-accent')}>home</span>
+                    <MenuItem
+                        icon={<span aria-hidden>~</span>}
+                        onSelect={() => void navigate({ to: '/' })}
+                    >
+                        <span className={cn(!serverId && 'font-bold text-accent')}>{s.home}</span>
                         <Activity mentions={0} unread={!!serverId && dmUnread} />
                     </MenuItem>
                     {activity.map(({ server, unread, mentions }) => {
@@ -92,7 +100,12 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
                                     })
                                 }
                             >
-                                <span className={cn('truncate', active && 'font-bold text-accent')}>
+                                <span
+                                    className={cn(
+                                        'petal-content truncate',
+                                        active && 'font-bold text-accent',
+                                    )}
+                                >
                                     {server.name}
                                 </span>
                                 {!active && <Activity mentions={mentions} unread={unread} />}
@@ -100,8 +113,11 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
                         );
                     })}
                     <MenuSeparator />
-                    <MenuItem icon="+" onSelect={() => openOverlay('create-server')}>
-                        add server
+                    <MenuItem
+                        icon={<span aria-hidden>+</span>}
+                        onSelect={() => openOverlay('create-server')}
+                    >
+                        {s.switcher.addServer}
                     </MenuItem>
                 </MenuContent>
             </Menu>

@@ -1,6 +1,9 @@
 import type { TransportStats } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { createStore } from '#app/lib/store';
 import type { VoiceSession } from './session';
+
+const s = strings.voice.inspector;
 
 const HISTORY = 40;
 
@@ -115,14 +118,14 @@ export async function sampleInspector(
         const top = outbound.find((e) => e.frameWidth) ?? outbound[0];
         const layers =
             outbound.length > 1
-                ? `${outbound.filter((e) => Number(e.bytesSent) > 0).length}/${outbound.length} layers`
+                ? s.layers(outbound.filter((e) => Number(e.bytesSent) > 0).length, outbound.length)
                 : '';
         const size = top?.frameWidth
             ? `${top.frameWidth}x${top.frameHeight}@${Math.round(Number(top.framesPerSecond ?? 0))}`
             : '';
         const limit =
             top?.qualityLimitationReason && top.qualityLimitationReason !== 'none'
-                ? `limited: ${top.qualityLimitationReason}`
+                ? s.limited(String(top.qualityLimitationReason))
                 : '';
         producers.push({
             key: producer.id,
@@ -147,9 +150,7 @@ export async function sampleInspector(
         const received = Number(inbound?.packetsReceived ?? 0);
         const loss = received + lost > 0 ? ((lost / (received + lost)) * 100).toFixed(1) : '0.0';
         const jitter =
-            typeof inbound?.jitter === 'number'
-                ? `${Math.round(inbound.jitter * 1000)} ms jitter`
-                : '';
+            typeof inbound?.jitter === 'number' ? s.jitter(Math.round(inbound.jitter * 1000)) : '';
         const size = inbound?.frameWidth ? `${inbound.frameWidth}x${inbound.frameHeight}` : '';
         consumers.push({
             key: id,
@@ -161,10 +162,10 @@ export async function sampleInspector(
             history,
             paused: entry.consumer.paused,
             detail: [
-                `loss ${loss}%`,
+                s.loss(loss),
                 jitter,
                 size,
-                entry.layer !== undefined ? `pref layer ${entry.layer}` : '',
+                entry.layer !== undefined ? s.preferredLayer(entry.layer) : '',
             ]
                 .filter(Boolean)
                 .join(' · '),

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { vi } from 'vitest';
 import type { Channel, Member } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
@@ -20,6 +21,8 @@ vi.mock('#app/voice/controller', async (orig) => ({
 }));
 
 const controller = await import('#app/voice/controller');
+const s = strings.voice;
+const joinLounge = s.stage.join.replace('{channel}', 'Lounge');
 
 const general: Channel = {
     id: 'c1',
@@ -72,8 +75,8 @@ beforeEach(() => {
 
 it('offers to join and shows who is already in the channel, live', async () => {
     setup();
-    const join = await screen.findByRole('button', { name: 'join ♪ Lounge' });
-    expect(screen.getByText('nobody is here yet.')).toBeInTheDocument();
+    const join = await screen.findByRole('button', { name: joinLounge });
+    expect(screen.getByText(s.stage.empty)).toBeInTheDocument();
 
     act(() =>
         sockets.at(-1)!.fire('voice:participants', {
@@ -83,7 +86,7 @@ it('offers to join and shows who is already in the channel, live', async () => {
             ],
         }),
     );
-    expect(await screen.findByText('muted')).toBeInTheDocument();
+    expect(await screen.findByText(s.stage.muted)).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Navigation' });
     expect(within(nav).getByText('Olive')).toBeInTheDocument();
 
@@ -93,7 +96,7 @@ it('offers to join and shows who is already in the channel, live', async () => {
 
 it('shows the call bar while connected and wires its controls', async () => {
     setup();
-    await screen.findByRole('button', { name: 'join ♪ Lounge' });
+    await screen.findByRole('button', { name: joinLounge });
     act(() => {
         patchVoice({
             status: 'connected',
@@ -108,11 +111,11 @@ it('shows the call bar while connected and wires its controls', async () => {
             ],
         });
     });
-    const bar = await screen.findByRole('region', { name: 'Current call' });
-    expect(within(bar).getByText('♪ Lounge')).toBeInTheDocument();
+    const bar = await screen.findByRole('region', { name: s.bar.region });
+    expect(within(bar).getByText('Lounge')).toBeInTheDocument();
     expect(within(bar).getByText('1:05')).toBeInTheDocument();
-    expect(within(bar).getByText(/2 in call/)).toBeInTheDocument();
-    const mute = screen.getByRole('button', { name: 'mute' });
+    expect(within(bar).getByText(new RegExp(s.bar.inCall(2)))).toBeInTheDocument();
+    const mute = screen.getByRole('button', { name: s.bar.mute });
     expect(mute).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+M');
     await userEvent.click(mute);
     expect(controller.toggleMute).toHaveBeenCalled();
@@ -120,13 +123,13 @@ it('shows the call bar while connected and wires its controls', async () => {
     expect(controller.toggleCamera).toHaveBeenCalled();
     await userEvent.keyboard('{Control>}{Shift>}S{/Shift}{/Control}');
     expect(controller.toggleScreen).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'leave' }));
+    await userEvent.click(screen.getByRole('button', { name: s.bar.leave }));
     expect(controller.leaveVoice).toHaveBeenCalled();
 });
 
 it('opens the call channel from the call bar', async () => {
     const router = setup();
-    await screen.findByRole('button', { name: 'join ♪ Lounge' });
+    await screen.findByRole('button', { name: joinLounge });
     await act(() =>
         router.navigate({
             to: '/servers/$serverId/$channelId',
@@ -136,13 +139,13 @@ it('opens the call channel from the call bar', async () => {
     act(() =>
         patchVoice({ status: 'connected', channelId: 'c2', serverId: 's1', since: Date.now() }),
     );
-    await userEvent.click(await screen.findByRole('button', { name: 'Open Lounge' }));
+    await userEvent.click(await screen.findByRole('button', { name: s.bar.open('Lounge') }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
 });
 
 it('joins an empty voice channel straight from the nav, but not a busy one', async () => {
     const router = setup();
-    await screen.findByRole('button', { name: 'join ♪ Lounge' });
+    await screen.findByRole('button', { name: joinLounge });
     await act(() =>
         router.navigate({
             to: '/servers/$serverId/$channelId',

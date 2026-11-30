@@ -8,12 +8,16 @@ import {
     type ServerDetail,
     type ServerSummary,
 } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { Avatar, Button, Dialog, Field, IconButton, Input, Notice, Spinner, Tabs } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
 import { invitesQuery, keys } from '#app/lib/queries';
+import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useServer } from '#app/features/servers/useServer';
+
+const s = strings.servers.settings;
 
 type Tab = 'general' | 'invites' | 'danger';
 
@@ -32,14 +36,22 @@ export function ServerSettingsDialog({
         if (open) setTab(initialTab);
     }, [open, initialTab]);
 
-    const tabs = [
-        can(role, 'server:manage') && { value: 'general' as const, label: 'general' },
-        can(role, 'invite:manage') && { value: 'invites' as const, label: 'invites' },
-        can(role, 'server:delete') && { value: 'danger' as const, label: 'delete' },
-    ].filter((t): t is { value: Tab; label: string } => !!t);
+    const tabs = (
+        [
+            can(role, 'server:manage') && 'general',
+            can(role, 'invite:manage') && 'invites',
+            can(role, 'server:delete') && 'danger',
+        ] as const
+    )
+        .filter((t): t is Tab => !!t)
+        .map((value) => ({ value, label: s.tabs[value] }));
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange} title={`settings · ${server.name}`}>
+        <Dialog
+            open={open}
+            onOpenChange={onOpenChange}
+            title={rich(s.title, { server: <Content>{server.name}</Content> })}
+        >
             <Tabs value={tab} onChange={setTab} tabs={tabs} />
             <div key={tab} className="flex animate-fade-in flex-col gap-4">
                 {tab === 'general' && <GeneralTab server={server} />}
@@ -87,10 +99,7 @@ function GeneralTab({ server }: { server: Server }) {
 
     const rename = (e: FormEvent) => {
         e.preventDefault();
-        void run(
-            () => api.patch<Server>(`/api/servers/${server.id}`, { name }),
-            'server name saved',
-        );
+        void run(() => api.patch<Server>(`/api/servers/${server.id}`, { name }), s.nameSaved);
     };
 
     const upload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -99,10 +108,7 @@ function GeneralTab({ server }: { server: Server }) {
         if (!file) return;
         const form = new FormData();
         form.append('file', file);
-        void run(
-            () => api.post<Server>(`/api/servers/${server.id}/icon`, form),
-            'server icon updated',
-        );
+        void run(() => api.post<Server>(`/api/servers/${server.id}/icon`, form), s.iconUpdated);
     };
 
     return (
@@ -112,9 +118,9 @@ function GeneralTab({ server }: { server: Server }) {
                 <Avatar name={server.name} src={api.assetUrl(server.icon)} size={48} />
                 <div className="flex flex-col">
                     <Button disabled={busy} onClick={() => fileInput.current?.click()}>
-                        upload icon
+                        {s.uploadIcon}
                     </Button>
-                    <span className="text-dim">square image, up to 2 MB</span>
+                    <span className="text-dim">{s.iconRules}</span>
                 </div>
                 {busy && <Spinner />}
                 <input
@@ -127,7 +133,7 @@ function GeneralTab({ server }: { server: Server }) {
             </div>
             <form onSubmit={rename} className="flex items-end gap-[2ch]">
                 <div className="flex-1">
-                    <Field label="server name">
+                    <Field label={s.name}>
                         <Input
                             required
                             maxLength={48}
@@ -142,7 +148,7 @@ function GeneralTab({ server }: { server: Server }) {
                     disabled={busy || name.trim() === server.name}
                     className="pb-1.5"
                 >
-                    save
+                    {strings.common.save}
                 </Button>
             </form>
         </>
@@ -157,7 +163,7 @@ function InvitesTab({ serverId }: { serverId: string }) {
         try {
             await api.delete(`/api/invites/${code}`);
             await refetch();
-            flash(`revoked ${code}`);
+            flash(named(s.revoked, { code }));
         } catch (err) {
             flash(errorMessage(err), 'error');
         }
@@ -166,28 +172,34 @@ function InvitesTab({ serverId }: { serverId: string }) {
     if (isLoading)
         return (
             <p className="text-dim">
-                <Spinner /> loading invites…
+                <Spinner /> {s.loadingInvites}
             </p>
         );
-    if (!invites?.length) return <p className="text-dim">no active invites.</p>;
+    if (!invites?.length) return <p className="text-dim">{s.noInvites}</p>;
 
     return (
         <div className="grid grid-cols-[10ch_1fr_auto] gap-x-[2ch]">
-            <span className="text-dim">code</span>
-            <span className="text-dim">details</span>
+            <span className="text-dim">{s.code}</span>
+            <span className="text-dim">{s.details}</span>
             <span />
             {invites.map((invite) => (
                 <div key={invite.code} className="contents">
                     <code className="text-accent">{invite.code}</code>
                     <span className="truncate text-dim">
-                        {invite.creatorName} · {invite.uses}
-                        {invite.maxUses ? `/${invite.maxUses}` : ''} uses ·{' '}
+                        <Content>{invite.creatorName}</Content> ·{' '}
+                        {s.uses(invite.uses, invite.maxUses)} ·{' '}
                         {invite.expiresAt
-                            ? `until ${new Date(invite.expiresAt).toLocaleString()}`
-                            : 'never expires'}
+                            ? rich(s.until, {
+                                  date: (
+                                      <Content>
+                                          {new Date(invite.expiresAt).toLocaleString()}
+                                      </Content>
+                                  ),
+                              })
+                            : s.neverExpires}
                     </span>
                     <IconButton
-                        label={`Revoke ${invite.code}`}
+                        label={s.revoke(invite.code)}
                         onClick={() => void revoke(invite.code)}
                     >
                         ✗
@@ -216,7 +228,7 @@ function DeleteTab({ server, onDone }: { server: Server; onDone(): void }) {
             onDone();
             await navigate({ to: '/' });
             queryClient.removeQueries({ queryKey: keys.server(server.id) });
-            flash(`deleted ${server.name}`);
+            flash(named(s.deleted, { name: server.name }));
         } catch (err) {
             setError(errorMessage(err));
             setBusy(false);
@@ -227,15 +239,16 @@ function DeleteTab({ server, onDone }: { server: Server; onDone(): void }) {
         <form onSubmit={remove} className="flex flex-col gap-4">
             {error && <Notice tone="error">{error}</Notice>}
             <p>
-                this permanently deletes <span className="text-err">{server.name}</span>, its
-                channels and invites for everyone.
+                {rich(s.deleteWarning, {
+                    server: <span className="petal-content text-err">{server.name}</span>,
+                })}
             </p>
-            <Field label={`type ${server.name} to confirm`}>
+            <Field label={rich(s.deleteConfirm, { server: <Content>{server.name}</Content> })}>
                 <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             </Field>
             <div>
                 <Button type="submit" variant="danger" disabled={busy || confirm !== server.name}>
-                    delete server
+                    {s.deleteServer}
                 </Button>
             </div>
         </form>

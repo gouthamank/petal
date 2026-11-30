@@ -3,11 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, vi } from 'vitest';
 import type { Channel, ChannelRead, Member, Message } from '@petal/protocol';
+import { fill, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
 import { ada, fakeApi, fakeAuth, platform, sockets } from '#app/test/fakes';
+import { hasText } from '#app/test/text';
+
+const s = strings.chat;
+const typingText = s.typing.one.replace('{name}', 'Gardener');
 
 vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
@@ -85,7 +90,7 @@ function setup(history: Message[], reads: ChannelRead[] = []) {
     return { router, socket: () => sockets.at(-1)! };
 }
 
-const log = () => screen.getByRole('log', { name: 'Messages in general' });
+const log = () => screen.getByRole('log', { name: s.list.label('general') });
 
 describe('message layouts', () => {
     afterEach(() => updatePrefs({ messageLayout: 'tree' }));
@@ -112,7 +117,7 @@ describe('message layouts', () => {
                 await within(await screen.findByRole('log')).findByText('morning'),
             ).toBeInTheDocument();
             expect(within(log()).getAllByText('Gardener')).toHaveLength(names);
-            expect(within(log()).getByText('new')).toBeInTheDocument();
+            expect(within(log()).getByText(s.list.new)).toBeInTheDocument();
         },
     );
 });
@@ -123,7 +128,7 @@ it('sends a message optimistically and replaces it with the server copy', async 
     let resolve!: (m: Message) => void;
     socket().acks['message:send'] = () => new Promise<Message>((r) => (resolve = r));
     await userEvent.type(
-        screen.getByRole('textbox', { name: 'Message general' }),
+        screen.getByRole('textbox', { name: s.composer.messageLabel('general') }),
         'hello **world**{Enter}',
     );
     const pending = await within(log()).findByText('world');
@@ -136,7 +141,9 @@ it('sends a message optimistically and replaces it with the server copy', async 
         resolve(message('u1', 'Ada', 'hello **world**', new Date().toISOString())),
     );
     expect(await within(log()).findByText('world')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Message general' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: s.composer.messageLabel('general') })).toHaveValue(
+        '',
+    );
 });
 
 it('offers slash commands and renders /me as an action', async () => {
@@ -144,9 +151,11 @@ it('offers slash commands and renders /me as an action', async () => {
     await screen.findByRole('log');
     socket().acks['message:send'] = (input: { content: string }) =>
         message('u1', 'Ada', input.content, new Date().toISOString());
-    const box = screen.getByRole('textbox', { name: 'Message general' });
+    const box = screen.getByRole('textbox', { name: s.composer.messageLabel('general') });
     await userEvent.type(box, '/');
-    expect(screen.getByRole('listbox', { name: 'Commands' })).toHaveTextContent('/me <action>');
+    expect(screen.getByRole('listbox', { name: s.composer.commands })).toHaveTextContent(
+        s.commands.me.usage,
+    );
     await userEvent.type(box, 'm{Tab}waves hello{Enter}');
     expect(await within(log()).findByText(/waves hello/)).toBeInTheDocument();
     expect(within(log()).getByText('*', { exact: false })).toBeInTheDocument();
@@ -157,7 +166,7 @@ it('shows live messages, typing and unread markers for other channels', async ()
     await screen.findByRole('log');
     act(() => socket().fire('hello', { serverVersion: 'test' }));
     act(() => socket().fire('typing', { channelId: 'c1', userId: 'olive', name: 'Olive Hart' }));
-    expect(await screen.findByText('Gardener is typing')).toBeInTheDocument();
+    expect(await screen.findByText(hasText(typingText))).toBeInTheDocument();
     act(() =>
         socket().fire(
             'message:created',
@@ -165,7 +174,7 @@ it('shows live messages, typing and unread markers for other channels', async ()
         ),
     );
     expect(await within(log()).findByText('live one')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Gardener is typing')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(hasText(typingText))).not.toBeInTheDocument());
 
     act(() =>
         socket().fire(
@@ -176,7 +185,9 @@ it('shows live messages, typing and unread markers for other channels', async ()
         ),
     );
     const randomLink = screen.getByRole('link', { name: /random/ });
-    expect(await within(randomLink).findByLabelText('unread')).toBeInTheDocument();
+    expect(
+        await within(randomLink).findByLabelText(strings.nav.activity.unread),
+    ).toBeInTheDocument();
 });
 
 it('never renders raw html or javascript links from markdown', async () => {
@@ -208,18 +219,18 @@ it('edits the last own message with the up arrow', async () => {
         content: input.content,
         editedAt: new Date().toISOString(),
     });
-    const box = screen.getByRole('textbox', { name: 'Message general' });
+    const box = screen.getByRole('textbox', { name: s.composer.messageLabel('general') });
     await userEvent.click(box);
     await userEvent.keyboard('{ArrowUp}');
     expect(box).toHaveValue('tpyo');
-    expect(screen.getByText('✎ editing message')).toBeInTheDocument();
+    expect(screen.getByText(`✎ ${s.composer.editing}`)).toBeInTheDocument();
     await userEvent.clear(box);
     await userEvent.type(box, 'typo{Enter}');
     expect(socket().emitted.find(([e]) => e === 'message:edit')?.[1]).toEqual({
         messageId: mine.id,
         content: 'typo',
     });
-    expect(await within(log()).findByText('(edited)')).toBeInTheDocument();
+    expect(await within(log()).findByText(s.message.edited)).toBeInTheDocument();
 });
 
 describe('mentions', () => {
@@ -228,9 +239,9 @@ describe('mentions', () => {
         await screen.findByRole('log');
         socket().acks['message:send'] = (input: { content: string }) =>
             message('u1', 'Ada', input.content, new Date().toISOString(), { mentions: ['olive'] });
-        const box = screen.getByRole('textbox', { name: 'Message general' });
+        const box = screen.getByRole('textbox', { name: s.composer.messageLabel('general') });
         await userEvent.type(box, 'hey @gar');
-        expect(screen.getByRole('listbox', { name: 'Mention someone' })).toHaveTextContent(
+        expect(screen.getByRole('listbox', { name: s.composer.mentions })).toHaveTextContent(
             '@Gardener',
         );
         await userEvent.keyboard('{Tab}');
@@ -262,10 +273,14 @@ describe('mentions', () => {
             ),
         );
         const randomLink = screen.getByRole('link', { name: /random/ });
-        expect(await within(randomLink).findByLabelText('1 unread mentions')).toHaveTextContent(
-            '@1',
-        );
-        expect(await screen.findByText('Gardener mentioned you in #random')).toBeInTheDocument();
+        expect(
+            await within(randomLink).findByLabelText(strings.nav.activity.mentions(1)),
+        ).toHaveTextContent('@1');
+        expect(
+            await screen.findByText(
+                hasText(fill(strings.alerts.mentionedIn, { name: 'Gardener', channel: 'random' })),
+            ),
+        ).toBeInTheDocument();
     });
 });
 
@@ -288,7 +303,7 @@ describe('image viewer', () => {
             }),
         ]);
         await screen.findByRole('log');
-        await userEvent.click(screen.getByRole('button', { name: 'View cover.png' }));
+        await userEvent.click(screen.getByRole('button', { name: s.message.view('cover.png') }));
         const dialog = await screen.findByRole('dialog', { name: 'cover.png' });
         expect(dialog).toHaveTextContent('1 / 2');
         await userEvent.keyboard('{ArrowRight}');

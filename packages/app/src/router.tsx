@@ -160,7 +160,14 @@ export const inviteRoute = createRoute({
     component: InvitePage,
 });
 
-export const settingsTabs = ['profile', 'appearance', 'voice', 'notifications', 'keys'] as const;
+export const settingsTabs = [
+    'profile',
+    'appearance',
+    'voice',
+    'notifications',
+    'keys',
+    'about',
+] as const;
 
 export const settingsRoute = createRoute({
     getParentRoute: () => appRoute,

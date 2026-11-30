@@ -8,4 +8,5 @@ export type {
     SecureStore,
     TrayAction,
     TrayState,
+    UpdateCheck,
 } from './platform/types';

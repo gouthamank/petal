@@ -7,6 +7,7 @@ import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { prefs, updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
+import type { Platform } from '#app/platform/types';
 import { ada, fakeApi, fakeAuth, platform } from '#app/test/fakes';
 
 const s = strings.settings;
@@ -23,9 +24,9 @@ afterEach(() =>
     }),
 );
 
-function setup(path = '/settings') {
+function setup(path = '/settings', overrides: Partial<Platform> = {}) {
     const api = fakeApi({ 'GET /api/me': ada, 'GET /api/servers': [] });
-    const services = createServices(platform, { api, auth: fakeAuth() });
+    const services = createServices({ ...platform, ...overrides }, { api, auth: fakeAuth() });
     const router = createAppRouter(services, createMemoryHistory({ initialEntries: [path] }));
     render(<Root services={services} router={router} />);
     return router;
@@ -124,4 +125,36 @@ it('limits luna and modern to the layouts and options that apply to them', async
     ).toHaveAttribute('aria-checked', 'true');
     await user.click(within(style).getByRole('radio', { name: new RegExp(s.theme.styles.tui) }));
     expect(prefs.get().messageLayout).toBe('boxed');
+});
+
+it('shows the version, platform and a manual update check on the about tab', async () => {
+    const check = vi.fn(async () => 'none' as const);
+    const openExternal = vi.fn();
+    setup('/settings?tab=about', {
+        kind: 'desktop',
+        version: '0.4.2',
+        openExternal,
+        updates: { onReady: () => () => {}, install: () => {}, check },
+    });
+    const user = userEvent.setup();
+    expect(await screen.findByText('0.4.2')).toBeInTheDocument();
+    expect(
+        screen.getByText(`${s.about.platforms.desktop} · ${s.about.os.mac}`),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: s.about.check }));
+    expect(check).toHaveBeenCalled();
+    expect(await screen.findByText(s.about.results.none)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: s.about.bug }));
+    expect(openExternal).toHaveBeenCalledWith(expect.stringContaining('/issues/new'));
+});
+
+it('hides the version and update check on the web', async () => {
+    setup('/settings?tab=about');
+    expect(
+        await screen.findByText(`${s.about.platforms.web} · ${s.about.os.mac}`),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(s.about.version)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: s.about.check })).not.toBeInTheDocument();
 });

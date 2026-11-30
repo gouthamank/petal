@@ -102,6 +102,7 @@ function setup(routes: Routes = {}) {
                 return () => {};
             },
             install: vi.fn(),
+            check: vi.fn(async () => 'none' as const),
         },
     };
     const api = fakeApi({

@@ -23,6 +23,7 @@ const platform: Platform = {
     updates: {
         onReady: (listener) => window.petal.onUpdateReady(listener),
         install: () => window.petal.installUpdate(),
+        check: () => window.petal.checkForUpdates(),
     },
 };
 

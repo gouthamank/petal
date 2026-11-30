@@ -1,6 +1,13 @@
-import type { PrivacyPane, ScreenPick, ScreenPickRequest, TrayAction, TrayState } from '@petal/app';
+import type {
+    PrivacyPane,
+    ScreenPick,
+    ScreenPickRequest,
+    TrayAction,
+    TrayState,
+    UpdateCheck,
+} from '@petal/app';
 
-export type { PrivacyPane, ScreenPick, ScreenPickRequest, TrayAction, TrayState };
+export type { PrivacyPane, ScreenPick, ScreenPickRequest, TrayAction, TrayState, UpdateCheck };
 
 export interface PetalBridge {
     os: 'mac' | 'windows' | 'linux' | 'unknown';
@@ -22,6 +29,7 @@ export interface PetalBridge {
     onIdleChange(listener: (idle: boolean) => void): () => void;
     onUpdateReady(listener: (version: string) => void): () => void;
     installUpdate(): void;
+    checkForUpdates(): Promise<UpdateCheck>;
 }
 
 export const IPC = {
@@ -42,6 +50,7 @@ export const IPC = {
     idle: 'petal:idle',
     updateReady: 'petal:update-ready',
     installUpdate: 'petal:install-update',
+    checkUpdate: 'petal:check-update',
 } as const;
 
 export const DEEP_LINK_SCHEME = 'petal';

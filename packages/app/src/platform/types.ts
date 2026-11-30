@@ -33,6 +33,8 @@ export interface TrayState {
 
 export type TrayAction = 'mute' | 'deafen' | 'leave';
 
+export type UpdateCheck = 'none' | 'downloading' | 'ready' | 'disabled' | 'error';
+
 export interface Platform {
     kind: 'web' | 'desktop';
     /** Empty means same origin. */
@@ -56,5 +58,6 @@ export interface Platform {
     updates?: {
         onReady(listener: (version: string) => void): () => void;
         install(): void;
+        check(): Promise<UpdateCheck>;
     };
 }

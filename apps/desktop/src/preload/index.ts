@@ -45,6 +45,7 @@ const bridge: PetalBridge = {
     onIdleChange: (listener) => listen(IPC.idle, listener),
     onUpdateReady: (listener) => listen(IPC.updateReady, listener),
     installUpdate: () => ipcRenderer.send(IPC.installUpdate),
+    checkForUpdates: () => ipcRenderer.invoke(IPC.checkUpdate),
 };
 
 contextBridge.exposeInMainWorld('petal', bridge);

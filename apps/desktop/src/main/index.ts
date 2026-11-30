@@ -9,7 +9,7 @@ import { installScreenPicker } from './screen';
 import { devIcon, resource } from './resources';
 import { secureDelete, secureGet, secureSet } from './secure-store';
 import { createTray } from './tray';
-import { startUpdater } from './updater';
+import { startUpdater, type Updater } from './updater';
 
 app.setName('Petal');
 // Dev only: a profile suffix gives a second instance its own session, so two users can be tested side by side.
@@ -20,7 +20,7 @@ registerAppScheme();
 let mainWindow: BrowserWindow | null = null;
 let rendererReady = false;
 let quitting = false;
-let installUpdate: () => void = () => {};
+let updates: Updater | null = null;
 const pendingLinks: string[] = [];
 
 const isExternal = (url: unknown): url is string =>
@@ -150,8 +150,9 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on(IPC.openPrivacy, (_event, pane: PrivacyPane) => openPrivacySettings(pane));
     ipcMain.on(IPC.installUpdate, () => {
         quitting = true;
-        installUpdate();
+        updates?.install();
     });
+    ipcMain.handle(IPC.checkUpdate, () => updates?.check() ?? 'disabled');
     ipcMain.handle(IPC.secureGet, (_event, key: string) => secureGet(key));
     ipcMain.handle(IPC.secureSet, (_event, key: string, value: string) => secureSet(key, value));
     ipcMain.handle(IPC.secureDelete, (_event, key: string) => secureDelete(key));
@@ -174,9 +175,7 @@ if (!app.requestSingleInstanceLock()) {
             },
         });
         ipcMain.on(IPC.trayState, (_event, state: TrayState) => tray.setState(state));
-        installUpdate = startUpdater((version) =>
-            mainWindow?.webContents.send(IPC.updateReady, version),
-        );
+        updates = startUpdater((version) => mainWindow?.webContents.send(IPC.updateReady, version));
 
         createWindow();
         const initial = process.argv.find((arg) => arg.startsWith(`${DEEP_LINK_SCHEME}://`));

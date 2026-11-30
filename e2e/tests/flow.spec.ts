@@ -62,6 +62,19 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
             await expect(p.page.getByText('Ada', { exact: false }).first()).toBeVisible();
             await expect(p.page.getByText(/June( \(you\))?$/).first()).toBeVisible();
         }
+        await ada.page
+            .getByRole('button', { name: fill(voice.stage.pin, { name: 'June' }) })
+            .click({ force: true });
+        await expect(
+            ada.page.getByRole('radio', { name: new RegExp(voice.stage.layouts.speaker) }),
+        ).toHaveAttribute('aria-checked', 'true');
+        const strip = ada.page.getByLabel(voice.stage.participants);
+        await expect(strip.getByText('Ada', { exact: false })).toBeVisible();
+        await ada.page.keyboard.press('f');
+        const full = ada.page.getByRole('dialog', { name: voice.stage.fullscreenLabel });
+        await expect(full).toBeVisible();
+        await full.getByRole('button', { name: voice.stage.exitFullscreen }).click();
+        await expect(full).toHaveCount(0);
         await ada.page.getByRole('button', { name: voice.bar.inspect }).click();
         const inspector = ada.page.getByRole('complementary', { name: voice.inspector.title });
         await expect(inspector.getByText(/DTLS connected/).first()).toBeVisible();

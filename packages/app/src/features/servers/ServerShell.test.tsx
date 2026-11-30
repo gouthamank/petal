@@ -52,6 +52,8 @@ function setup(role: MemberRole) {
         ],
         'GET /api/servers/s1/reads': [],
         'GET /api/channels/c1/messages?limit=50': { messages: [], hasMore: false },
+        'GET /api/config': { appUrl: 'https://petal.test' },
+        'POST /api/servers/s1/invites': { code: 'aBc12345' },
     });
     const services = createServices(platform, { api, auth: fakeAuth() });
     const router = createAppRouter(
@@ -112,6 +114,18 @@ it('toggles the member list from the header and shows the count', async () => {
     expect(
         screen.getByRole('complementary', { name: strings.servers.members.title }),
     ).toBeInTheDocument();
+});
+
+it('invites people from the members pane', async () => {
+    setup('member');
+    const members = await screen.findByRole('complementary', {
+        name: strings.servers.members.title,
+    });
+    await userEvent.click(
+        within(members).getByRole('button', { name: strings.servers.members.invite }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: strings.servers.invite.title });
+    expect(await within(dialog).findByDisplayValue(/aBc12345/)).toBeInTheDocument();
 });
 
 it('shows the connection in the status line only while it is down', async () => {

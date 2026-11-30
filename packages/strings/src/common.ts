@@ -25,5 +25,7 @@ export const common = {
         code: 'Ctrl+E',
         quote: 'Ctrl+Shift+.',
         link: 'Ctrl+Shift+K',
+        fullscreen: 'F',
+        strip: 'S',
     },
 } as const;

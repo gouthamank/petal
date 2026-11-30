@@ -15,6 +15,7 @@ export const servers = {
     },
     members: {
         title: 'Members',
+        invite: 'Invite people',
         groups: { owner: 'Owner', admin: 'Admins', member: 'Members' },
         you: 'You',
         actionsFor: (name: string) => `Actions for ${name}`,

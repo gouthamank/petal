@@ -38,7 +38,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
                     [&nbsp;
                 </span>
             )}
-            {children}
+            {/* One inline box, so spaces next to nested spans survive flex layout. */}
+            <span>{children}</span>
             {bracket && (
                 <span aria-hidden className="tui-only opacity-60">
                     &nbsp;]

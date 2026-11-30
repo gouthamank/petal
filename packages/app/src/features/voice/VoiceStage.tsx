@@ -1,12 +1,24 @@
 import { strings } from '@petal/strings';
-import { Box, Button, cn, nameColor, Spinner } from '@petal/ui';
+import { useEffect, useRef, useState } from 'react';
+import { Box, Button, Choice, cn, Kbd, nameColor, Spinner } from '@petal/ui';
 import { useRealtime } from '#app/lib/realtime';
 import { Content, rich } from '#app/lib/rich';
 import type { ChatTarget } from '#app/lib/target';
-import { joinVoice } from '#app/voice/controller';
+import { joinVoice, leaveVoice, toggleDeafen, toggleMute } from '#app/voice/controller';
 import { participants, voice } from '#app/voice/store';
 import { useMe } from '#app/features/shell/useMe';
-import { VideoTile } from './VideoTile';
+import { overlay } from '#app/lib/overlays';
+import { prefs, updatePrefs } from '#app/lib/prefs';
+import { isTyping } from '#app/features/shell/useShortcuts';
+import {
+    fullscreenTile,
+    pinnedTile,
+    tileId,
+    togglePin,
+    useLastSpeaker,
+    type TileId,
+} from './stage';
+import { VideoTile, type TileProps } from './VideoTile';
 
 const s = strings.voice.stage;
 
@@ -103,64 +115,277 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
         );
     }
 
+    return <CallView target={target} name={name} />;
+}
+
+interface Tile {
+    id: TileId;
+    props: TileProps;
+}
+
+function useTiles(target: ChatTarget, name: (userId: string) => string): Tile[] {
+    const me = useMe();
+    const v = voice.use();
+    const here = participants.use()[target.channelId] ?? [];
     const people = here.length
         ? here
         : [{ userId: me.id, muted: v.muted, deafened: v.deafened, camera: false, screen: false }];
     const screens = [
         ...(v.local.screen
-            ? [
-                  {
-                      userId: me.id,
-                      track: v.local.screen,
-                      consumerId: undefined as string | undefined,
-                  },
-              ]
+            ? [{ userId: me.id, track: v.local.screen, consumerId: undefined }]
             : []),
         ...Object.entries(v.remotes).flatMap(([userId, m]) =>
-            m.screen
-                ? [
-                      {
-                          userId,
-                          track: m.screen.track,
-                          consumerId: m.screen.consumerId as string | undefined,
-                      },
-                  ]
-                : [],
+            m.screen ? [{ userId, track: m.screen.track, consumerId: m.screen.consumerId }] : [],
         ),
     ];
+    return [
+        ...screens.map((x) => ({
+            id: tileId('screen', x.userId),
+            props: {
+                userId: x.userId,
+                name: name(x.userId),
+                track: x.track,
+                consumerId: x.consumerId,
+                screen: true,
+                isMe: x.userId === me.id,
+            },
+        })),
+        ...people.map((p) => {
+            const isMe = p.userId === me.id;
+            const remote = v.remotes[p.userId];
+            return {
+                id: tileId('cam', p.userId),
+                props: {
+                    userId: p.userId,
+                    name: name(p.userId),
+                    track: isMe ? v.local.camera : remote?.camera?.track,
+                    consumerId: isMe ? undefined : remote?.camera?.consumerId,
+                    mirror: isMe,
+                    muted: isMe ? v.muted : p.muted,
+                    deafened: isMe ? v.deafened : p.deafened,
+                    image: target.members.find((m) => m.userId === p.userId)?.image,
+                    isMe,
+                },
+            };
+        }),
+    ];
+}
+
+function CallView({ target, name }: { target: ChatTarget; name: (userId: string) => string }) {
+    const me = useMe();
+    const p = prefs.use();
+    const tiles = useTiles(target, name);
+    const pinned = pinnedTile.use();
+    const full = fullscreenTile.use();
+    const cams = tiles.filter((t) => !t.props.screen).map((t) => t.props.userId);
+    const speaker = useLastSpeaker(cams, me.id);
+    const screens = tiles.filter((t) => t.props.screen);
+    const featured =
+        tiles.find((t) => t.id === pinned) ??
+        screens.at(-1) ??
+        tiles.find((t) => t.id === (speaker && tileId('cam', speaker))) ??
+        tiles[0];
+
+    useEffect(() => {
+        if (pinned && !tiles.some((t) => t.id === pinned)) pinnedTile.set(null);
+        if (full && !tiles.some((t) => t.id === full)) fullscreenTile.set(null);
+    }, [tiles, pinned, full]);
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (
+                e.metaKey ||
+                e.ctrlKey ||
+                e.altKey ||
+                overlay.get() ||
+                isTyping(document.activeElement)
+            )
+                return;
+            if (e.key.toLowerCase() === 'f' && featured && !fullscreenTile.get()) {
+                e.preventDefault();
+                fullscreenTile.set(featured.id);
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [featured]);
+
+    const tile = (t: Tile, extra: Partial<TileProps> = {}) => (
+        <VideoTile
+            key={t.id}
+            {...t.props}
+            {...extra}
+            pinned={pinned === t.id}
+            onPin={() => {
+                if (pinned !== t.id && p.callLayout === 'grid')
+                    updatePrefs({ callLayout: 'speaker' });
+                togglePin(t.id);
+            }}
+            onFullscreen={() => fullscreenTile.set(t.id)}
+        />
+    );
+
+    const others = tiles.filter((t) => t.id !== featured?.id);
+    const side = p.callStrip === 'side';
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col gap-[1ch] overflow-y-auto p-[2ch]">
-            {screens.map((s) => (
-                <VideoTile
-                    key={`screen-${s.userId}`}
-                    userId={s.userId}
-                    name={name(s.userId)}
-                    track={s.track}
-                    screen
-                    large
-                    isMe={s.userId === me.id}
+        <div className="flex min-h-0 flex-1 flex-col gap-[1ch] p-[2ch]">
+            <div className="flex flex-wrap items-center gap-x-[3ch] gap-y-1">
+                <Choice
+                    label={s.view}
+                    value={p.callLayout}
+                    onChange={(callLayout) => updatePrefs({ callLayout })}
+                    options={(['grid', 'speaker'] as const).map((value) => ({
+                        value,
+                        label: s.layouts[value],
+                    }))}
                 />
-            ))}
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,32ch),1fr))] gap-[1ch]">
-                {people.map((p) => {
-                    const isMe = p.userId === me.id;
-                    const remote = v.remotes[p.userId];
-                    return (
-                        <VideoTile
-                            key={p.userId}
-                            userId={p.userId}
-                            name={name(p.userId)}
-                            track={isMe ? v.local.camera : remote?.camera?.track}
-                            consumerId={isMe ? undefined : remote?.camera?.consumerId}
-                            mirror={isMe}
-                            muted={isMe ? v.muted : p.muted}
-                            deafened={isMe ? v.deafened : p.deafened}
-                            image={members.find((m) => m.userId === p.userId)?.image}
-                            isMe={isMe}
-                        />
-                    );
-                })}
+                {p.callLayout === 'speaker' && others.length > 0 && (
+                    <Choice
+                        label={s.strip}
+                        value={p.callStrip}
+                        onChange={(callStrip) => updatePrefs({ callStrip })}
+                        options={(['bottom', 'side'] as const).map((value) => ({
+                            value,
+                            label: s.strips[value],
+                        }))}
+                    />
+                )}
+            </div>
+            {p.callLayout === 'grid' ? (
+                <div className="flex min-h-0 flex-1 flex-col gap-[1ch] overflow-y-auto">
+                    {screens.map((t) => tile(t, { large: true }))}
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,32ch),1fr))] gap-[1ch]">
+                        {tiles.filter((t) => !t.props.screen).map((t) => tile(t))}
+                    </div>
+                </div>
+            ) : (
+                <div
+                    className={cn('flex min-h-0 flex-1 gap-[1ch]', side ? 'flex-row' : 'flex-col')}
+                >
+                    <div className="flex min-h-0 min-w-0 flex-1">
+                        {featured && tile(featured, { fill: true })}
+                    </div>
+                    {others.length > 0 && (
+                        <div
+                            aria-label={s.participants}
+                            className={cn(
+                                'flex shrink-0 gap-[1ch]',
+                                side
+                                    ? 'w-[30ch] flex-col overflow-y-auto'
+                                    : 'flex-row overflow-x-auto [&>*]:w-[28ch] [&>*]:shrink-0',
+                            )}
+                        >
+                            {others.map((t) => tile(t))}
+                        </div>
+                    )}
+                </div>
+            )}
+            {full && <FullscreenView tiles={tiles} />}
+        </div>
+    );
+}
+
+function FullscreenView({ tiles }: { tiles: Tile[] }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const v = voice.use();
+    const id = fullscreenTile.use();
+    const [strip, setStrip] = useState(true);
+    const [controls, setControls] = useState(true);
+    const hide = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const featured = tiles.find((t) => t.id === id);
+    const others = tiles.filter((t) => t.id !== id);
+
+    const wake = () => {
+        setControls(true);
+        clearTimeout(hide.current);
+        hide.current = setTimeout(() => setControls(false), 2500);
+    };
+
+    useEffect(() => {
+        const el = ref.current;
+        // Without the Fullscreen API (or if refused) this still works as an in-app overlay.
+        void el?.requestFullscreen?.().catch(() => {});
+        const onChange = () => !document.fullscreenElement && fullscreenTile.set(null);
+        const onKey = (e: KeyboardEvent) => {
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+            if (e.key === 'Escape') fullscreenTile.set(null);
+            if (e.key.toLowerCase() === 's') setStrip((x) => !x);
+            if (e.key.toLowerCase() === 'f') fullscreenTile.set(null);
+        };
+        document.addEventListener('fullscreenchange', onChange);
+        window.addEventListener('keydown', onKey);
+        wake();
+        return () => {
+            document.removeEventListener('fullscreenchange', onChange);
+            window.removeEventListener('keydown', onKey);
+            clearTimeout(hide.current);
+            if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+        };
+    }, []);
+
+    const bar = strings.voice.bar;
+    const keys = strings.common.keys;
+    return (
+        <div
+            ref={ref}
+            role="dialog"
+            aria-label={s.fullscreenLabel}
+            onMouseMove={wake}
+            className={cn('fixed inset-0 z-50 flex flex-col bg-bg', !controls && 'cursor-none')}
+        >
+            <div className="flex min-h-0 flex-1 p-[1ch]">
+                {featured && <VideoTile key={featured.id} {...featured.props} fill />}
+            </div>
+            {strip && others.length > 0 && (
+                <div
+                    aria-label={s.participants}
+                    className="flex shrink-0 gap-[1ch] overflow-x-auto px-[1ch] pb-[1ch] [&>*]:w-[24ch] [&>*]:shrink-0"
+                >
+                    {others.map((t) => (
+                        <button
+                            key={t.id}
+                            type="button"
+                            aria-label={t.props.name}
+                            onClick={() => fullscreenTile.set(t.id)}
+                            className="text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        >
+                            <VideoTile {...t.props} />
+                        </button>
+                    ))}
+                </div>
+            )}
+            <div
+                className={cn(
+                    'absolute top-[1ch] left-1/2 flex max-w-[calc(100%-2ch)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-[2ch] gap-y-1 rounded-box border border-line bg-bg/90 px-[2ch] py-1 transition-opacity duration-300',
+                    controls ? 'opacity-100' : 'pointer-events-none opacity-0',
+                )}
+            >
+                <Button onClick={() => void toggleMute()}>{v.muted ? bar.unmute : bar.mute}</Button>
+                <Button onClick={() => void toggleDeafen()}>
+                    {v.deafened ? bar.undeafen : bar.deafen}
+                </Button>
+                {others.length > 0 && (
+                    <Button aria-pressed={strip} onClick={() => setStrip((x) => !x)}>
+                        {strip ? s.hideStrip : s.showStrip}
+                    </Button>
+                )}
+                <Button onClick={() => fullscreenTile.set(null)}>{s.exitFullscreen}</Button>
+                <Button
+                    variant="danger"
+                    onClick={() => {
+                        fullscreenTile.set(null);
+                        void leaveVoice();
+                    }}
+                >
+                    {bar.leave}
+                </Button>
+                <span className="whitespace-nowrap text-dim">
+                    {rich(s.keys, {
+                        strip: <Kbd>{keys.strip}</Kbd>,
+                        exit: <Kbd>{keys.esc}</Kbd>,
+                    })}
+                </span>
             </div>
         </div>
     );

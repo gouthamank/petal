@@ -3,6 +3,9 @@ import { defaultTheme, skinPalettes, skins, themeFor, type Scheme, type Skin } f
 
 export type MessageLayout = 'inline' | 'grouped' | 'boxed' | 'tree';
 
+export type CallLayout = 'grid' | 'speaker';
+export type CallStrip = 'bottom' | 'side';
+
 export interface Prefs {
     skin: Skin;
     themeMode: 'system' | 'dark' | 'light';
@@ -19,6 +22,8 @@ export interface Prefs {
     notifications: boolean;
     pushToTalk: boolean;
     pttKey: string;
+    callLayout: CallLayout;
+    callStrip: CallStrip;
 }
 
 export const fonts = ['jetbrains', 'fira', 'geist', 'cascadia', 'source', 'system'] as const;
@@ -41,6 +46,8 @@ const defaults: Prefs = {
     notifications: true,
     pushToTalk: false,
     pttKey: 'Backquote',
+    callLayout: 'grid',
+    callStrip: 'bottom',
 };
 
 // v2 added a roomier cozy (old compact is now dense); v3 split theme into a mode plus a theme per scheme.

@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { strings } from '@petal/strings';
-import { Avatar, cn, nameColor } from '@petal/ui';
+import { fill, strings as allStrings } from '@petal/strings';
+import { Avatar, Button, cn, IconButton, nameColor } from '@petal/ui';
 import { useServices } from '#app/lib/services';
-import { preferWidth } from '#app/voice/controller';
+import { preferWidth, toggleScreen } from '#app/voice/controller';
+import { previewOwnShare } from './stage';
 import { useSpeaking } from './useSpeaking';
 
-const s = strings.voice.tile;
+const s = allStrings.voice.tile;
+const st = allStrings.voice.stage;
 
 export interface TileProps {
     userId: string;
@@ -19,6 +21,10 @@ export interface TileProps {
     image?: string | null;
     isMe?: boolean;
     large?: boolean;
+    fill?: boolean;
+    pinned?: boolean;
+    onPin?(): void;
+    onFullscreen?(): void;
 }
 
 export function VideoTile({
@@ -33,18 +39,25 @@ export function VideoTile({
     image,
     isMe,
     large,
+    fill: filled,
+    pinned,
+    onPin,
+    onFullscreen,
 }: TileProps) {
     const { api } = useServices();
     const video = useRef<HTMLVideoElement>(null);
     const box = useRef<HTMLDivElement>(null);
     useSpeaking(box, userId, { muted: muted || screen, self: isMe });
+    const ownShare = !!(isMe && screen);
+    const preview = previewOwnShare.use();
+    const showVideo = !!track && (!ownShare || preview);
 
     useEffect(() => {
         const el = video.current;
-        if (!el || !track) return;
+        if (!el || !track || !showVideo) return;
         el.srcObject = new MediaStream([track]);
         void el.play().catch(() => {});
-    }, [track]);
+    }, [track, showVideo]);
 
     useEffect(() => {
         const el = box.current;
@@ -61,11 +74,11 @@ export function VideoTile({
             ref={box}
             className={cn(
                 'group relative flex animate-rise flex-col overflow-hidden rounded-box border border-line bg-bg-2 transition-colors duration-200',
-                large ? 'min-h-[40vh]' : 'aspect-video',
+                filled ? 'h-full min-h-0 w-full' : large ? 'min-h-[40vh]' : 'aspect-video',
                 track && 'data-[speaking]:border-ok',
             )}
         >
-            {track ? (
+            {showVideo ? (
                 <video
                     ref={video}
                     autoPlay
@@ -77,6 +90,17 @@ export function VideoTile({
                         mirror && '-scale-x-100',
                     )}
                 />
+            ) : ownShare ? (
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 p-[2ch] text-center">
+                    <b>{s.ownShare}</b>
+                    <p className="text-dim">{s.ownShareHint}</p>
+                    <div className="flex flex-wrap justify-center gap-[2ch]">
+                        <Button variant="danger" onClick={() => void toggleScreen()}>
+                            {s.stopSharing}
+                        </Button>
+                        <Button onClick={() => previewOwnShare.set(true)}>{s.showPreview}</Button>
+                    </div>
+                </div>
             ) : (
                 <div className="flex flex-1 items-center justify-center">
                     <Avatar
@@ -88,6 +112,31 @@ export function VideoTile({
                             !image && nameColor(userId, isMe),
                         )}
                     />
+                </div>
+            )}
+            {ownShare && preview && (
+                <div className="absolute top-1 left-1 rounded-[3px] bg-bg/80">
+                    <Button variant="ghost" onClick={() => previewOwnShare.set(false)}>
+                        {s.hidePreview}
+                    </Button>
+                </div>
+            )}
+            {(onPin || onFullscreen) && (
+                <div className="absolute top-1 right-1 flex gap-0.5 rounded-[3px] bg-bg/80 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-pressed=true]]:opacity-100">
+                    {onPin && (
+                        <IconButton
+                            label={fill(pinned ? st.unpin : st.pin, { name })}
+                            aria-pressed={!!pinned}
+                            onClick={onPin}
+                        >
+                            {pinned ? '◆' : '◇'}
+                        </IconButton>
+                    )}
+                    {onFullscreen && (
+                        <IconButton label={fill(st.fullscreen, { name })} onClick={onFullscreen}>
+                            ⤢
+                        </IconButton>
+                    )}
                 </div>
             )}
             <div className="absolute inset-x-0 bottom-0 flex items-center gap-[1ch] bg-bg/80 px-[1ch]">

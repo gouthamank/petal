@@ -23,6 +23,8 @@ import { openDm } from '#app/features/dms/openDm';
 import { PresenceGlyph } from '#app/features/dms/PresenceGlyph';
 import { useMe } from '#app/features/shell/useMe';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
+import { rowClass } from '#app/features/nav/NavPane';
+import { InviteDialog } from './dialogs/InviteDialog';
 import { NicknameDialog } from './dialogs/NicknameDialog';
 import { useServer } from './useServer';
 
@@ -39,6 +41,7 @@ export function MemberList() {
     const me = useMe();
     const { data: members = [] } = useQuery(membersQuery(api, server.id));
     const [renaming, setRenaming] = useState<Member | null>(null);
+    const [inviting, setInviting] = useState(false);
 
     const act = async (fn: () => Promise<unknown>) => {
         try {
@@ -131,6 +134,18 @@ export function MemberList() {
             className="petal-sidebar border-l border-line"
             bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
+            {can(role, 'invite:create') && (
+                <button
+                    type="button"
+                    onClick={() => setInviting(true)}
+                    className={cn(rowClass, 'mb-2 w-full')}
+                >
+                    <span aria-hidden className="w-[1ch] text-accent">
+                        +
+                    </span>
+                    {s.invite}
+                </button>
+            )}
             {groups.map((groupRole) => {
                 const list = members
                     .filter((m) => m.role === groupRole)
@@ -173,9 +188,7 @@ export function MemberList() {
                                     >
                                         {member.nickname ?? member.name}
                                     </span>
-                                    <span className="text-dim">
-                                        {isMe ? s.you : member.role === 'owner' ? '★' : ''}
-                                    </span>
+                                    {isMe && <span className="text-dim">{s.you}</span>}
                                     {actions(member)}
                                 </div>
                             );
@@ -192,6 +205,7 @@ export function MemberList() {
                     self={false}
                 />
             )}
+            <InviteDialog open={inviting} onOpenChange={setInviting} serverId={server.id} />
         </ResizablePanel>
     );
 }

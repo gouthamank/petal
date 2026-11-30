@@ -5,6 +5,7 @@ import { rooms } from '#server/socket/realtime';
 import type { AppServer } from '#server/socket/register';
 import type { DmService } from './dms';
 import type { ServerService } from './servers';
+import type { FriendService } from './friends';
 
 const { user } = schema;
 
@@ -18,8 +19,9 @@ export function createPresenceService(deps: {
     io: AppServer;
     servers: ServerService;
     dms: DmService;
+    friends: FriendService;
 }) {
-    const { db, io, servers, dms } = deps;
+    const { db, io, servers, dms, friends } = deps;
     const sockets = new Map<string, Map<string, boolean>>();
     const chosen = new Map<string, Chosen>();
     const lastSent = new Map<string, string>();
@@ -35,11 +37,16 @@ export function createPresenceService(deps: {
     }
 
     async function audience(userId: string): Promise<string[]> {
-        const [serverIds, partners] = await Promise.all([
+        const [serverIds, partners, mutual] = await Promise.all([
             servers.serverIdsFor(userId),
             dms.partnerIds(userId),
+            friends.friendIds(userId),
         ]);
-        return [rooms.user(userId), ...serverIds.map(rooms.server), ...partners.map(rooms.user)];
+        return [
+            rooms.user(userId),
+            ...serverIds.map(rooms.server),
+            ...[...partners, ...mutual].map(rooms.user),
+        ];
     }
 
     async function publish(userId: string, force = false) {
@@ -60,6 +67,7 @@ export function createPresenceService(deps: {
 
     return {
         effective,
+        publish,
 
         async connect(userId: string, socketId: string) {
             if (!chosen.has(userId)) chosen.set(userId, await load(userId));

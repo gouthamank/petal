@@ -29,6 +29,21 @@ export const userSummarySchema = z.object({
 });
 export type UserSummary = z.infer<typeof userSummarySchema>;
 
+export const friendStatuses = ['friend', 'incoming', 'outgoing'] as const;
+export type FriendStatus = (typeof friendStatuses)[number];
+
+export const friendSchema = z.object({
+    user: userSummarySchema,
+    status: z.enum(friendStatuses),
+    since: z.string(),
+});
+export type Friend = z.infer<typeof friendSchema>;
+
+export const friendRequestInput = z.object({
+    username: z.string().trim().min(1).max(40),
+});
+export type FriendRequestInput = z.infer<typeof friendRequestInput>;
+
 export const dmSchema = z.object({
     id: z.string(),
     kind: z.enum(['dm', 'group']),

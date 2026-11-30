@@ -19,6 +19,8 @@ import type { DmService } from './dms';
 import { FILES_PREFIX } from './storage';
 import type { ServerService } from './servers';
 import { uuidv7 } from './uuidv7';
+import { strings } from '@petal/strings';
+import type { FriendService } from './friends';
 
 const { messages, reactions, attachments, channelReads, channels, serverMembers, user } = schema;
 
@@ -37,7 +39,12 @@ const toAttachment = (a: AttachmentRow): Attachment => ({
     url: `${FILES_PREFIX}${a.key.split('/').map(encodeURIComponent).join('/')}`,
 });
 
-export function createMessageService(db: Db, servers: ServerService, dms: DmService) {
+export function createMessageService(
+    db: Db,
+    servers: ServerService,
+    dms: DmService,
+    friends: FriendService,
+) {
     async function channelFor(channelId: string, userId: string) {
         const [channel] = await db.select().from(channels).where(eq(channels.id, channelId));
         if (!channel) throw new AppError('NOT_FOUND', 'Channel not found');
@@ -259,6 +266,12 @@ export function createMessageService(db: Db, servers: ServerService, dms: DmServ
         }> {
             const access = await channelFor(input.channelId, userId);
             const { channel } = access;
+            if (channel.dmKey) {
+                const other = access.participantIds?.find((id) => id !== userId);
+                if (other && (await friends.blockedEither(userId, other))) {
+                    throw new AppError('FORBIDDEN', strings.friends.errors.notAcceptingMessages);
+                }
+            }
             if (channel.type === 'voice')
                 throw new AppError('BAD_REQUEST', 'Messages can only be sent in text channels');
             const threadId = input.threadId ?? null;

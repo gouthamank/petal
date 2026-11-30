@@ -20,6 +20,7 @@ import { useServices } from './services';
 import { createSocket, type PetalSocket } from './socket';
 import { flash } from './status';
 import { named } from '#app/lib/rich';
+import { removeFriend, upsertFriend } from './friends';
 
 export type ConnectionState = 'connecting' | 'online' | 'offline';
 
@@ -141,6 +142,9 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         });
         socket.on('voice:ended', ({ reason }) => void endVoice(reason));
         socket.on('connect_error', () => setState('offline'));
+
+        socket.on('friend:upserted', (friend) => upsertFriend(qc, friend));
+        socket.on('friend:removed', ({ userId }) => removeFriend(qc, userId));
 
         socket.on('server:joined', (summary) =>
             updateList((list) => upsertBy(list, summary, (s) => s.id)),

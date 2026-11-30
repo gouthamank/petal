@@ -1,6 +1,9 @@
 import { plural } from './format';
 
 export const dms = {
+    errors: {
+        notContact: 'You can only message friends or people who share a server with you',
+    },
     status: {
         online: 'Online',
         idle: 'Idle',

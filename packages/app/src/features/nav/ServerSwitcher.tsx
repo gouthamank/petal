@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useQueries, useSuspenseQuery } from '@tanstack/react-query';
-import { strings } from '@petal/strings';
+import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { fill, strings } from '@petal/strings';
 import { Avatar, cn, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@petal/ui';
 import { dmsQuery, isDmUnread } from '#app/lib/dms';
+import { friendsQuery } from '#app/lib/friends';
 import { openOverlay } from '#app/lib/overlays';
 import { serversQuery } from '#app/lib/queries';
 import { isUnread, readsQuery } from '#app/lib/reads';
@@ -11,7 +12,25 @@ import { useServices } from '#app/lib/services';
 
 const s = strings.nav;
 
-function Activity({ mentions, unread }: { mentions: number; unread: boolean }) {
+function Activity({
+    mentions,
+    unread,
+    requests = 0,
+}: {
+    mentions: number;
+    unread: boolean;
+    requests?: number;
+}) {
+    if (requests > 0) {
+        return (
+            <span
+                className="ml-auto rounded-[3px] bg-accent px-[0.5ch] font-normal text-accent-ink"
+                aria-label={fill(strings.friends.badge, { count: requests })}
+            >
+                +{requests}
+            </span>
+        );
+    }
     if (mentions > 0) {
         return (
             <span
@@ -43,6 +62,9 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
         mentions: (reads[i]?.data ?? []).reduce((n, r) => n + r.mentionCount, 0),
     }));
     const dmUnread = dms.some((d) => d.id !== channelId && isDmUnread(d));
+    const requests = (useQuery(friendsQuery(api)).data ?? []).filter(
+        (f) => f.status === 'incoming',
+    ).length;
     const current = servers.find((s) => s.id === serverId);
     const elsewhere = activity.filter((a) => a.server.id !== serverId);
     const elsewhereMentions = elsewhere.reduce((n, a) => n + a.mentions, 0);
@@ -70,7 +92,11 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
                             {current?.name ?? s.home}
                         </span>
                         <span className="font-normal text-dim">▾</span>
-                        <Activity mentions={elsewhereMentions} unread={elsewhereUnread} />
+                        <Activity
+                            mentions={elsewhereMentions}
+                            unread={elsewhereUnread}
+                            requests={serverId ? requests : 0}
+                        />
                     </button>
                 </MenuTrigger>
                 <MenuContent align="start" className="w-[29ch]">
@@ -79,7 +105,11 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
                         onSelect={() => void navigate({ to: '/' })}
                     >
                         <span className={cn(!serverId && 'font-bold text-accent')}>{s.home}</span>
-                        <Activity mentions={0} unread={!!serverId && dmUnread} />
+                        <Activity
+                            mentions={0}
+                            unread={!!serverId && dmUnread}
+                            requests={requests}
+                        />
                     </MenuItem>
                     {activity.map(({ server, unread, mentions }) => {
                         const active = server.id === serverId;

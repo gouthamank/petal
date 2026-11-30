@@ -5,7 +5,6 @@ import { list, strings } from '@petal/strings';
 import { Avatar, Button, cn, IconButton, nameColor, Tooltip } from '@petal/ui';
 import { dmMembers, dmsQuery } from '#app/lib/dms';
 import { sidePanel, toggleSidePanel } from '#app/lib/panels';
-import { usePresence } from '#app/lib/presence';
 import { useRealtime } from '#app/lib/realtime';
 import { Content } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
@@ -21,14 +20,15 @@ import { VoiceStage } from '#app/features/voice/VoiceStage';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { SlidePanel } from '#app/features/shell/SlidePanel';
 import { PresenceGlyph } from './PresenceGlyph';
+import { PeopleProvider, UserName } from '#app/features/profile/UserName';
+import { usePresence } from '#app/lib/presence';
 
 const s = strings.dms.page;
 
-function StatusText({ userId }: { userId: string }) {
-    const p = usePresence(userId);
-    if (p.status === 'offline' || !p.text)
-        return <span className="text-dim">{strings.dms.status[p.status]}</span>;
-    return <span className="petal-content min-w-0 truncate text-dim">{p.text}</span>;
+function CustomStatus({ userId }: { userId: string }) {
+    const { status, text } = usePresence(userId);
+    if (status === 'offline' || !text) return null;
+    return <span className="petal-content min-w-0 truncate text-dim">{text}</span>;
 }
 
 function People({ dm }: { dm: Dm }) {
@@ -42,23 +42,27 @@ function People({ dm }: { dm: Dm }) {
             defaultWidth="28ch"
             min={180}
             max={420}
-            className="border-l border-line"
-            bodyClassName="overflow-y-auto py-2"
+            className="petal-sidebar border-l border-line"
+            bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
-            <h3 className="px-[1ch] text-dim">── {s.peopleHeading(dm.participants.length)}</h3>
+            <h3 className="petal-section-head px-[1ch] text-dim">
+                <span className="tui-only">── </span>
+                {s.peopleHeading(dm.participants.length)}
+            </h3>
             {dm.participants.map((p) => (
                 <div
                     key={p.userId}
                     className="flex animate-slide-in items-center gap-[1ch] px-[1ch]"
                 >
                     <Avatar name={p.name} src={api.assetUrl(p.image)} size={16} />
-                    <span
-                        className={cn(
-                            'petal-content min-w-0 flex-1 truncate',
-                            nameColor(p.userId, p.userId === me.id),
-                        )}
-                    >
-                        {p.name}
+                    <span className="min-w-0 flex-1 truncate">
+                        <UserName
+                            userId={p.userId}
+                            className={nameColor(p.userId, p.userId === me.id)}
+                            title={`@${p.username}`}
+                        >
+                            {p.name}
+                        </UserName>
                     </span>
                     <PresenceGlyph userId={p.userId} />
                 </div>
@@ -98,81 +102,90 @@ export function DmPage() {
     const live = here.length > 0;
 
     return (
-        <div className="flex min-h-0 flex-1">
-            <div className="flex min-w-0 flex-1 flex-col">
-                <header className="flex shrink-0 items-baseline gap-[1ch] border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
-                    {other ? (
-                        <PresenceGlyph userId={other.userId} />
-                    ) : (
-                        <span className="font-bold text-accent">&amp;</span>
-                    )}
-                    <h1 className="petal-content font-bold">{title}</h1>
-                    {other ? (
-                        <StatusText userId={other.userId} />
-                    ) : (
-                        <span className="text-dim">{s.count(dm.participants.length)}</span>
-                    )}
-                    <div className="ml-auto flex items-baseline gap-[2ch]">
-                        {!inCall && (
-                            <Button
-                                variant={live ? 'primary' : 'default'}
-                                disabled={!socket || v.status === 'joining'}
-                                onClick={() => socket && void joinVoice(socket, dm.id, null)}
-                            >
-                                <span aria-hidden>☏</span> {live ? s.joinCall : s.call}
-                            </Button>
+        <PeopleProvider people={dm.participants}>
+            <div className="flex min-h-0 flex-1">
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <header className="flex shrink-0 items-baseline gap-[1ch] border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
+                        {other ? (
+                            <PresenceGlyph userId={other.userId} />
+                        ) : (
+                            <span className="font-bold text-accent">&amp;</span>
                         )}
-                        {dm.kind === 'group' && (
-                            <Tooltip content={showPeople ? s.hidePeople : s.showPeople}>
-                                <IconButton
-                                    label={s.togglePeople}
-                                    onClick={toggleSidePanel}
-                                    className={cn(showPeople && 'text-fg')}
-                                >
-                                    {s.people}
-                                </IconButton>
-                            </Tooltip>
-                        )}
-                    </div>
-                </header>
-                {inCall && (
-                    <div className="flex max-h-[55%] min-h-[30%] shrink-0 animate-fade-in flex-col border-b border-line">
-                        <VoiceStage target={target} />
-                    </div>
-                )}
-                {!inCall && live && (
-                    <div className="shrink-0 animate-fade-in border-b border-line px-[2ch] py-1 text-dim">
-                        <span className="text-ok">☏</span> {s.callInProgress} ·{' '}
-                        <Content>
-                            {list(
-                                here.map(
-                                    (p) =>
-                                        dm.participants.find((x) => x.userId === p.userId)?.name ??
-                                        s.someone,
-                                ),
+                        <h1 className="font-bold">
+                            {other ? (
+                                <UserName userId={other.userId}>{title}</UserName>
+                            ) : (
+                                <span className="petal-content">{title}</span>
                             )}
-                        </Content>
+                        </h1>
+                        {other && <span className="petal-content text-dim">@{other.username}</span>}
+                        {other ? (
+                            <CustomStatus userId={other.userId} />
+                        ) : (
+                            <span className="text-dim">{s.count(dm.participants.length)}</span>
+                        )}
+                        <div className="ml-auto flex items-baseline gap-[2ch]">
+                            {!inCall && (
+                                <Button
+                                    variant={live ? 'primary' : 'default'}
+                                    disabled={!socket || v.status === 'joining'}
+                                    onClick={() => socket && void joinVoice(socket, dm.id, null)}
+                                >
+                                    <span aria-hidden>☏</span> {live ? s.joinCall : s.call}
+                                </Button>
+                            )}
+                            {dm.kind === 'group' && (
+                                <Tooltip content={showPeople ? s.hidePeople : s.showPeople}>
+                                    <IconButton
+                                        label={s.togglePeople}
+                                        onClick={toggleSidePanel}
+                                        className={cn(showPeople && 'text-fg')}
+                                    >
+                                        {s.people}
+                                    </IconButton>
+                                </Tooltip>
+                            )}
+                        </div>
+                    </header>
+                    {inCall && (
+                        <div className="flex max-h-[55%] min-h-[30%] shrink-0 animate-fade-in flex-col border-b border-line">
+                            <VoiceStage target={target} />
+                        </div>
+                    )}
+                    {!inCall && live && (
+                        <div className="shrink-0 animate-fade-in border-b border-line px-[2ch] py-1 text-dim">
+                            <span className="text-ok">☏</span> {s.callInProgress} ·{' '}
+                            <Content>
+                                {list(
+                                    here.map(
+                                        (p) =>
+                                            dm.participants.find((x) => x.userId === p.userId)
+                                                ?.name ?? s.someone,
+                                    ),
+                                )}
+                            </Content>
+                        </div>
+                    )}
+                    <div key={dm.id} className="flex min-h-0 flex-1 animate-view-in flex-col">
+                        <ChatView
+                            target={target}
+                            readId={dm.lastReadId}
+                            openThread={(m) => setThread(m.id)}
+                        />
                     </div>
-                )}
-                <div key={dm.id} className="flex min-h-0 flex-1 animate-view-in flex-col">
-                    <ChatView
-                        target={target}
-                        readId={dm.lastReadId}
-                        openThread={(m) => setThread(m.id)}
-                    />
                 </div>
+                {inspecting && inCall ? (
+                    <Inspector />
+                ) : thread ? (
+                    <ThreadPanel target={target} rootId={thread} onClose={() => setThread()} />
+                ) : (
+                    dm.kind === 'group' && (
+                        <SlidePanel open={showPeople}>
+                            <People dm={dm} />
+                        </SlidePanel>
+                    )
+                )}
             </div>
-            {inspecting && inCall ? (
-                <Inspector />
-            ) : thread ? (
-                <ThreadPanel target={target} rootId={thread} onClose={() => setThread()} />
-            ) : (
-                dm.kind === 'group' && (
-                    <SlidePanel open={showPeople}>
-                        <People dm={dm} />
-                    </SlidePanel>
-                )
-            )}
-        </div>
+        </PeopleProvider>
     );
 }

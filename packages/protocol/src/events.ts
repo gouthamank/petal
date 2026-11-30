@@ -8,7 +8,13 @@ import {
     sendMessageInput,
 } from './messages';
 import { channelSchema, memberSchema, serverSchema, serverSummarySchema } from './servers';
-import { dmSchema, presenceSchema, selectableStatuses, setPresenceInput } from './social';
+import {
+    dmSchema,
+    friendSchema,
+    presenceSchema,
+    selectableStatuses,
+    setPresenceInput,
+} from './social';
 import {
     consumerOptionsSchema,
     joinVoiceAck,
@@ -104,6 +110,8 @@ export const serverEvents = {
     'channels:reordered': z.object({ serverId: z.string(), channels: z.array(channelSchema) }),
     'member:upserted': z.object({ serverId: z.string(), member: memberSchema }),
     'member:removed': z.object({ serverId: z.string(), userId: z.string() }),
+    'friend:upserted': friendSchema,
+    'friend:removed': z.object({ userId: z.string() }),
     'message:created': messageSchema,
     'message:updated': messageSchema,
     'message:deleted': z.object({

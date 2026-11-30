@@ -10,11 +10,13 @@ import type { Env } from './env';
 import { AppError, httpStatus } from './errors';
 import { registerAuthRoutes } from './routes/auth';
 import { registerDmRoutes } from './routes/dms';
+import { registerFriendRoutes } from './routes/friends';
 import { registerMeRoutes } from './routes/me';
 import { registerMessageRoutes } from './routes/messages';
 import { registerServerRoutes } from './routes/servers';
 import { createSmtpMailer, type Mailer } from './services/mailer';
 import { createDmService } from './services/dms';
+import { createFriendService } from './services/friends';
 import { createMessageService } from './services/messages';
 import { createPresenceService } from './services/presence';
 import { createServerService } from './services/servers';
@@ -107,9 +109,10 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     });
     const realtime = createRealtime(io);
     const servers = createServerService(database.db);
-    const dms = createDmService(database.db);
-    const messages = createMessageService(database.db, servers, dms);
-    const presence = createPresenceService({ db: database.db, io, servers, dms });
+    const friends = createFriendService(database.db);
+    const dms = createDmService(database.db, friends);
+    const messages = createMessageService(database.db, servers, dms, friends);
+    const presence = createPresenceService({ db: database.db, io, servers, dms, friends });
     const pool = await createWorkerPool({
         count: env.RTC_WORKERS,
         announcedIp: env.RTC_ANNOUNCED_IP,
@@ -159,11 +162,16 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
                     if (dm) realtime.toUser(id).emit('dm:upserted', dm);
                 }
             }
+            for (const otherId of await friends.relatedIds(userId)) {
+                const friend = await friends.friendFor(otherId, userId);
+                if (friend) realtime.toUser(otherId).emit('friend:upserted', friend);
+            }
         },
     );
     registerServerRoutes(http, { auth, servers, realtime, storage, voice });
     registerMessageRoutes(http, { auth, messages, storage });
     registerDmRoutes(http, { auth, dms, realtime, voice });
+    registerFriendRoutes(http, { auth, friends, realtime, presence });
     registerSocketHandlers(io, {
         auth,
         servers,

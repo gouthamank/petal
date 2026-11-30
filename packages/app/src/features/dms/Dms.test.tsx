@@ -103,7 +103,7 @@ it('lists conversations with presence and unread state', async () => {
     expect(await within(row).findByLabelText(s.status.dnd)).toBeInTheDocument();
 });
 
-it('opens a 1:1 conversation with status, chat and dm-only commands', async () => {
+it('opens a 1:1 conversation with custom status, chat and dm-only commands', async () => {
     setup('/dm/d1');
     expect(await screen.findByRole('heading', { name: 'June' })).toBeInTheDocument();
     expect(await screen.findByText('hey ada')).toBeInTheDocument();

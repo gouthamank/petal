@@ -5,6 +5,7 @@ import { Box, Button, Kbd } from '@petal/ui';
 import { openOverlay } from '#app/lib/overlays';
 import { serversQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
+import { FriendsSection } from './FriendsSection';
 
 const s = strings.home;
 
@@ -26,6 +27,8 @@ export function HomePage() {
                     </Button>
                     <Button onClick={() => openOverlay('join-server')}>{s.joinServer}</Button>
                 </div>
+
+                <FriendsSection />
 
                 {servers.length > 0 && (
                     <Box title={s.yourServers}>

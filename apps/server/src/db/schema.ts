@@ -248,3 +248,41 @@ export const channelReads = pgTable(
     },
     (t) => [primaryKey({ columns: [t.userId, t.channelId] })],
 );
+
+// One row per pair, stored with the smaller id first so a pair can't appear twice.
+export const friendships = pgTable(
+    'friendships',
+    {
+        userLow: text('user_low')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        userHigh: text('user_high')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        requesterId: text('requester_id').notNull(),
+        accepted: boolean('accepted').notNull().default(false),
+        createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+        acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    },
+    (t) => [
+        primaryKey({ columns: [t.userLow, t.userHigh] }),
+        index('friendships_high_idx').on(t.userHigh),
+    ],
+);
+
+export const blocks = pgTable(
+    'blocks',
+    {
+        blockerId: text('blocker_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        blockedId: text('blocked_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+        primaryKey({ columns: [t.blockerId, t.blockedId] }),
+        index('blocks_blocked_idx').on(t.blockedId),
+    ],
+);

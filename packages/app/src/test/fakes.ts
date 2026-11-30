@@ -27,7 +27,12 @@ export const ada: Me = {
 
 export type Routes = Record<string, unknown | (() => unknown)>;
 
-const defaults: Routes = { 'GET /api/dms': [], 'GET /api/contacts': [] };
+const defaults: Routes = {
+    'GET /api/dms': [],
+    'GET /api/contacts': [],
+    'GET /api/friends': [],
+    'GET /api/blocks': [],
+};
 
 export function fakeApi(overrides: Routes): Api {
     const routes = { ...defaults, ...overrides };

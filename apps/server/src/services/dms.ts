@@ -1,14 +1,16 @@
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { GROUP_DM_MAX, type Dm, type UserSummary } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { schema, type Db } from '#server/db';
 import { AppError } from '#server/errors';
+import type { FriendService } from './friends';
 
 const { channels, dmParticipants, serverMembers, messages, channelReads, user } = schema;
 
 const PREVIEW_LENGTH = 120;
 
-export function createDmService(db: Db) {
+export function createDmService(db: Db, friends: FriendService) {
     async function participantIds(channelId: string): Promise<string[]> {
         const rows = await db
             .select({ userId: dmParticipants.userId })
@@ -35,7 +37,14 @@ export function createDmService(db: Db) {
             .from(serverMembers)
             .innerJoin(mine, eq(mine.serverId, serverMembers.serverId))
             .where(and(eq(mine.userId, userId), ne(serverMembers.userId, userId)));
-        return rows.map((r) => r.userId);
+        const [mutual, blocked] = await Promise.all([
+            friends.friendIds(userId),
+            friends.blockRelatedIds(userId),
+        ]);
+        const hidden = new Set(blocked);
+        return [...new Set([...rows.map((r) => r.userId), ...mutual])].filter(
+            (id) => !hidden.has(id),
+        );
     }
 
     async function summaries(userIds: string[]): Promise<UserSummary[]> {
@@ -183,12 +192,12 @@ export function createDmService(db: Db) {
                     'BAD_REQUEST',
                     `Group conversations hold up to ${GROUP_DM_MAX} people`,
                 );
+            const blocked = new Set(await friends.blockRelatedIds(userId));
+            if (others.some((id) => blocked.has(id)))
+                throw new AppError('FORBIDDEN', strings.friends.errors.notAcceptingMessages);
             const contacts = new Set(await contactIds(userId));
             if (!others.every((id) => contacts.has(id)))
-                throw new AppError(
-                    'FORBIDDEN',
-                    'You can only message people who share a server with you',
-                );
+                throw new AppError('FORBIDDEN', strings.dms.errors.notContact);
 
             const everyone = [userId, ...others];
             if (others.length === 1) {

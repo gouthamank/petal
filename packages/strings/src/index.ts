@@ -5,6 +5,7 @@ import { common } from './common';
 import { desktop } from './desktop';
 import { dms } from './dms';
 import { email } from './email';
+import { friends } from './friends';
 import { home } from './home';
 import { invite } from './invite';
 import { nav } from './nav';
@@ -25,6 +26,7 @@ export const strings = {
     desktop,
     dms,
     email,
+    friends,
     home,
     invite,
     nav,

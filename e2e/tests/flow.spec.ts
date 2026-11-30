@@ -83,6 +83,22 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
             await p.page.getByRole('button', { name: voice.bar.leave }).click();
     });
 
+    await test.step('friend request by username, accepted from Home', async () => {
+        await ada.page.goto('/');
+        await ada.page.getByRole('button', { name: strings.friends.add }).click();
+        const dialog = ada.page.getByRole('dialog', { name: strings.friends.addTitle });
+        await dialog.getByLabel(strings.friends.username).fill('june');
+        await dialog.getByRole('button', { name: strings.friends.send }).click();
+        await expect(ada.page.getByText(strings.friends.outgoing, { exact: true })).toBeVisible();
+
+        await june.page.goto('/');
+        await expect(june.page.getByText(strings.friends.incoming, { exact: true })).toBeVisible();
+        await june.page.getByRole('button', { name: strings.friends.accept }).click();
+        await expect(june.page.getByText('@ada')).toBeVisible();
+        await expect(ada.page.getByText(strings.friends.outgoing, { exact: true })).toHaveCount(0);
+        await ada.page.goto(`/servers/${serverId}`);
+    });
+
     await test.step('dm call rings and connects', async () => {
         await ada.page.getByRole('link', { name: /general/ }).click();
         const members = ada.page.getByRole('complementary', { name: servers.members.title });

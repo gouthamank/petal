@@ -8,7 +8,16 @@ import {
     type ReactNode,
 } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { AVATAR_MAX_BYTES, AVATAR_TYPES, type Me } from '@petal/protocol';
+import { useQuery } from '@tanstack/react-query';
+import {
+    activityPolicies,
+    AVATAR_MAX_BYTES,
+    AVATAR_TYPES,
+    dmPolicies,
+    friendRequestPolicies,
+    type Me,
+    type Privacy,
+} from '@petal/protocol';
 import { strings } from '@petal/strings';
 import {
     Avatar,
@@ -33,6 +42,7 @@ import { errorMessage } from '#app/lib/errors';
 import { notificationsSupported, requestNotifications } from '#app/lib/notify';
 import { fonts, prefs, updatePrefs } from '#app/lib/prefs';
 import { links } from '#app/lib/links';
+import { blocksQuery, friendActions } from '#app/lib/friends';
 import { meQuery } from '#app/lib/queries';
 import { Content, rich } from '#app/lib/rich';
 import { signOut } from '#app/lib/session';
@@ -61,6 +71,7 @@ const glyphs: Record<SettingsTab, string> = {
     appearance: '◐',
     voice: '♪',
     notifications: '!',
+    privacy: '◎',
     keys: '⌨',
     about: 'i',
 };
@@ -92,6 +103,8 @@ function TabContent({ tab }: { tab: SettingsTab }) {
             return <DevicesBox />;
         case 'notifications':
             return <NotificationsBox />;
+        case 'privacy':
+            return <PrivacyBox />;
         case 'keys':
             return <KeysBox />;
         case 'about':
@@ -102,7 +115,12 @@ function TabContent({ tab }: { tab: SettingsTab }) {
 export function SettingsLayer() {
     const { tab, select, close } = useSettingsLayer();
     return (
-        <Screen open={!!tab} onOpenChange={(open) => !open && close()} title={s.title}>
+        <Screen
+            open={!!tab}
+            onOpenChange={(open) => !open && close()}
+            title={s.title}
+            initialFocus={() => document.getElementById(`settings-tab-${tab}`)}
+        >
             {tab && <SettingsBody tab={tab} select={select} close={close} />}
         </Screen>
     );
@@ -454,6 +472,80 @@ function PushToTalk() {
                 </Button>
             )}
         </div>
+    );
+}
+
+function PrivacyBox() {
+    const { api, queryClient } = useServices();
+    const me = useMe();
+    const blocked = useQuery(blocksQuery(api)).data ?? [];
+    const actions = friendActions(api, queryClient);
+    const save = async (patch: Partial<Privacy>) => {
+        try {
+            const updated = await api.patch<Me>('/api/me/privacy', patch);
+            queryClient.setQueryData(meQuery(api).queryKey, updated);
+            flash(s.privacy.saved, 'success');
+        } catch (err) {
+            flash(errorMessage(err), 'error');
+        }
+    };
+    const p = s.privacy;
+    return (
+        <>
+            <Section title={p.title} className="flex flex-col gap-4">
+                <Field label={p.dm} hint={p.dmHint}>
+                    <Choice
+                        label={p.dm}
+                        value={me.privacy.dmPolicy}
+                        onChange={(dmPolicy) => void save({ dmPolicy })}
+                        options={dmPolicies.map((value) => ({ value, label: p.dmOptions[value] }))}
+                    />
+                </Field>
+                <Field label={p.requests}>
+                    <Choice
+                        label={p.requests}
+                        value={me.privacy.friendRequestPolicy}
+                        onChange={(friendRequestPolicy) => void save({ friendRequestPolicy })}
+                        options={friendRequestPolicies.map((value) => ({
+                            value,
+                            label: p.requestOptions[value],
+                        }))}
+                    />
+                </Field>
+                <Field label={p.activity} hint={p.activityHint}>
+                    <Choice
+                        label={p.activity}
+                        value={me.privacy.activityPolicy}
+                        onChange={(activityPolicy) => void save({ activityPolicy })}
+                        options={activityPolicies.map((value) => ({
+                            value,
+                            label: p.activityOptions[value],
+                        }))}
+                    />
+                </Field>
+            </Section>
+            <Section title={p.blocked} className="flex flex-col gap-1">
+                {blocked.length === 0 && <p className="text-dim">{p.noBlocked}</p>}
+                {blocked.map((b) => (
+                    <div key={b.userId} className="flex items-center gap-[1ch]">
+                        <Avatar name={b.name} src={api.assetUrl(b.image)} size={20} />
+                        <span className="petal-content truncate">{b.name}</span>
+                        <span className="petal-content truncate text-dim">@{b.username}</span>
+                        <Button
+                            variant="ghost"
+                            className="ml-auto"
+                            onClick={() =>
+                                void actions
+                                    .unblock(b.userId)
+                                    .catch((err: unknown) => flash(errorMessage(err), 'error'))
+                            }
+                        >
+                            {p.unblock}
+                        </Button>
+                    </div>
+                ))}
+            </Section>
+        </>
     );
 }
 

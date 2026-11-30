@@ -8,12 +8,14 @@ export function Screen({
     title,
     children,
     className,
+    initialFocus,
 }: {
     open: boolean;
     onOpenChange(open: boolean): void;
     title: string;
     children: ReactNode;
     className?: string;
+    initialFocus?(): HTMLElement | null;
 }) {
     return (
         <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -23,6 +25,13 @@ export function Screen({
                 <RadixDialog.Content
                     aria-describedby={undefined}
                     data-title={title}
+                    onOpenAutoFocus={(e) => {
+                        const target = initialFocus?.();
+                        if (target) {
+                            e.preventDefault();
+                            target.focus();
+                        }
+                    }}
                     className={cn(
                         'petal-screen fixed inset-x-[clamp(1rem,4vw,3rem)] top-[calc(env(titlebar-area-height,0px)+clamp(1rem,4vh,2.5rem))] bottom-[clamp(1rem,4vh,2.5rem)] z-50 flex overflow-hidden rounded-box border border-line bg-bg outline-none shadow-[0_12px_40px_rgb(0_0_0/0.4)]',
                         'data-[state=open]:animate-rise data-[state=closed]:animate-sink',

@@ -36,6 +36,7 @@ export const friendSchema = z.object({
     user: userSummarySchema,
     status: z.enum(friendStatuses),
     since: z.string(),
+    sharesActivity: z.boolean(),
 });
 export type Friend = z.infer<typeof friendSchema>;
 

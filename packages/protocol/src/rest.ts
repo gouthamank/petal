@@ -30,6 +30,18 @@ export function suggestUsername(source: string): string {
 export const usernameAvailability = z.object({ available: z.boolean() });
 export type UsernameAvailability = z.infer<typeof usernameAvailability>;
 
+export const dmPolicies = ['servers', 'friends', 'nobody'] as const;
+export const friendRequestPolicies = ['everyone', 'servers', 'friendsOfFriends', 'nobody'] as const;
+export const activityPolicies = ['friends', 'nobody'] as const;
+
+export const privacySchema = z.object({
+    dmPolicy: z.enum(dmPolicies),
+    friendRequestPolicy: z.enum(friendRequestPolicies),
+    activityPolicy: z.enum(activityPolicies),
+});
+export type Privacy = z.infer<typeof privacySchema>;
+export const updatePrivacyInput = privacySchema.partial();
+
 export const meSchema = z.object({
     id: z.string(),
     name: z.string(),
@@ -39,6 +51,7 @@ export const meSchema = z.object({
     emailVerified: z.boolean(),
     status: z.enum(['online', 'idle', 'dnd', 'invisible']),
     statusText: z.string().nullable(),
+    privacy: privacySchema,
 });
 export type Me = z.infer<typeof meSchema>;
 

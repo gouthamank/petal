@@ -78,7 +78,7 @@ export function FriendsSection() {
         .map((f) => ({
             friend: f,
             status: presenceOf(online, f.user.userId),
-            activity: activityOf(f.user.userId),
+            activity: f.sharesActivity ? activityOf(f.user.userId) : null,
         }))
         .sort(
             (a, b) =>

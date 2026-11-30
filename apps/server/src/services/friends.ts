@@ -1,10 +1,11 @@
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Friend, UserSummary } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { schema, type Db } from '#server/db';
 import { AppError } from '#server/errors';
 
-const { friendships, blocks, user } = schema;
+const { friendships, blocks, user, serverMembers } = schema;
 const s = strings.friends.errors;
 
 const pair = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a]);
@@ -42,6 +43,23 @@ export function createFriendService(db: Db) {
         return rows.map((r) => (r.blocker === userId ? r.blocked : r.blocker));
     }
 
+    async function sharesServer(a: string, b: string): Promise<boolean> {
+        const theirs = alias(serverMembers, 'theirs');
+        const [found] = await db
+            .select({ id: serverMembers.serverId })
+            .from(serverMembers)
+            .innerJoin(theirs, eq(theirs.serverId, serverMembers.serverId))
+            .where(and(eq(serverMembers.userId, a), eq(theirs.userId, b)))
+            .limit(1);
+        return !!found;
+    }
+
+    async function mutualFriend(a: string, b: string): Promise<boolean> {
+        const [mine, theirs] = await Promise.all([friendIds(a), friendIds(b)]);
+        const set = new Set(mine);
+        return theirs.some((id) => set.has(id));
+    }
+
     async function friendIds(userId: string): Promise<string[]> {
         const rows = await db
             .select({ low: friendships.userLow, high: friendships.userHigh })
@@ -63,15 +81,16 @@ export function createFriendService(db: Db) {
         return rows.map((r) => (r.low === userId ? r.high : r.low));
     }
 
-    function toFriend(
-        viewerId: string,
-        r: typeof friendships.$inferSelect,
-        other: UserSummary,
-    ): Friend {
+    type Other = UserSummary & { activityPolicy: string };
+    const other = { ...summary, activityPolicy: user.activityPolicy };
+
+    function toFriend(viewerId: string, r: typeof friendships.$inferSelect, o: Other): Friend {
+        const { activityPolicy, ...person } = o;
         return {
-            user: other,
+            user: person,
             status: r.accepted ? 'friend' : r.requesterId === viewerId ? 'outgoing' : 'incoming',
             since: (r.acceptedAt ?? r.createdAt).toISOString(),
+            sharesActivity: r.accepted && activityPolicy === 'friends',
         };
     }
 
@@ -84,7 +103,7 @@ export function createFriendService(db: Db) {
         const otherOf = (r: (typeof rows)[number]) =>
             r.userLow === userId ? r.userHigh : r.userLow;
         const people = await db
-            .select(summary)
+            .select(other)
             .from(user)
             .where(inArray(user.id, rows.map(otherOf)));
         const byId = new Map(people.map((p) => [p.userId, p]));
@@ -97,13 +116,14 @@ export function createFriendService(db: Db) {
     async function friendFor(viewerId: string, otherId: string): Promise<Friend | null> {
         const found = await row(viewerId, otherId);
         if (!found) return null;
-        const [other] = await db.select(summary).from(user).where(eq(user.id, otherId));
-        return other ? toFriend(viewerId, found, other) : null;
+        const [person] = await db.select(other).from(user).where(eq(user.id, otherId));
+        return person ? toFriend(viewerId, found, person) : null;
     }
 
     return {
         friendIds,
         relatedIds,
+        sharesServer,
         blockedEither,
         blockRelatedIds,
         list,
@@ -115,7 +135,7 @@ export function createFriendService(db: Db) {
         ): Promise<{ otherId: string; accepted: boolean }> {
             const handle = username.replace(/^@/, '').toLowerCase();
             const [target] = await db
-                .select({ id: user.id })
+                .select({ id: user.id, policy: user.friendRequestPolicy })
                 .from(user)
                 .where(sql`lower(${user.username}) = ${handle}`);
             if (!target) throw new AppError('NOT_FOUND', s.notFound);
@@ -129,6 +149,14 @@ export function createFriendService(db: Db) {
             if (existing && existing.requesterId === userId)
                 throw new AppError('CONFLICT', s.pending);
             const [low, high] = pair(userId, target.id);
+            if (!existing) {
+                const allowed =
+                    target.policy === 'everyone' ||
+                    (target.policy === 'servers' && (await sharesServer(userId, target.id))) ||
+                    (target.policy === 'friendsOfFriends' &&
+                        (await mutualFriend(userId, target.id)));
+                if (!allowed) throw new AppError('FORBIDDEN', s.notAcceptingRequests);
+            }
             if (existing) {
                 await db
                     .update(friendships)

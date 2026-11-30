@@ -12,7 +12,14 @@ import {
     type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { channelKinds, memberRoles, selectableStatuses } from '@petal/protocol';
+import {
+    activityPolicies,
+    channelKinds,
+    dmPolicies,
+    friendRequestPolicies,
+    memberRoles,
+    selectableStatuses,
+} from '@petal/protocol';
 
 const timestamps = {
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -34,6 +41,13 @@ export const user = pgTable(
         image: text('image'),
         status: text('status', { enum: selectableStatuses }).notNull().default('online'),
         statusText: text('status_text'),
+        dmPolicy: text('dm_policy', { enum: dmPolicies }).notNull().default('servers'),
+        friendRequestPolicy: text('friend_request_policy', { enum: friendRequestPolicies })
+            .notNull()
+            .default('everyone'),
+        activityPolicy: text('activity_policy', { enum: activityPolicies })
+            .notNull()
+            .default('friends'),
         ...timestamps,
     },
     (t) => [uniqueIndex('user_username_lower').on(sql`lower(${t.username})`)],

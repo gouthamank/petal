@@ -23,6 +23,7 @@ export const ada: Me = {
     emailVerified: true,
     status: 'online',
     statusText: null,
+    privacy: { dmPolicy: 'servers', friendRequestPolicy: 'everyone', activityPolicy: 'friends' },
 };
 
 export type Routes = Record<string, unknown | (() => unknown)>;

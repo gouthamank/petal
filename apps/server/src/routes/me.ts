@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import {
     USERNAME_CHANGE_COOLDOWN_HOURS,
     updateMeInput,
+    updatePrivacyInput,
     usernameSchema,
     type Me,
     type UsernameAvailability,
@@ -24,7 +25,10 @@ export function registerMeRoutes(
     onProfileChanged: (userId: string) => Promise<void>,
 ): void {
     const toMe = async (user: AuthUser): Promise<Me> => {
-        const { status, text } = await presence.chosenFor(user.id);
+        const [{ status, text }, privacy] = await Promise.all([
+            presence.chosenFor(user.id),
+            usernames.privacyOf(user.id),
+        ]);
         return {
             id: user.id,
             name: user.name,
@@ -34,6 +38,7 @@ export function registerMeRoutes(
             emailVerified: user.emailVerified,
             status,
             statusText: text,
+            privacy,
         };
     };
 
@@ -44,6 +49,18 @@ export function registerMeRoutes(
         const user = await auth.api.getSession({ headers: toWebHeaders(request.headers) });
         const available = parsed.success && !(await usernames.taken(parsed.data, user?.user.id));
         return { available } satisfies UsernameAvailability;
+    });
+
+    http.patch('/api/me/privacy', async (request) => {
+        const user = await requireUser(auth, request);
+        const before = await usernames.privacyOf(user.id);
+        const after = await usernames.updatePrivacy(
+            user.id,
+            parseBody(updatePrivacyInput, request.body),
+        );
+        // Friends' Home screens decide whether to show this person's calls from their Friend record.
+        if (before.activityPolicy !== after.activityPolicy) await onProfileChanged(user.id);
+        return toMe(user);
     });
 
     http.patch('/api/me', async (request) => {

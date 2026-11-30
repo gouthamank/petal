@@ -28,6 +28,7 @@ const friend = (userId: string, name: string, status: Friend['status']): Friend 
     user: person(userId, name),
     status,
     since: '2026-11-30T00:00:00.000Z',
+    sharesActivity: status === 'friend',
 });
 const lounge: Channel = {
     id: 'c2',
@@ -106,4 +107,15 @@ it('badges incoming requests on Home in the server switcher', async () => {
     await screen.findByText('@cy');
     await userEvent.click(screen.getByRole('button', { name: /Switch server/ }));
     expect(await screen.findByLabelText(fill(s.badge, { count: 1 }))).toBeInTheDocument();
+});
+
+it("leaves out a friend's call when they don't share activity", async () => {
+    setup();
+    await screen.findByText('@bea');
+    act(() =>
+        participants.set({
+            c2: [{ userId: 'cy', muted: false, deafened: false, camera: false, screen: false }],
+        }),
+    );
+    expect(screen.queryByRole('button', { name: s.join })).not.toBeInTheDocument();
 });

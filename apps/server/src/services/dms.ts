@@ -30,7 +30,7 @@ export function createDmService(db: Db, friends: FriendService) {
         return { channel, participantIds: ids };
     }
 
-    async function contactIds(userId: string): Promise<string[]> {
+    async function reachableIds(userId: string): Promise<string[]> {
         const mine = alias(serverMembers, 'mine');
         const rows = await db
             .selectDistinct({ userId: serverMembers.userId })
@@ -45,6 +45,25 @@ export function createDmService(db: Db, friends: FriendService) {
         return [...new Set([...rows.map((r) => r.userId), ...mutual])].filter(
             (id) => !hidden.has(id),
         );
+    }
+
+    // People userId can start a DM with: reachable, and their DM setting lets userId in.
+    async function contactIds(userId: string): Promise<string[]> {
+        const reachable = await reachableIds(userId);
+        if (!reachable.length) return [];
+        const [policies, mutual] = await Promise.all([
+            db
+                .select({ id: user.id, policy: user.dmPolicy })
+                .from(user)
+                .where(inArray(user.id, reachable)),
+            friends.friendIds(userId),
+        ]);
+        const friendSet = new Set(mutual);
+        return policies
+            .filter(
+                (p) => p.policy === 'servers' || (p.policy === 'friends' && friendSet.has(p.id)),
+            )
+            .map((p) => p.id);
     }
 
     async function summaries(userIds: string[]): Promise<UserSummary[]> {
@@ -195,9 +214,12 @@ export function createDmService(db: Db, friends: FriendService) {
             const blocked = new Set(await friends.blockRelatedIds(userId));
             if (others.some((id) => blocked.has(id)))
                 throw new AppError('FORBIDDEN', strings.friends.errors.notAcceptingMessages);
+            const reachable = new Set(await reachableIds(userId));
+            if (!others.every((id) => reachable.has(id)))
+                throw new AppError('FORBIDDEN', strings.dms.errors.notContact);
             const contacts = new Set(await contactIds(userId));
             if (!others.every((id) => contacts.has(id)))
-                throw new AppError('FORBIDDEN', strings.dms.errors.notContact);
+                throw new AppError('FORBIDDEN', strings.friends.errors.notAcceptingMessages);
 
             const everyone = [userId, ...others];
             if (others.length === 1) {

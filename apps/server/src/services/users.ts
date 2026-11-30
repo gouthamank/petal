@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { and, eq, ne, sql } from 'drizzle-orm';
-import { suggestUsername, USERNAME_MAX } from '@petal/protocol';
+import { suggestUsername, USERNAME_MAX, type Privacy } from '@petal/protocol';
 import { schema, type Db } from '#server/db';
 
 export function createUsernames(db: Db) {
@@ -31,7 +31,32 @@ export function createUsernames(db: Db) {
             .where(eq(schema.user.id, userId));
     }
 
-    return { taken, generate, rename };
+    async function privacyOf(userId: string): Promise<Privacy> {
+        const [row] = await db
+            .select({
+                dmPolicy: schema.user.dmPolicy,
+                friendRequestPolicy: schema.user.friendRequestPolicy,
+                activityPolicy: schema.user.activityPolicy,
+            })
+            .from(schema.user)
+            .where(eq(schema.user.id, userId));
+        return (
+            row ?? {
+                dmPolicy: 'servers',
+                friendRequestPolicy: 'everyone',
+                activityPolicy: 'friends',
+            }
+        );
+    }
+
+    async function updatePrivacy(userId: string, patch: Partial<Privacy>): Promise<Privacy> {
+        if (Object.keys(patch).length) {
+            await db.update(schema.user).set(patch).where(eq(schema.user.id, userId));
+        }
+        return privacyOf(userId);
+    }
+
+    return { taken, generate, rename, privacyOf, updatePrivacy };
 }
 
 export type Usernames = ReturnType<typeof createUsernames>;

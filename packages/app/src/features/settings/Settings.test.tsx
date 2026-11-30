@@ -199,3 +199,43 @@ it('changes the username from the profile tab', async () => {
     await waitFor(() => expect(saved).toBe('countess'));
     expect(await screen.findByLabelText(strings.auth.username.label)).toHaveValue('countess');
 });
+
+it('saves privacy choices and unblocks people from the privacy tab', async () => {
+    const calls: string[] = [];
+    const blocked = [{ userId: 'u9', name: 'Mallory', username: 'mallory', image: null }];
+    const api = fakeApi({
+        'GET /api/me': ada,
+        'GET /api/servers': [],
+        'GET /api/blocks': () => [...blocked],
+        'PATCH /api/me/privacy': () => {
+            calls.push('privacy');
+            return { ...ada, privacy: { ...ada.privacy, dmPolicy: 'friends' } };
+        },
+        'DELETE /api/blocks/u9': () => {
+            calls.push('unblock');
+            blocked.length = 0;
+            return null;
+        },
+    });
+    const services = createServices(platform, { api, auth: fakeAuth() });
+    const router = createAppRouter(
+        services,
+        createMemoryHistory({ initialEntries: ['/?settings=privacy'] }),
+    );
+    render(<Root services={services} router={router} />);
+    const user = userEvent.setup();
+    const dm = await screen.findByRole('radiogroup', { name: s.privacy.dm });
+    await user.click(
+        within(dm).getByRole('radio', { name: new RegExp(s.privacy.dmOptions.friends) }),
+    );
+    await waitFor(() => expect(calls).toContain('privacy'));
+    await waitFor(() =>
+        expect(
+            within(dm).getByRole('radio', { name: new RegExp(s.privacy.dmOptions.friends) }),
+        ).toHaveAttribute('aria-checked', 'true'),
+    );
+
+    expect(screen.getByText('@mallory')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: s.privacy.unblock }));
+    await waitFor(() => expect(screen.getByText(s.privacy.noBlocked)).toBeInTheDocument());
+});

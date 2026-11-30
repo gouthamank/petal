@@ -89,6 +89,7 @@ export const settingsTabs = [
     'appearance',
     'voice',
     'notifications',
+    'privacy',
     'keys',
     'about',
 ] as const;

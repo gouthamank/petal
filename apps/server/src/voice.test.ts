@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Invite, Participant, ServerDetail, ServerSummary } from '@petal/protocol';
+import type { Invite, Participant, Ready, ServerDetail, ServerSummary } from '@petal/protocol';
 import {
     createTestApp,
     createUser,
@@ -178,11 +178,13 @@ describe('voice', () => {
             auth: { token: member.token },
             reconnection: false,
         });
-        const snapshot = await new Promise((resolve) => late.on('voice:participants', resolve));
-        expect(snapshot).toMatchObject({
-            channelId: lounge.id,
-            participants: [{ userId: owner.id }],
-        });
+        const ready = await new Promise<Ready>((resolve) => late.on('ready', resolve));
+        expect(ready.voice).toContainEqual(
+            expect.objectContaining({
+                channelId: lounge.id,
+                participants: [expect.objectContaining({ userId: owner.id })],
+            }),
+        );
         late.close();
     });
 });

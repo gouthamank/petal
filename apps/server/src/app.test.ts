@@ -48,13 +48,13 @@ describe('server', () => {
             reconnection: false,
             extraHeaders: { origin: 'app://petal' },
         });
-        await new Promise((resolve) => allowed.on('hello', resolve));
+        await new Promise((resolve) => allowed.on('ready', resolve));
         allowed.close();
     });
 
     it('accepts bearer sockets and validates payloads', async () => {
         const socket = open({ token });
-        await new Promise((resolve) => socket.on('hello', resolve));
+        await new Promise((resolve) => socket.on('ready', resolve));
 
         const ok = await socket.emitWithAck('ping', { sentAt: 42 });
         expect(ok.ok && ok.data.sentAt).toBe(42);

@@ -26,6 +26,7 @@ import { createServerService } from './services/servers';
 import { createLocalStorage, createS3Storage, type Storage } from './services/storage';
 import { createRealtime } from './socket/realtime';
 import { registerSocketHandlers, SERVER_VERSION } from './socket';
+import { createSnapshotService } from './services/snapshot';
 import { createUsernames } from './services/users';
 import { createVoiceService, type VoiceService } from './voice/service';
 import { turnCredentials } from './voice/turn';
@@ -200,6 +201,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     registerSocketHandlers(io, {
         auth,
         servers,
+        snapshot: createSnapshotService({ permissions, messages, dms, friends, presence, voice }),
         permissions,
         messages,
         dms,

@@ -22,6 +22,7 @@ import {
     fakeApi,
     fakeAuth,
     platform,
+    readyFromRoutes,
     serverDetail,
     sockets,
     type Routes,
@@ -196,7 +197,7 @@ it('shows the connection in the status line only while it is down', async () => 
     setup();
     await screen.findByRole('heading', { name: 'general' });
     const socket = sockets.at(-1)!;
-    act(() => socket.fire('hello', { serverVersion: 'test' }));
+    act(() => socket.fire('ready', readyFromRoutes()));
     expect(
         screen.queryByRole('status', { name: strings.shell.status.connection }),
     ).not.toBeInTheDocument();
@@ -204,7 +205,7 @@ it('shows the connection in the status line only while it is down', async () => 
     expect(screen.getByRole('status', { name: strings.shell.status.connection })).toHaveTextContent(
         strings.shell.status.reconnecting,
     );
-    act(() => socket.fire('hello', { serverVersion: 'test' }));
+    act(() => socket.fire('ready', readyFromRoutes()));
     expect(
         screen.queryByRole('status', { name: strings.shell.status.connection }),
     ).not.toBeInTheDocument();

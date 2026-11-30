@@ -3,6 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import type { Platform } from '#app/platform/types';
 import { createApi, type Api } from './api';
 import { createPetalAuth, type PetalAuth } from './auth';
+import { resetSnapshot } from './snapshot';
 import { createTokenStore, type TokenStore } from './tokens';
 
 export interface Services {
@@ -18,6 +19,7 @@ export function createServices(
     overrides: Partial<Pick<Services, 'api' | 'auth'>> = {},
 ): Services {
     const tokens = createTokenStore(platform);
+    resetSnapshot();
     return {
         platform,
         tokens,

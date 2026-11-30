@@ -23,8 +23,8 @@ import { ChannelPage } from './features/servers/ChannelPage';
 import { ServerIndexPage } from './features/servers/ServerIndexPage';
 import { ServerLayout } from './features/servers/ServerLayout';
 import { AppLayout } from './features/shell/AppLayout';
-import { dmsQuery } from './lib/dms';
-import { meQuery, serverQuery, serversQuery } from './lib/queries';
+import { RouteError } from './features/shell/Unreachable';
+import { meQuery } from './lib/queries';
 import type { Services } from './lib/services';
 
 const rootRoute = createRootRouteWithContext<Services>()({ component: Outlet });
@@ -45,7 +45,7 @@ export const signInRoute = createRoute({
     getParentRoute: () => guestRoute,
     path: '/sign-in',
     validateSearch: z.object({
-        notice: z.enum(['password-reset', 'signed-out']).optional(),
+        notice: z.enum(['password-reset', 'signed-out', 'expired']).optional(),
         error: z.string().optional(),
         redirect: z.string().optional(),
     }),
@@ -110,11 +110,6 @@ export const appRoute = createRoute({
             });
         }
     },
-    loader: ({ context }) =>
-        Promise.all([
-            context.queryClient.ensureQueryData(serversQuery(context.api)),
-            context.queryClient.ensureQueryData(dmsQuery(context.api)),
-        ]),
 });
 
 const homeRoute = createRoute({
@@ -127,27 +122,12 @@ export const serverRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/servers/$serverId',
     component: ServerLayout,
-    loader: ({ context, params }) =>
-        context.queryClient.ensureQueryData(serverQuery(context.api, params.serverId)),
 });
 
 export const serverIndexRoute = createRoute({
     getParentRoute: () => serverRoute,
     path: '/',
     component: ServerIndexPage,
-    beforeLoad: async ({ context, params }) => {
-        const detail = await context.queryClient.ensureQueryData(
-            serverQuery(context.api, params.serverId),
-        );
-        const first = detail.channels.find((c) => c.type === 'text') ?? detail.channels[0];
-        if (first) {
-            throw redirect({
-                to: '/servers/$serverId/$channelId',
-                params: { serverId: params.serverId, channelId: first.id },
-                replace: true,
-            });
-        }
-    },
 });
 
 const threadSearch = z.object({ thread: z.string().optional() });
@@ -213,6 +193,7 @@ export function createAppRouter(services: Services, history?: RouterHistory) {
             history ??
             (services.platform.router === 'hash' ? createHashHistory() : createBrowserHistory()),
         defaultPreload: 'intent',
+        defaultErrorComponent: RouteError,
     });
 }
 

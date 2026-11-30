@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Outlet } from '@tanstack/react-router';
 import { TooltipProvider } from '@petal/ui';
 import { closeOverlay, overlay } from '#app/lib/overlays';
@@ -12,6 +13,7 @@ import { RemoteAudio } from '#app/features/voice/RemoteAudio';
 import { CreateServerDialog } from '#app/features/servers/dialogs/CreateServerDialog';
 import { CommandPalette } from './CommandPalette';
 import { KeysHelp } from './KeysHelp';
+import { Pending } from './Pending';
 import { PlatformSync } from './PlatformSync';
 import { StatusLine } from './StatusLine';
 import { TitleBar } from './TitleBar';
@@ -26,7 +28,9 @@ function Portal() {
     const portal = usePortal();
     return (
         <div key={portal} className="flex min-w-0 flex-1 animate-portal-in">
-            <Outlet />
+            <Suspense fallback={<Pending variant="page" />}>
+                <Outlet />
+            </Suspense>
         </div>
     );
 }

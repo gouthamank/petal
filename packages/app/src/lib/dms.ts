@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { isAfter, type Dm, type Member, type Message, type UserSummary } from '@petal/protocol';
 import type { Api } from './api';
+import { fromSnapshot } from './snapshot';
 
 export const dmKeys = {
     list: ['dms'] as const,
@@ -10,7 +11,10 @@ export const dmKeys = {
 export const dmsQuery = (api: Api) =>
     queryOptions({
         queryKey: dmKeys.list,
-        queryFn: () => api.get<Dm[]>('/api/dms'),
+        queryFn: fromSnapshot(
+            (r) => r.dms,
+            () => api.get<Dm[]>('/api/dms'),
+        ),
         staleTime: Infinity,
     });
 

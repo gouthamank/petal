@@ -5,7 +5,7 @@ import type { TokenStore } from './tokens';
 export class ApiError extends Error {
     constructor(
         readonly status: number,
-        readonly code: AckError['code'],
+        readonly code: AckError['code'] | 'NETWORK',
         message: string,
     ) {
         super(message);
@@ -14,6 +14,7 @@ export class ApiError extends Error {
 
 export function createApi(platform: Platform, tokens: TokenStore) {
     const url = (path: string) => `${platform.serverUrl}${path}`;
+    const unauthorized = new Set<() => void>();
 
     async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
         const headers = new Headers();
@@ -30,7 +31,11 @@ export function createApi(platform: Platform, tokens: TokenStore) {
             headers,
             body: payload,
             credentials: platform.auth.mode === 'cookie' ? 'include' : 'omit',
+        }).catch((err: unknown) => {
+            throw new ApiError(0, 'NETWORK', err instanceof Error ? err.message : String(err));
         });
+        // /api/me answers 401 for signed-out visitors, which is not an expiry.
+        if (res.status === 401 && path !== '/api/me') unauthorized.forEach((fn) => fn());
         if (!res.ok) {
             const data = (await res.json().catch(() => null)) as ApiErrorBody | null;
             throw new ApiError(
@@ -49,6 +54,10 @@ export function createApi(platform: Platform, tokens: TokenStore) {
         patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
         put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
         delete: <T = void>(path: string) => request<T>('DELETE', path),
+        onUnauthorized(listener: () => void) {
+            unauthorized.add(listener);
+            return () => void unauthorized.delete(listener);
+        },
         assetUrl: (src: string | null) => (src?.startsWith('/') ? url(src) : src),
     };
 }

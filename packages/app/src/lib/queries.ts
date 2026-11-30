@@ -10,6 +10,7 @@ import type {
     ServerSummary,
 } from '@petal/protocol';
 import { ApiError, type Api } from './api';
+import { fromSnapshot } from './snapshot';
 
 export const keys = {
     me: ['me'] as const,
@@ -43,14 +44,20 @@ export const configQuery = (api: Api) =>
 export const serversQuery = (api: Api) =>
     queryOptions({
         queryKey: keys.servers,
-        queryFn: () => api.get<ServerSummary[]>('/api/servers'),
+        queryFn: fromSnapshot(
+            (r) => r.servers.map((d) => d.server),
+            () => api.get<ServerSummary[]>('/api/servers'),
+        ),
         staleTime: Infinity,
     });
 
 export const serverQuery = (api: Api, serverId: string) =>
     queryOptions({
         queryKey: keys.server(serverId),
-        queryFn: () => api.get<ServerDetail>(`/api/servers/${serverId}`),
+        queryFn: fromSnapshot(
+            (r) => r.servers.find((d) => d.server.id === serverId),
+            () => api.get<ServerDetail>(`/api/servers/${serverId}`),
+        ),
         staleTime: Infinity,
     });
 

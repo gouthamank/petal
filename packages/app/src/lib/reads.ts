@@ -2,13 +2,17 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { isAfter, type ChannelRead, type ServerDetail } from '@petal/protocol';
 import type { Api } from './api';
 import { patchDm } from './dms';
+import { fromSnapshot, readsIn } from './snapshot';
 
 export const readsKey = (serverId: string) => ['reads', serverId] as const;
 
 export const readsQuery = (api: Api, serverId: string) =>
     queryOptions({
         queryKey: readsKey(serverId),
-        queryFn: () => api.get<ChannelRead[]>(`/api/servers/${serverId}/reads`),
+        queryFn: fromSnapshot(
+            (r) => readsIn(r, serverId),
+            () => api.get<ChannelRead[]>(`/api/servers/${serverId}/reads`),
+        ),
         staleTime: Infinity,
     });
 

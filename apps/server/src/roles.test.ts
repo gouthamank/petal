@@ -10,6 +10,7 @@ import {
     type Member,
     type MessagePage,
     type Override,
+    type Ready,
     type Role,
     type ServerDetail,
     type ServerSummary,
@@ -403,9 +404,10 @@ describe('voice permissions', () => {
         });
         const seen: string[] = [];
         late.onAny((event: string) => seen.push(event));
-        await new Promise((resolve) => late.once('presence:snapshot', resolve));
+        const ready = await new Promise<Ready>((resolve) => late.once('ready', resolve));
         await settle();
-        expect(seen).toContain('hello');
+        expect(ready.voice.map((v) => v.channelId)).not.toContain(lounge.id);
+        expect(ready.servers.flatMap((d) => d.channels.map((c) => c.id))).not.toContain(lounge.id);
         expect(seen).not.toContain('voice:participants');
         const join = await late.emitWithAck('voice:join', { channelId: lounge.id });
         expect(join.ok ? null : join.error.code).toBe('NOT_FOUND');

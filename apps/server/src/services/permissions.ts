@@ -173,6 +173,80 @@ export function createPermissionService(db: Db) {
             };
         },
 
+        async visibleForUser(userId: string) {
+            const joined = await db
+                .select({ server: servers })
+                .from(serverMembers)
+                .innerJoin(servers, eq(servers.id, serverMembers.serverId))
+                .where(eq(serverMembers.userId, userId))
+                .orderBy(asc(serverMembers.joinedAt));
+            const serverIds = joined.map((r) => r.server.id);
+            if (!serverIds.length) return [];
+            const [allRoles, mine, allChannels] = await Promise.all([
+                db
+                    .select()
+                    .from(roles)
+                    .where(inArray(roles.serverId, serverIds))
+                    .orderBy(desc(roles.position)),
+                db
+                    .select({ roleId: memberRoles.roleId })
+                    .from(memberRoles)
+                    .where(
+                        and(
+                            eq(memberRoles.userId, userId),
+                            inArray(memberRoles.serverId, serverIds),
+                        ),
+                    ),
+                db
+                    .select()
+                    .from(channels)
+                    .where(inArray(channels.serverId, serverIds))
+                    .orderBy(asc(channels.type), asc(channels.position), asc(channels.createdAt)),
+            ]);
+            const overrides = await overridesFor(allChannels.map((c) => c.id));
+            const myRoleIds = new Set(mine.map((r) => r.roleId));
+            return joined.map(({ server }) => {
+                const serverRoles = allRoles.filter((r) => r.serverId === server.id);
+                const memberRoleIds = serverRoles
+                    .filter((r) => myRoleIds.has(r.id))
+                    .map((r) => r.id);
+                const input = {
+                    userId,
+                    ownerId: server.ownerId,
+                    roles: serverRoles,
+                    memberRoleIds,
+                };
+                const a: ServerAccess = {
+                    serverId: server.id,
+                    userId,
+                    ownerId: server.ownerId,
+                    roles: serverRoles,
+                    memberRoleIds,
+                    permissions: serverPermissions(input),
+                    top: topPosition(userId, server.ownerId, serverRoles, memberRoleIds),
+                };
+                const list = allChannels.filter(
+                    (c) => c.serverId === server.id,
+                ) as ServerChannelRow[];
+                const perms = Object.fromEntries(
+                    list.map((c) => [
+                        c.id,
+                        resolve(
+                            a,
+                            overrides.filter((o) => o.channelId === c.id),
+                        ),
+                    ]),
+                ) as Record<string, number>;
+                const visible = list.filter((c) => perms[c.id]);
+                return {
+                    server,
+                    access: a,
+                    channels: visible,
+                    permissions: Object.fromEntries(visible.map((c) => [c.id, perms[c.id]!])),
+                };
+            });
+        },
+
         async visibleChannelIds(serverId: string, userId: string): Promise<string[]> {
             const a = await access(serverId, userId);
             const perms = await channelPermsMap(a, await serverChannels(serverId));

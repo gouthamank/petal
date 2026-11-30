@@ -5,6 +5,7 @@ import type { MessageService } from '#server/services/messages';
 import type { PermissionService } from '#server/services/permissions';
 import type { PresenceService } from '#server/services/presence';
 import type { ServerService } from '#server/services/servers';
+import type { SnapshotService } from '#server/services/snapshot';
 import type { Storage } from '#server/services/storage';
 import type { VoiceService } from '#server/voice/service';
 import { registerChatHandlers } from './chat';
@@ -18,6 +19,7 @@ export const SERVER_VERSION = '0.1.0';
 export interface SocketDeps {
     auth: Auth;
     servers: ServerService;
+    snapshot: SnapshotService;
     permissions: PermissionService;
     messages: MessageService;
     dms: DmService;
@@ -28,7 +30,7 @@ export interface SocketDeps {
 }
 
 export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
-    const { auth, servers, permissions, dms, presence } = deps;
+    const { auth, presence, snapshot } = deps;
     const nudges = new Map<string, number>();
     io.use(async (socket, next) => {
         const headers = toWebHeaders(socket.handshake.headers);
@@ -53,26 +55,13 @@ export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
         });
         socket.on('disconnect', () => void presence.disconnect(id, socket.id));
 
-        const [serverIds, dmIds] = await Promise.all([
-            servers.serverIdsFor(id),
-            dms.channelIdsFor(id),
-        ]);
-        const visible = (
-            await Promise.all(
-                serverIds.map((serverId) =>
-                    permissions.visibleChannelIds(serverId, id).catch(() => []),
-                ),
-            )
-        ).flat();
+        const visible = await snapshot.visibleFor(id);
         await socket.join([
             rooms.user(id),
-            ...serverIds.map(rooms.server),
-            ...visible.map(rooms.channel),
+            ...visible.map((v) => rooms.server(v.server.id)),
+            ...visible.flatMap((v) => v.channels.map((c) => rooms.channel(c.id))),
         ]);
         await presence.connect(id, socket.id);
-        socket.emit('hello', { serverVersion: SERVER_VERSION });
-        socket.emit('presence:snapshot', { entries: await presence.snapshotFor(id) });
-        for (const state of await deps.voice.snapshot([...visible, ...dmIds]))
-            socket.emit('voice:participants', state);
+        socket.emit('ready', await snapshot.readyFor(id, visible, SERVER_VERSION));
     });
 }

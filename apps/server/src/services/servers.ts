@@ -33,7 +33,7 @@ function inviteCode(length = 8): string {
 
 type ServerRow = typeof servers.$inferSelect;
 
-const toServer = (s: ServerRow): Server => ({
+export const toServer = (s: ServerRow): Server => ({
     id: s.id,
     name: s.name,
     icon: s.icon,
@@ -41,7 +41,7 @@ const toServer = (s: ServerRow): Server => ({
 });
 
 // Only called for rows scoped to a server, never DMs.
-const toChannel = (c: typeof channels.$inferSelect): Channel => ({
+export const toChannel = (c: typeof channels.$inferSelect): Channel => ({
     id: c.id,
     serverId: c.serverId!,
     type: c.type as ChannelType,

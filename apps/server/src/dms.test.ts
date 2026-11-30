@@ -183,12 +183,7 @@ describe('presence', () => {
         const s = await open(stranger);
         const b = await openSocket(t, bo.token);
         sockets.push(b);
-        const snapshot = await new Promise<{ entries: Presence[] }>((resolve) => {
-            const late = b.events.find(([e]) => e === 'presence:snapshot');
-            if (late) resolve(late[1] as { entries: Presence[] });
-            else b.socket.once('presence:snapshot', resolve);
-        });
-        expect(snapshot.entries.find((p) => p.userId === ada.id)?.status).toBe('online');
+        expect(b.ready.presence.find((p) => p.userId === ada.id)?.status).toBe('online');
         await until(() => presences(a, bo.id).at(-1)?.status === 'online');
 
         ok(await b.socket.emitWithAck('presence:set', { status: 'dnd', text: 'focusing' }));

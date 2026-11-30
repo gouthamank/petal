@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { Friend, UserSummary } from '@petal/protocol';
 import type { Api } from './api';
+import { fromSnapshot } from './snapshot';
 import { upsertBy } from './channels';
 import { dmKeys } from './dms';
 
@@ -12,7 +13,10 @@ export const friendKeys = {
 export const friendsQuery = (api: Api) =>
     queryOptions({
         queryKey: friendKeys.list,
-        queryFn: () => api.get<Friend[]>('/api/friends'),
+        queryFn: fromSnapshot(
+            (r) => r.friends,
+            () => api.get<Friend[]>('/api/friends'),
+        ),
         staleTime: Infinity,
     });
 

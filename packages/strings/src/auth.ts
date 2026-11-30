@@ -26,6 +26,7 @@ export const auth = {
         notices: {
             'password-reset': 'Password updated. Sign in with your new password.',
             'signed-out': 'You have been signed out.',
+            expired: 'Your session ended. Sign in again.',
         },
         providerFailed: 'Sign-in with that provider failed.',
         failed: 'Sign-in failed.',

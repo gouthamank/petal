@@ -2,7 +2,11 @@ import { vi } from 'vitest';
 import {
     DEFAULT_EVERYONE,
     type Channel,
+    type ChannelRead,
+    type Dm,
+    type Friend,
     type Me,
+    type Ready,
     type Role,
     type Server,
     type ServerDetail,
@@ -42,11 +46,17 @@ const defaults: Routes = {
     'GET /api/blocks': [],
 };
 
+let currentRoutes: Routes = defaults;
+export const apiCalls: string[] = [];
+
 export function fakeApi(overrides: Routes): Api {
     const routes = { ...defaults, ...overrides };
+    currentRoutes = routes;
     const api = createApi(platform, createTokenStore(platform));
+    apiCalls.length = 0;
     const resolve = async (method: string, path: string, body?: unknown) => {
         const key = `${method} ${path}`;
+        apiCalls.push(key);
         if (!(key in routes)) throw new Error(`unexpected ${key}`);
         const value = routes[key];
         const result =
@@ -104,13 +114,46 @@ export const unauthorized = () => new ApiError(401, 'UNAUTHORIZED', 'Sign in req
 
 export type AckHandler = (payload: never) => unknown;
 
+function routeValue<T>(key: string): T | undefined {
+    if (!(key in currentRoutes)) return undefined;
+    const value = currentRoutes[key];
+    const result = typeof value === 'function' ? (value as () => unknown)() : value;
+    return result instanceof ApiError ? undefined : (result as T);
+}
+
+// Built from the fake REST routes so tests describe their data once.
+export function readyFromRoutes(): Ready {
+    const servers = routeValue<Server[]>('GET /api/servers') ?? [];
+    const details = servers.flatMap((x) => {
+        const detail = routeValue<ServerDetail>(`GET /api/servers/${x.id}`);
+        return detail ? [detail] : [];
+    });
+    return {
+        serverVersion: 'test',
+        servers: details,
+        dms: routeValue<Dm[]>('GET /api/dms') ?? [],
+        reads: details.flatMap(
+            (d) => routeValue<ChannelRead[]>(`GET /api/servers/${d.server.id}/reads`) ?? [],
+        ),
+        friends: routeValue<Friend[]>('GET /api/friends') ?? [],
+        presence: [],
+        voice: [],
+    };
+}
+
 export class FakeSocket {
     handlers = new Map<string, Array<(payload: unknown) => void>>();
     emitted: Array<[string, unknown]> = [];
     acks: Record<string, AckHandler> = {};
     connected = true;
+    static autoReady = true;
+    private readyScheduled = false;
     on(event: string, handler: (payload: unknown) => void) {
         this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
+        if (event === 'ready' && FakeSocket.autoReady && !this.readyScheduled) {
+            this.readyScheduled = true;
+            setTimeout(() => this.fire('ready', readyFromRoutes()));
+        }
         return this;
     }
     off(event: string, handler: (payload: unknown) => void) {

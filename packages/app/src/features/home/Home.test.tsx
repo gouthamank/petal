@@ -69,6 +69,7 @@ function setup() {
 
 it('shows friends with their call, requests, and lets you join, accept and add', async () => {
     const { router, posted } = setup();
+    await screen.findByText('@bea');
     act(() =>
         participants.set({
             c2: [

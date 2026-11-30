@@ -1,13 +1,20 @@
 import { z } from 'zod';
 import type { Ack } from './ack';
 import {
+    channelReadSchema,
     editMessageInput,
     messageSchema,
     reactionInput,
     reactionSchema,
     sendMessageInput,
 } from './messages';
-import { channelSchema, memberSchema, serverSchema, serverSummarySchema } from './servers';
+import {
+    channelSchema,
+    memberSchema,
+    serverDetailSchema,
+    serverSchema,
+    serverSummarySchema,
+} from './servers';
 import {
     dmSchema,
     friendSchema,
@@ -25,6 +32,23 @@ import {
     transportOptionsSchema,
     transportStatsSchema,
 } from './voice';
+
+export const voiceStateSchema = z.object({
+    channelId: z.string(),
+    participants: z.array(participantSchema),
+});
+
+// Sent once the socket has joined its rooms, so nothing between snapshot and live events is lost.
+export const readySchema = z.object({
+    serverVersion: z.string(),
+    servers: z.array(serverDetailSchema),
+    dms: z.array(dmSchema),
+    reads: z.array(channelReadSchema),
+    friends: z.array(friendSchema),
+    presence: z.array(presenceSchema),
+    voice: z.array(voiceStateSchema),
+});
+export type Ready = z.infer<typeof readySchema>;
 
 interface ClientEventDef {
     input: z.ZodType;
@@ -115,7 +139,7 @@ export const clientEvents = {
 } satisfies Record<string, ClientEventDef>;
 
 export const serverEvents = {
-    hello: z.object({ serverVersion: z.string() }),
+    ready: readySchema,
     'server:joined': serverSummarySchema,
     'server:updated': serverSchema,
     'server:removed': z.object({
@@ -146,10 +170,7 @@ export const serverEvents = {
     }),
     typing: z.object({ channelId: z.string(), userId: z.string(), name: z.string() }),
     nudge: z.object({ channelId: z.string(), userId: z.string(), name: z.string() }),
-    'voice:participants': z.object({
-        channelId: z.string(),
-        participants: z.array(participantSchema),
-    }),
+    'voice:participants': voiceStateSchema,
     'voice:producer:new': remoteProducerSchema,
     'voice:producer:closed': z.object({ producerId: z.string() }),
     'voice:producer:paused': z.object({ producerId: z.string(), paused: z.boolean() }),
@@ -163,7 +184,6 @@ export const serverEvents = {
     }),
     'voice:moved': z.object({ channelId: z.string(), serverId: z.string() }),
     presence: presenceSchema,
-    'presence:snapshot': z.object({ entries: z.array(presenceSchema) }),
     'dm:upserted': dmSchema,
     'dm:removed': z.object({ channelId: z.string() }),
     'call:ring': z.object({ channelId: z.string(), userId: z.string(), name: z.string() }),

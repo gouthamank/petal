@@ -1,3 +1,4 @@
+import type { Ready } from '@petal/protocol';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -87,12 +88,12 @@ export async function createUser(t: TestApp, name: string): Promise<TestUser> {
 export async function openSocket(t: TestApp, token: string) {
     const { io } = await import('socket.io-client');
     const socket = io(t.url, { transports: ['websocket'], auth: { token }, reconnection: false });
-    await new Promise((resolve, reject) => {
-        socket.once('hello', resolve);
+    const ready = await new Promise<Ready>((resolve, reject) => {
+        socket.once('ready', resolve);
         socket.once('connect_error', reject);
     });
     const events: Array<[string, unknown]> = [];
     socket.onAny((event: string, payload: unknown) => events.push([event, payload]));
     const next = (event: string) => new Promise<unknown>((resolve) => socket.once(event, resolve));
-    return { socket, events, next };
+    return { socket, events, next, ready };
 }

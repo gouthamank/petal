@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react';
 import { useParams } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
 import { DmNav } from '#app/features/dms/DmNav';
+import { Pending } from '#app/features/shell/Pending';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { usePortal } from '#app/features/shell/usePortal';
 import { ServerNav } from './ServerNav';
@@ -39,18 +40,23 @@ export function NavPane() {
             className="petal-sidebar border-r border-line"
             bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
-            <div key={section.startsWith('server:') ? section : 'home'} className="animate-nav-in">
-                {serverId ? (
-                    <Suspense fallback={<ServerSwitcher />}>
-                        <ServerNav />
-                    </Suspense>
-                ) : (
-                    <>
-                        <ServerSwitcher />
-                        <DmNav />
-                    </>
-                )}
-            </div>
+            <Suspense fallback={<Pending variant="nav" />}>
+                <div
+                    key={section.startsWith('server:') ? section : 'home'}
+                    className="animate-nav-in"
+                >
+                    {serverId ? (
+                        <Suspense fallback={<ServerSwitcher />}>
+                            <ServerNav />
+                        </Suspense>
+                    ) : (
+                        <>
+                            <ServerSwitcher />
+                            <DmNav />
+                        </>
+                    )}
+                </div>
+            </Suspense>
         </ResizablePanel>
     );
 }

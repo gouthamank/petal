@@ -15,6 +15,17 @@ export const shell = {
         connecting: 'Connecting…',
         reconnecting: 'Reconnecting…',
     },
+    unreachable: {
+        title: "Can't reach Petal",
+        body: 'Check your connection. Petal keeps trying on its own.',
+        retryIn: 'Retrying in {seconds}s',
+        retrying: 'Retrying…',
+        retry: 'Retry now',
+    },
+    crashed: {
+        title: 'Something went wrong',
+        reload: 'Reload',
+    },
     palette: {
         title: 'Jump to',
         input: 'Jump to',

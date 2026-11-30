@@ -49,7 +49,11 @@ export function SignInPage() {
                 </>
             }
         >
-            {search.notice && <Notice tone="success">{s.signIn.notices[search.notice]}</Notice>}
+            {search.notice && (
+                <Notice tone={search.notice === 'expired' ? 'info' : 'success'}>
+                    {s.signIn.notices[search.notice]}
+                </Notice>
+            )}
             {search.error && !error && <Notice tone="error">{s.signIn.providerFailed}</Notice>}
             {error && <Notice tone="error">{error}</Notice>}
             {unverified && (

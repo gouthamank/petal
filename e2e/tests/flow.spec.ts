@@ -84,6 +84,22 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
             await p.page.getByRole('button', { name: voice.bar.leave }).click();
     });
 
+    await test.step('startup loads from the socket snapshot, not per-server requests', async () => {
+        const requests: string[] = [];
+        const track = (r: { url(): string }) => {
+            const path = new URL(r.url()).pathname;
+            if (path.startsWith('/api/')) requests.push(path);
+        };
+        ada.page.on('request', track);
+        await ada.page.goto(`/servers/${serverId}`);
+        await expect(ada.page.getByRole('navigation', { name: strings.nav.label })).toBeVisible();
+        await expect(ada.page.getByRole('heading', { name: 'general' })).toBeVisible();
+        ada.page.off('request', track);
+        expect(requests.filter((p) => /^\/api\/(servers|dms|friends)/.test(p))).toEqual([
+            `/api/servers/${serverId}/members`,
+        ]);
+    });
+
     await test.step('friend request by username, accepted from Home', async () => {
         await ada.page.goto('/');
         await ada.page.getByRole('button', { name: strings.friends.add }).click();

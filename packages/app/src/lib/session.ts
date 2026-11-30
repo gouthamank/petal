@@ -1,16 +1,22 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import { meQuery } from './queries';
 import type { Services } from './services';
+import { resetSnapshot } from './snapshot';
 
 export function refreshMe({ queryClient, api }: Services) {
     return queryClient.fetchQuery({ ...meQuery(api), staleTime: 0 });
 }
 
-export async function signOut(services: Services, router: AnyRouter) {
+export async function signOut(
+    services: Services,
+    router: AnyRouter,
+    notice: 'signed-out' | 'expired' = 'signed-out',
+) {
     await services.auth.signOut().catch(() => {});
     await services.tokens.clear();
     services.queryClient.clear();
-    await router.navigate({ to: '/sign-in', search: { notice: 'signed-out' } });
+    resetSnapshot();
+    await router.navigate({ to: '/sign-in', search: { notice } });
 }
 
 export async function handleDeepLink(services: Services, router: AnyRouter, url: string) {

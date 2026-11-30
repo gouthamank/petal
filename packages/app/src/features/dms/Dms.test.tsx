@@ -10,7 +10,15 @@ import { incomingCalls } from '#app/lib/calls';
 import { presence } from '#app/lib/presence';
 import { status } from '#app/lib/status';
 import { createServices } from '#app/lib/services';
-import { ada, fakeApi, fakeAuth, platform, sockets, type Routes } from '#app/test/fakes';
+import {
+    ada,
+    fakeApi,
+    fakeAuth,
+    platform,
+    readyFromRoutes,
+    sockets,
+    type Routes,
+} from '#app/test/fakes';
 import { hasText } from '#app/test/text';
 
 const s = strings.dms;
@@ -111,8 +119,9 @@ it('opens a 1:1 conversation with custom status, chat and dm-only commands', asy
         screen.getByText(startLine(fill(chat.list.start.dm, { name: 'June' }))),
     ).toBeInTheDocument();
     act(() =>
-        sockets.at(-1)!.fire('presence:snapshot', {
-            entries: [{ userId: 'u2', status: 'online', text: 'gardening' }],
+        sockets.at(-1)!.fire('ready', {
+            ...readyFromRoutes(),
+            presence: [{ userId: 'u2', status: 'online', text: 'gardening' }],
         }),
     );
     expect(await screen.findByText('gardening')).toBeInTheDocument();

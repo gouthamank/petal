@@ -16,6 +16,7 @@ import {
     fakeApi,
     fakeAuth,
     platform as basePlatform,
+    serverDetail,
     sockets,
     type Routes,
 } from '#app/test/fakes';
@@ -108,6 +109,9 @@ function setup(routes: Routes = {}) {
     const api = fakeApi({
         'GET /api/me': ada,
         'GET /api/servers': [server],
+        'GET /api/servers/s1': serverDetail(server, [
+            { id: 'c1', serverId: 's1', type: 'text', name: 'general', topic: null, position: 0 },
+        ]),
         'GET /api/servers/s1/reads': reads,
         'GET /api/dms': [dm],
         ...routes,

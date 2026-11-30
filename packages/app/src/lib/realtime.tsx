@@ -9,7 +9,8 @@ import { dmFor, dmKeys, noteDmMessage, removeDm, upsertDm } from './dms';
 import { addSystemLine, noteNudge } from './ephemeral';
 import { isIdle, watchIdle } from './idle';
 import { notify } from './notify';
-import { replacePresence, setPresence } from './presence';
+import { setPresence } from './presence';
+import { applyReady, isSnapshotKey } from './snapshot';
 import { markDeleted, setReactions, upsertMessage } from './messages';
 import { noteMessage, serverIdForChannel } from './reads';
 import { clearTyping, noteTyping } from './typing';
@@ -20,9 +21,10 @@ import {
     voiceDisconnected,
     voiceReconnected,
 } from '#app/voice/controller';
-import { participants, setParticipants, voice } from '#app/voice/store';
+import { setParticipants, voice } from '#app/voice/store';
 import { keys } from './queries';
 import { useServices } from './services';
+import { signOut } from './session';
 import { createSocket, type PetalSocket } from './socket';
 import { flash } from './status';
 import { named } from '#app/lib/rich';
@@ -40,7 +42,8 @@ const RealtimeContext = createContext<RealtimeValue>({ socket: null, state: 'con
 const s = strings.alerts;
 
 export function RealtimeProvider({ meId, children }: { meId: string; children: ReactNode }) {
-    const { platform, tokens, queryClient: qc } = useServices();
+    const services = useServices();
+    const { platform, tokens, api, queryClient: qc } = services;
     const router = useRouter();
     const [value, setValue] = useState<RealtimeValue>({ socket: null, state: 'connecting' });
 
@@ -101,10 +104,10 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             return member?.name ?? fallback;
         };
 
-        socket.on('hello', () => {
-            participants.set({});
+        socket.on('ready', (ready) => {
+            applyReady(qc, ready);
             if (connectedOnce) {
-                void qc.invalidateQueries();
+                void qc.invalidateQueries({ predicate: (q) => !isSnapshotKey(q.queryKey) });
                 void voiceReconnected(socket);
             }
             connectedOnce = true;
@@ -124,7 +127,6 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             setPresence(entry);
             if (entry.userId === meId) void qc.invalidateQueries({ queryKey: keys.me });
         });
-        socket.on('presence:snapshot', ({ entries }) => replacePresence(entries));
         socket.on('dm:upserted', (dm) => {
             if (qc.getQueryData<Dm[]>(dmKeys.list)) upsertDm(qc, dm);
             else void qc.invalidateQueries({ queryKey: dmKeys.list });
@@ -158,7 +160,17 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
                     params: { serverId, channelId },
                 });
         });
-        socket.on('connect_error', () => setState('offline'));
+        let expired = false;
+        const expire = () => {
+            if (expired) return;
+            expired = true;
+            void signOut(services, router, 'expired');
+        };
+        const stopUnauthorized = api.onUnauthorized(expire);
+        socket.on('connect_error', (err) => {
+            if (err.message === 'UNAUTHORIZED') expire();
+            else setState('offline');
+        });
 
         socket.on('friend:upserted', (friend) => upsertFriend(qc, friend));
         socket.on('friend:removed', ({ userId }) => removeFriend(qc, userId));
@@ -342,15 +354,16 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         const stopIdle = watchIdle(platform, (idle) => {
             if (socket.connected) void socket.emitWithAck('presence:idle', { idle });
         });
-        socket.on('hello', () => {
+        socket.on('ready', () => {
             if (isIdle()) void socket.emitWithAck('presence:idle', { idle: true });
         });
 
         return () => {
+            stopUnauthorized();
             stopIdle();
             socket.close();
         };
-    }, [platform, tokens, qc, router, meId]);
+    }, [services, platform, tokens, api, qc, router, meId]);
 
     return <RealtimeContext.Provider value={value}>{children}</RealtimeContext.Provider>;
 }

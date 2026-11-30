@@ -8,7 +8,15 @@ import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
-import { ada, fakeApi, fakeAuth, platform, sockets, serverDetail } from '#app/test/fakes';
+import {
+    ada,
+    fakeApi,
+    fakeAuth,
+    platform,
+    readyFromRoutes,
+    sockets,
+    serverDetail,
+} from '#app/test/fakes';
 import { hasText } from '#app/test/text';
 
 const s = strings.chat;
@@ -193,7 +201,7 @@ it('keeps the left arm of /shrug through markdown', async () => {
 it('shows live messages, typing and unread markers for other channels', async () => {
     const { socket } = setup([]);
     await screen.findByRole('log');
-    act(() => socket().fire('hello', { serverVersion: 'test' }));
+    act(() => socket().fire('ready', readyFromRoutes()));
     act(() => socket().fire('typing', { channelId: 'c1', userId: 'olive', name: 'Olive Hart' }));
     expect(await screen.findByText(hasText(typingText))).toBeInTheDocument();
     act(() =>

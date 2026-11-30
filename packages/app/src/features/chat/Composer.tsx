@@ -19,6 +19,8 @@ import { flash } from '#app/lib/status';
 import { targetLabel, type ChatTarget } from '#app/lib/target';
 import { findCommand, matchCommands } from './commands';
 import { fileSize, plainText } from './format';
+import { openOverlay } from '#app/lib/overlays';
+import { apply, format, formatForKey, type Format } from './formatting';
 
 const TYPING_INTERVAL_MS = 3000;
 const s = strings.chat.composer;
@@ -72,7 +74,7 @@ export function Composer({
     const input = useRef<HTMLTextAreaElement>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const lastTyping = useRef(0);
-    const pendingCaret = useRef<number | null>(null);
+    const pendingCaret = useRef<number | [number, number] | null>(null);
     const matches = matchCommands(value, target);
     const current = Math.min(sel, Math.max(0, matches.length - 1));
     const uploading = uploads.some((u) => !u.attachment && !u.error);
@@ -109,7 +111,11 @@ export function Composer({
 
     useLayoutEffect(() => {
         if (pendingCaret.current === null) return;
-        input.current?.setSelectionRange(pendingCaret.current, pendingCaret.current);
+        const [from, to] =
+            typeof pendingCaret.current === 'number'
+                ? [pendingCaret.current, pendingCaret.current]
+                : pendingCaret.current;
+        input.current?.setSelectionRange(from, to);
         pendingCaret.current = null;
     });
 
@@ -206,7 +212,31 @@ export function Composer({
         reset();
     };
 
+    const applyFormat = (kind: Format) => {
+        const el = input.current;
+        if (!el) return;
+        const edit = format(kind, el.value, el.selectionStart, el.selectionEnd);
+        el.setSelectionRange(edit.from, edit.to);
+        // execCommand keeps the edit on the native undo stack; jsdom and some browsers lack it.
+        const done = document.execCommand?.(
+            edit.insert ? 'insertText' : 'delete',
+            false,
+            edit.insert,
+        );
+        if (done) el.setSelectionRange(...edit.selection);
+        else {
+            onChange(apply(el.value, edit), edit.selection[1]);
+            pendingCaret.current = edit.selection;
+        }
+    };
+
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+        const kind = formatForKey(e);
+        if (kind) {
+            e.preventDefault();
+            applyFormat(kind);
+            return;
+        }
         if (mentionMatches.length) {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
@@ -454,7 +484,21 @@ export function Composer({
                     })}
                 </span>
                 <span className="shrink-0">
-                    {uploading ? s.uploading : rich(s.keys, { help: keyHint('?') })}
+                    {uploading ? (
+                        s.uploading
+                    ) : (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => openOverlay('formatting')}
+                                className="outline-none hover:text-fg focus-visible:text-accent"
+                            >
+                                {strings.chat.formatting.open}
+                            </button>
+                            {' · '}
+                            {rich(s.keys, { help: keyHint('?') })}
+                        </>
+                    )}
                 </span>
             </div>
         </div>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { strings } from '@petal/strings';
-import { Dialog, Kbd } from '@petal/ui';
-import { closeOverlay, overlay } from '#app/lib/overlays';
+import { Button, Dialog, Kbd } from '@petal/ui';
+import { closeOverlay, openOverlay, overlay } from '#app/lib/overlays';
 import { prefs } from '#app/lib/prefs';
 import { Content, rich } from '#app/lib/rich';
 import { shortcutLabel } from '#app/features/voice/shortcuts';
@@ -19,6 +19,7 @@ const base: Array<[ReactNode, string]> = [
     [shortcutLabel('inspect'), s.inspector],
     ['?', s.help],
     [k.esc, s.close],
+    [`${k.bold} · ${k.italic} · ${k.code}`, strings.chat.formatting.keysEntry],
 ];
 const vim: Array<[ReactNode, string]> = [
     [<Content key="jk">j / k</Content>, s.vimStep],
@@ -45,6 +46,9 @@ export function KeysHelp() {
                     ? s.vimOn
                     : rich(s.vimOff, { keys: <Content>j/k, gg/G</Content> })}
             </p>
+            <Button variant="ghost" onClick={() => openOverlay('formatting')}>
+                {strings.chat.formatting.keysMore}
+            </Button>
         </Dialog>
     );
 }

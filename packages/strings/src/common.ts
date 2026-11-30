@@ -19,5 +19,11 @@ export const common = {
         channelsShort: 'Alt+↑↓',
         esc: 'Esc',
         enter: 'Enter',
+        bold: 'Ctrl+B',
+        italic: 'Ctrl+I',
+        strike: 'Ctrl+Shift+X',
+        code: 'Ctrl+E',
+        quote: 'Ctrl+Shift+.',
+        link: 'Ctrl+Shift+K',
     },
 } as const;

@@ -161,6 +161,28 @@ it('offers slash commands and renders /me as an action', async () => {
     expect(within(log()).getByText('*', { exact: false })).toBeInTheDocument();
 });
 
+it('formats the selection with shortcuts and opens the formatting guide', async () => {
+    setup([]);
+    await screen.findByRole('log');
+    const user = userEvent.setup();
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: s.composer.messageLabel('general'),
+    });
+    await user.type(box, 'make this loud');
+    box.setSelectionRange(5, 9);
+    await user.keyboard('{Control>}b{/Control}');
+    expect(box).toHaveValue('make **this** loud');
+    expect([box.selectionStart, box.selectionEnd]).toEqual([7, 11]);
+    await user.keyboard('{Control>}b{/Control}');
+    expect(box).toHaveValue('make this loud');
+
+    await user.click(screen.getByRole('button', { name: s.formatting.open }));
+    const guide = await screen.findByRole('dialog', { name: s.formatting.title });
+    expect(within(guide).getByText(strings.common.keys.bold)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(guide).not.toBeInTheDocument());
+});
+
 it('shows live messages, typing and unread markers for other channels', async () => {
     const { socket } = setup([]);
     await screen.findByRole('log');

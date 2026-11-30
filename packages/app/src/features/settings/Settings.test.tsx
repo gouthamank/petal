@@ -24,7 +24,7 @@ afterEach(() =>
     }),
 );
 
-function setup(path = '/settings', overrides: Partial<Platform> = {}) {
+function setup(path = '/?settings=profile', overrides: Partial<Platform> = {}) {
     const api = fakeApi({ 'GET /api/me': ada, 'GET /api/servers': [] });
     const services = createServices({ ...platform, ...overrides }, { api, auth: fakeAuth() });
     const router = createAppRouter(services, createMemoryHistory({ initialEntries: [path] }));
@@ -42,13 +42,28 @@ it('opens on profile and switches tabs through the url', async () => {
     expect(screen.getByRole('button', { name: s.account.signOut })).toBeInTheDocument();
 
     await userEvent.setup().click(within(tabs).getByRole('tab', { name: s.tabs.appearance }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'appearance' }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ settings: 'appearance' }));
     expect(screen.queryByRole('button', { name: s.account.signOut })).not.toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: s.messages.layout })).toBeInTheDocument();
 });
 
+it('opens over the current page, keeps it underneath and closes back to it', async () => {
+    const router = setup('/settings?tab=keys');
+    await waitFor(() =>
+        expect(router.state.location).toMatchObject({
+            pathname: '/',
+            search: { settings: 'keys' },
+        }),
+    );
+    expect(await screen.findByRole('dialog', { name: s.title })).toBeInTheDocument();
+    await userEvent.setup().keyboard('{Escape}');
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(screen.queryByRole('dialog', { name: s.title })).not.toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: strings.nav.label })).toBeInTheDocument();
+});
+
 it('picks a message layout from its preview card', async () => {
-    setup('/settings?tab=appearance');
+    setup('/?settings=appearance');
     const group = await screen.findByRole('radiogroup', { name: s.messages.layout });
     expect(within(group).getByRole('radio', { name: s.messages.layouts.tree })).toHaveAttribute(
         'aria-checked',
@@ -65,7 +80,7 @@ it('picks a message layout from its preview card', async () => {
 });
 
 it('switches theme mode and picks a theme for each scheme', async () => {
-    setup('/settings?tab=appearance');
+    setup('/?settings=appearance');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('radio', { name: new RegExp(s.theme.modes.light) }));
     const light = screen.getByRole('radiogroup', { name: s.theme.schemeTheme.light });
@@ -85,7 +100,7 @@ it('switches theme mode and picks a theme for each scheme', async () => {
 });
 
 it('shows the colour themes only for the tui style', async () => {
-    setup('/settings?tab=appearance');
+    setup('/?settings=appearance');
     const user = userEvent.setup();
     const style = await screen.findByRole('radiogroup', { name: s.theme.style });
     expect(
@@ -108,7 +123,7 @@ it('shows the colour themes only for the tui style', async () => {
 
 it('limits luna and modern to the layouts and options that apply to them', async () => {
     updatePrefs({ messageLayout: 'boxed' });
-    setup('/settings?tab=appearance');
+    setup('/?settings=appearance');
     const user = userEvent.setup();
     expect(await screen.findByRole('radiogroup', { name: s.text.font })).toBeInTheDocument();
     const style = screen.getByRole('radiogroup', { name: s.theme.style });
@@ -130,7 +145,7 @@ it('limits luna and modern to the layouts and options that apply to them', async
 it('shows the version, platform and a manual update check on the about tab', async () => {
     const check = vi.fn(async () => 'none' as const);
     const openExternal = vi.fn();
-    setup('/settings?tab=about', {
+    setup('/?settings=about', {
         kind: 'desktop',
         version: '0.4.2',
         openExternal,
@@ -151,7 +166,7 @@ it('shows the version, platform and a manual update check on the about tab', asy
 });
 
 it('hides the version and update check on the web', async () => {
-    setup('/settings?tab=about');
+    setup('/?settings=about');
     expect(
         await screen.findByText(`${s.about.platforms.web} · ${s.about.os.mac}`),
     ).toBeInTheDocument();

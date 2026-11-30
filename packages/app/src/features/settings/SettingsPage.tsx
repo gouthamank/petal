@@ -7,7 +7,7 @@ import {
     type FormEvent,
     type ReactNode,
 } from 'react';
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { AVATAR_MAX_BYTES, AVATAR_TYPES, type Me } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import {
@@ -19,7 +19,9 @@ import {
     cn,
     Field,
     Input,
+    Kbd,
     Notice,
+    Screen,
     Select,
     Spinner,
 } from '@petal/ui';
@@ -38,12 +40,11 @@ import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
 import { activeRowClass, rowClass } from '#app/features/nav/NavPane';
-import { settingsRoute, settingsTabs } from '#app/router';
+import { settingsTabs, type SettingsTab } from '#app/router';
+import { useSettingsLayer } from '#app/lib/settings';
 import { MessageLayoutPicker } from './MessageLayoutPicker';
 import { StylePicker } from './StylePicker';
 import { ThemePicker } from './ThemePicker';
-
-type SettingsTab = (typeof settingsTabs)[number];
 
 const s = strings.settings;
 
@@ -97,17 +98,36 @@ function TabContent({ tab }: { tab: SettingsTab }) {
     }
 }
 
-export function SettingsPage() {
-    const { tab = 'profile' } = settingsRoute.useSearch();
-    const navigate = useNavigate({ from: '/settings' });
+export function SettingsLayer() {
+    const { tab, select, close } = useSettingsLayer();
+    return (
+        <Screen open={!!tab} onOpenChange={(open) => !open && close()} title={s.title}>
+            {tab && <SettingsBody tab={tab} select={select} close={close} />}
+        </Screen>
+    );
+}
 
+function SettingsBody({
+    tab,
+    select,
+    close,
+}: {
+    tab: SettingsTab;
+    select(tab: SettingsTab): void;
+    close(): void;
+}) {
     return (
         <main className="flex min-w-0 flex-1 overflow-hidden">
-            <div className="w-[24ch] shrink-0 border-r border-line py-3">
-                <h1 className="px-[1ch] pb-3 font-bold">
+            <div className="petal-sidebar w-[24ch] shrink-0 border-r border-line py-3">
+                <h1 className="petal-screen-heading px-[1ch] pb-3 font-bold">
                     <span className="text-accent">⚙</span> {s.title}
                 </h1>
-                <div role="tablist" aria-orientation="vertical" aria-label={s.sections}>
+                <div
+                    role="tablist"
+                    aria-orientation="vertical"
+                    aria-label={s.sections}
+                    className="petal-sidebar-body"
+                >
                     {settingsTabs.map((t) => (
                         <button
                             key={t}
@@ -116,7 +136,7 @@ export function SettingsPage() {
                             id={`settings-tab-${t}`}
                             aria-selected={t === tab}
                             aria-controls="settings-panel"
-                            onClick={() => void navigate({ search: { tab: t }, replace: true })}
+                            onClick={() => select(t)}
                             className={cn(rowClass, 'w-full', t === tab && activeRowClass)}
                         >
                             <span aria-hidden className="w-[1ch] text-accent">
@@ -133,6 +153,22 @@ export function SettingsPage() {
                 aria-labelledby={`settings-tab-${tab}`}
                 className="min-w-0 flex-1 overflow-y-auto"
             >
+                <div className="petal-screen-close absolute top-3 right-[2ch] z-10">
+                    <button
+                        type="button"
+                        onClick={close}
+                        aria-label={strings.common.close}
+                        className="petal-screen-close-btn relative text-dim outline-none hover:text-fg focus-visible:text-accent"
+                    >
+                        <span className="tui-only">
+                            <span aria-hidden>✕ </span>
+                            <Kbd>{strings.common.keys.esc}</Kbd>
+                        </span>
+                        <span aria-hidden className="skin-only">
+                            ✕
+                        </span>
+                    </button>
+                </div>
                 <div
                     key={tab}
                     className="mx-auto flex max-w-[84ch] animate-view-in flex-col gap-7 px-[3ch] py-8"
@@ -338,13 +374,15 @@ function PushToTalk() {
 
     useEffect(() => {
         if (!listening) return;
+        // Capture on window runs before the settings layer's own Esc handler, so Esc only cancels.
         const pick = (e: KeyboardEvent) => {
             e.preventDefault();
+            e.stopPropagation();
             if (e.code !== 'Escape') updatePrefs({ pttKey: e.code });
             setListening(false);
         };
-        window.addEventListener('keydown', pick, { once: true });
-        return () => window.removeEventListener('keydown', pick);
+        window.addEventListener('keydown', pick, { once: true, capture: true });
+        return () => window.removeEventListener('keydown', pick, { capture: true });
     }, [listening]);
 
     return (

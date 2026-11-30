@@ -3,7 +3,6 @@ export const shell = {
     documentTitle: (unread: number) => `(${unread}) Petal`,
     location: {
         home: 'Home',
-        settings: 'Settings',
         direct: 'Direct',
     },
     status: {

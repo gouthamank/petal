@@ -113,10 +113,7 @@ function setup(routes: Routes = {}) {
         ...routes,
     });
     const services = createServices(platform, { api, auth: fakeAuth() });
-    const router = createAppRouter(
-        services,
-        createMemoryHistory({ initialEntries: ['/settings'] }),
-    );
+    const router = createAppRouter(services, createMemoryHistory({ initialEntries: ['/'] }));
     render(<Root services={services} router={router} />);
     return { platform, hooks, router };
 }

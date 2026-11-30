@@ -21,6 +21,7 @@ export {
 export { nameColor } from './nameColor';
 export { Notice } from './Notice';
 export { PetalMark } from './PetalMark';
+export { Screen } from './Screen';
 export { Select } from './Select';
 export { Spinner } from './Spinner';
 export { Tabs } from './Tabs';

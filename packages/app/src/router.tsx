@@ -22,7 +22,6 @@ import { InvitePage } from './features/invite/InvitePage';
 import { ChannelPage } from './features/servers/ChannelPage';
 import { ServerIndexPage } from './features/servers/ServerIndexPage';
 import { ServerLayout } from './features/servers/ServerLayout';
-import { SettingsPage } from './features/settings/SettingsPage';
 import { AppLayout } from './features/shell/AppLayout';
 import { dmsQuery } from './lib/dms';
 import { meQuery, serverQuery, serversQuery } from './lib/queries';
@@ -85,10 +84,22 @@ export const resetPasswordRoute = createRoute({
     component: ResetPasswordPage,
 });
 
+export const settingsTabs = [
+    'profile',
+    'appearance',
+    'voice',
+    'notifications',
+    'keys',
+    'about',
+] as const;
+export type SettingsTab = (typeof settingsTabs)[number];
+
+// Settings is a layer over whatever page is open, kept in the search so the page behind stays mounted.
 export const appRoute = createRoute({
     getParentRoute: () => rootRoute,
     id: 'app',
     component: AppLayout,
+    validateSearch: z.object({ settings: z.enum(settingsTabs).optional() }),
     beforeLoad: async ({ context, location }) => {
         const me = await context.queryClient.ensureQueryData(meQuery(context.api));
         if (!me) {
@@ -160,20 +171,13 @@ export const inviteRoute = createRoute({
     component: InvitePage,
 });
 
-export const settingsTabs = [
-    'profile',
-    'appearance',
-    'voice',
-    'notifications',
-    'keys',
-    'about',
-] as const;
-
 export const settingsRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/settings',
     validateSearch: z.object({ tab: z.enum(settingsTabs).optional() }),
-    component: SettingsPage,
+    beforeLoad: ({ search }) => {
+        throw redirect({ to: '/', search: { settings: search.tab ?? 'profile' } });
+    },
 });
 
 // Dev only: the dynamic import sits in a dead branch in production builds, so the page is never bundled.

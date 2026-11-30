@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { useSettingsLayer } from '#app/lib/settings';
 import { useQuery } from '@tanstack/react-query';
 import { dmTitle, type ServerDetail, type ServerSummary } from '@petal/protocol';
 import { strings } from '@petal/strings';
@@ -27,6 +28,7 @@ interface Entry {
 export function CommandPalette() {
     const { api, queryClient } = useServices();
     const navigate = useNavigate();
+    const { open: openSettings } = useSettingsLayer();
     const open = overlay.use() === 'palette';
     const servers = useQuery(serversQuery(api)).data;
     const dms = useQuery(dmsQuery(api)).data;
@@ -60,7 +62,7 @@ export function CommandPalette() {
                 glyph: '⚙ ',
                 label: strings.settings.tabs[tab],
                 where: s.where.settings,
-                run: go(() => void navigate({ to: '/settings', search: { tab } })),
+                run: go(() => openSettings(tab)),
             })),
             ...(import.meta.env.DEV
                 ? [
@@ -141,7 +143,7 @@ export function CommandPalette() {
             }
         }
         return list;
-    }, [open, servers, dms, meId, queryClient, navigate]);
+    }, [open, servers, dms, meId, queryClient, navigate, openSettings]);
 
     const q = query.trim().toLowerCase();
     const matches = q

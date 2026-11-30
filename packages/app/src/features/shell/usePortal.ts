@@ -9,7 +9,6 @@ export function usePortal(): string {
             const server = path.match(/^\/servers\/([^/]+)/)?.[1];
             if (server) return `server:${server}`;
             if (path.startsWith('/dm/')) return 'direct';
-            if (path.startsWith('/settings')) return 'settings';
             return 'home';
         },
     });

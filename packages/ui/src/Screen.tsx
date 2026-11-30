@@ -1,0 +1,38 @@
+import type { ReactNode } from 'react';
+import { Dialog as RadixDialog } from 'radix-ui';
+import { cn } from './cn';
+
+export function Screen({
+    open,
+    onOpenChange,
+    title,
+    children,
+    className,
+}: {
+    open: boolean;
+    onOpenChange(open: boolean): void;
+    title: string;
+    children: ReactNode;
+    className?: string;
+}) {
+    return (
+        <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+            <RadixDialog.Portal>
+                {/* Both start below the desktop title bar so the window stays draggable. */}
+                <RadixDialog.Overlay className="fixed inset-x-0 top-[env(titlebar-area-height,0px)] bottom-0 z-40 bg-bg/70 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
+                <RadixDialog.Content
+                    aria-describedby={undefined}
+                    data-title={title}
+                    className={cn(
+                        'petal-screen fixed inset-x-[clamp(1rem,4vw,3rem)] top-[calc(env(titlebar-area-height,0px)+clamp(1rem,4vh,2.5rem))] bottom-[clamp(1rem,4vh,2.5rem)] z-50 flex overflow-hidden rounded-box border border-line bg-bg outline-none shadow-[0_12px_40px_rgb(0_0_0/0.4)]',
+                        'data-[state=open]:animate-rise data-[state=closed]:animate-sink',
+                        className,
+                    )}
+                >
+                    <RadixDialog.Title className="sr-only">{title}</RadixDialog.Title>
+                    {children}
+                </RadixDialog.Content>
+            </RadixDialog.Portal>
+        </RadixDialog.Root>
+    );
+}

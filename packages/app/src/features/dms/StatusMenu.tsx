@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useSettingsLayer } from '#app/lib/settings';
 import { presenceGlyph, STATUS_TEXT_MAX, type Me, type SelectableStatus } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import {
@@ -39,7 +39,7 @@ export function StatusMenu() {
     const { api } = useServices();
     const { socket } = useRealtime();
     const qc = useQueryClient();
-    const navigate = useNavigate();
+    const { open: openSettings } = useSettingsLayer();
     const me = useMe();
     const [editing, setEditing] = useState(false);
     const [text, setText] = useState('');
@@ -125,7 +125,7 @@ export function StatusMenu() {
                         </MenuItem>
                     )}
                     <MenuSeparator />
-                    <MenuItem icon="⚙" onSelect={() => void navigate({ to: '/settings' })}>
+                    <MenuItem icon="⚙" onSelect={() => openSettings()}>
                         {s.settings}
                     </MenuItem>
                 </MenuContent>

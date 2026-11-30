@@ -51,8 +51,7 @@ function Location() {
             </>
         );
     }
-    if (!serverId)
-        return <>{path.startsWith('/settings') ? s.location.settings : s.location.home}</>;
+    if (!serverId) return <>{s.location.home}</>;
     const channel = detail?.channels.find((c) => c.id === channelId);
     return (
         <>

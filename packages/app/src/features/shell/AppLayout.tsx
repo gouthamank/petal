@@ -20,6 +20,7 @@ import { usePortal } from './usePortal';
 import { useShortcuts } from './useShortcuts';
 import { usePushToTalk } from '#app/features/voice/usePushToTalk';
 import { FormattingHelp } from '#app/features/chat/FormattingHelp';
+import { SettingsLayer } from '#app/features/settings/SettingsPage';
 
 function Portal() {
     const portal = usePortal();
@@ -72,6 +73,7 @@ export function AppLayout() {
                 <CommandPalette />
                 <KeysHelp />
                 <FormattingHelp />
+                <SettingsLayer />
                 <ServerDialogs />
                 <IncomingCalls />
                 <ScreenPicker />

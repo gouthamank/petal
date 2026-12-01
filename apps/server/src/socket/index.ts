@@ -1,3 +1,4 @@
+import { parseProtocol, PROTOCOL } from '@petal/protocol';
 import type { Auth } from '#server/auth';
 import { toWebHeaders } from '#server/http';
 import type { DmService } from '#server/services/dms';
@@ -28,12 +29,21 @@ export interface SocketDeps {
     storage: Storage;
     voice: VoiceService;
     log?: { info(data: Record<string, unknown>, msg: string): void };
+    minProtocol: number;
 }
 
 export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
     const { auth, presence, snapshot } = deps;
     const nudges = new Map<string, number>();
     io.use(async (socket, next) => {
+        const protocol = parseProtocol((socket.handshake.auth as { protocol?: unknown }).protocol);
+        if (protocol < deps.minProtocol) {
+            deps.log?.info({ protocol }, 'client too old');
+            const err = Object.assign(new Error('UPGRADE_REQUIRED'), {
+                data: { min: deps.minProtocol, latest: PROTOCOL },
+            });
+            return next(err);
+        }
         const headers = toWebHeaders(socket.handshake.headers);
         const token: unknown = socket.handshake.auth.token;
         if (typeof token === 'string' && token) headers.set('authorization', `Bearer ${token}`);
@@ -67,6 +77,13 @@ export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
             ...visible.flatMap((v) => v.channels.map((c) => rooms.channel(c.id))),
         ]);
         await presence.connect(id, socket.id);
-        socket.emit('ready', await snapshot.readyFor(id, visible, SERVER_VERSION));
+        socket.emit(
+            'ready',
+            await snapshot.readyFor(id, visible, {
+                serverVersion: SERVER_VERSION,
+                protocol: PROTOCOL,
+                minProtocol: deps.minProtocol,
+            }),
+        );
     });
 }

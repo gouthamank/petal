@@ -80,6 +80,14 @@ docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compo
 
 Database migrations run automatically when the server starts.
 
+A deploy restarts the server, so every client reconnects and calls rejoin. If the release changes the client protocol (see ARCHITECTURE.md), the order matters:
+
+1. Publish the desktop release first. Draft releases are invisible to the updater.
+2. Deploy the server. It still accepts the previous protocol, and web users get the new build on their next load.
+3. Raise `MIN_PROTOCOL` in a later release once most desktop installs have updated. Clients below it get the update screen.
+
+Raising `MIN_PROTOCOL` before the desktop release is published leaves desktop users on an update screen with nothing to install. `MIN_PROTOCOL_OVERRIDE` raises the minimum without a rebuild, which is handy for checking the update screen.
+
 ## Backups
 
 ```bash

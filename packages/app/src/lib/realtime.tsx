@@ -3,12 +3,13 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useRouter } from '@tanstack/react-router';
 import type { Member, ServerDetail, ServerSummary } from '@petal/protocol';
 import { sortChannels, upsertBy } from './channels';
-import { dmTitle, replaceMentions, type Dm, type Message } from '@petal/protocol';
+import { dmTitle, PROTOCOL, replaceMentions, type Dm, type Message } from '@petal/protocol';
 import { ring, stopRinging } from './calls';
 import { dmFor, dmKeys, noteDmMessage, removeDm, upsertDm } from './dms';
 import { addSystemLine, noteNudge } from './ephemeral';
 import { isIdle, watchIdle } from './idle';
 import { notify } from './notify';
+import { newerAvailable, requireUpgrade } from './upgrade';
 import { prefs } from './prefs';
 import { setPresence } from './presence';
 import { applyReady, isSnapshotKey } from './snapshot';
@@ -130,6 +131,14 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         };
 
         socket.on('ready', (ready) => {
+            if (ready.minProtocol > PROTOCOL) {
+                socket.disconnect();
+                return requireUpgrade();
+            }
+            if (ready.protocol > PROTOCOL && !newerAvailable.get()) {
+                newerAvailable.set(true);
+                void platform.updates?.check();
+            }
             applyReady(qc, ready);
             if (!connectedOnce) void restoreCall(socket);
             if (connectedOnce) {
@@ -199,7 +208,10 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         const stopUnauthorized = api.onUnauthorized(expire);
         socket.on('connect_error', (err) => {
             if (err.message === 'UNAUTHORIZED') expire();
-            else setState('offline');
+            else if (err.message === 'UPGRADE_REQUIRED') {
+                socket.disconnect();
+                requireUpgrade();
+            } else setState('offline');
         });
 
         socket.on('friend:upserted', (friend) => upsertFriend(qc, friend));

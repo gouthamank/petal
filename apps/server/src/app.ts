@@ -3,7 +3,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import { Server } from 'socket.io';
-import type { ApiErrorBody } from '@petal/protocol';
+import { MIN_PROTOCOL, parseProtocol, PROTOCOL_HEADER, type ApiErrorBody } from '@petal/protocol';
 import { createAuth, type Auth } from './auth';
 import { createDb, schema, type Db } from './db';
 import type { Env } from './env';
@@ -86,6 +86,21 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         } catch {
             done(new AppError('BAD_REQUEST', 'Invalid JSON body'), undefined);
         }
+    });
+
+    const minProtocol = env.MIN_PROTOCOL_OVERRIDE ?? MIN_PROTOCOL;
+    http.addHook('onRequest', async (request, reply) => {
+        const path = request.url.split('?')[0]!;
+        if (!path.startsWith('/api/') || request.method === 'OPTIONS') return;
+        // Health checks, file URLs and links opened from email or OAuth carry no header.
+        if (path === '/api/health' || path.startsWith('/api/files/')) return;
+        if (request.method === 'GET' && path.startsWith('/api/auth/')) return;
+        const protocol = parseProtocol(request.headers[PROTOCOL_HEADER]);
+        if (protocol >= minProtocol) return;
+        request.log.info({ protocol }, 'client too old');
+        return reply.status(426).send({
+            error: { code: 'UPGRADE_REQUIRED', message: 'This version of Petal is too old' },
+        });
     });
 
     http.setErrorHandler((err, request, reply) => {
@@ -215,6 +230,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         storage,
         voice,
         log: http.log,
+        minProtocol,
     });
 
     const sweepOrphans = async () => {

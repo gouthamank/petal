@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import {
+    PROTOCOL,
     DEFAULT_EVERYONE,
     type Channel,
     type ChannelRead,
@@ -130,6 +131,8 @@ export function readyFromRoutes(): Ready {
     });
     return {
         serverVersion: 'test',
+        protocol: PROTOCOL,
+        minProtocol: PROTOCOL,
         servers: details,
         dms: routeValue<Dm[]>('GET /api/dms') ?? [],
         reads: details.flatMap(
@@ -171,6 +174,9 @@ export class FakeSocket {
         return this.on(event, wrapped);
     }
     connect() {}
+    disconnect() {
+        return this;
+    }
     close() {}
     timeout() {
         return this;

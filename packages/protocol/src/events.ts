@@ -41,6 +41,8 @@ export const voiceStateSchema = z.object({
 // Sent once the socket has joined its rooms, so nothing between snapshot and live events is lost.
 export const readySchema = z.object({
     serverVersion: z.string(),
+    protocol: z.number().int(),
+    minProtocol: z.number().int(),
     servers: z.array(serverDetailSchema),
     dms: z.array(dmSchema),
     reads: z.array(channelReadSchema),

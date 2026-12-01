@@ -1,4 +1,4 @@
-import type { Ready } from '@petal/protocol';
+import { PROTOCOL, PROTOCOL_HEADER, type Ready } from '@petal/protocol';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,6 +26,8 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
         STORAGE_DIR: await mkdtemp(join(tmpdir(), 'petal-storage-')),
         RTC_WORKERS: '1',
         VOICE_RESUME_GRACE_MS: '0',
+        // Most tests talk to the API without a client protocol; version.test.ts turns the gate on.
+        MIN_PROTOCOL_OVERRIDE: '0',
         ...overrides,
     });
     const app = await buildApp(env, { mailer: { send: async (m) => void mails.push(m) } });
@@ -43,6 +45,8 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
     };
 }
 
+const client = { [PROTOCOL_HEADER]: String(PROTOCOL) };
+
 export const linkIn = (mail: Mail) => {
     const match = mail.text.match(/https?:\/\/\S+/);
     if (!match) throw new Error(`No link in mail: ${mail.text}`);
@@ -59,6 +63,7 @@ export async function signUpVerified(
     await t.app.http.inject({
         method: 'POST',
         url: '/api/auth/sign-up/email',
+        headers: client,
         payload: { email, password, name },
     });
     const mail = t.mails.find((m) => m.to === email);
@@ -66,6 +71,7 @@ export async function signUpVerified(
     const res = await t.app.http.inject({
         method: 'POST',
         url: '/api/auth/sign-in/email',
+        headers: client,
         payload: { email, password },
     });
     const token = res.headers['set-auth-token'];
@@ -76,20 +82,25 @@ export async function signUpVerified(
 export interface TestUser {
     id: string;
     token: string;
-    headers: { authorization: string };
+    headers: { authorization: string; [PROTOCOL_HEADER]: string };
 }
 
 export async function createUser(t: TestApp, name: string): Promise<TestUser> {
     const email = `${name.toLowerCase()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
     const token = await signUpVerified(t, email, 'correct-horse', name);
-    const headers = { authorization: `Bearer ${token}` };
+    const headers = { authorization: `Bearer ${token}`, ...client };
     const me = await t.app.http.inject({ method: 'GET', url: '/api/me', headers });
     return { id: me.json().id, token, headers };
 }
 
-export async function openSocket(t: TestApp, token: string) {
+// A null protocol connects like a client built before versioning.
+export async function openSocket(t: TestApp, token: string, protocol: number | null = PROTOCOL) {
     const { io } = await import('socket.io-client');
-    const socket = io(t.url, { transports: ['websocket'], auth: { token }, reconnection: false });
+    const socket = io(t.url, {
+        transports: ['websocket'],
+        auth: protocol === null ? { token } : { token, protocol },
+        reconnection: false,
+    });
     const ready = await new Promise<Ready>((resolve, reject) => {
         socket.once('ready', resolve);
         socket.once('connect_error', reject);

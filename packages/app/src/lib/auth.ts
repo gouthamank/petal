@@ -1,5 +1,6 @@
 import { createAuthClient } from 'better-auth/react';
 import { inferAdditionalFields, oneTimeTokenClient } from 'better-auth/client/plugins';
+import { PROTOCOL, PROTOCOL_HEADER } from '@petal/protocol';
 import type { Platform } from '#app/platform/types';
 import type { TokenStore } from './tokens';
 
@@ -13,6 +14,7 @@ export function createPetalAuth(platform: Platform, tokens: TokenStore) {
         ],
         fetchOptions: {
             credentials: bearer ? 'omit' : 'include',
+            headers: { [PROTOCOL_HEADER]: String(PROTOCOL) },
             auth: bearer ? { type: 'Bearer', token: () => tokens.get() ?? undefined } : undefined,
             onSuccess: async ({ response }) => {
                 const token = response.headers.get('set-auth-token');

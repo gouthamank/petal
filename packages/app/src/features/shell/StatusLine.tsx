@@ -13,6 +13,7 @@ import { useRealtime } from '#app/lib/realtime';
 import { useServices } from '#app/lib/services';
 import { status } from '#app/lib/status';
 import { updateReady } from '#app/lib/updates';
+import { newerAvailable } from '#app/lib/upgrade';
 import { StatusMenu } from '#app/features/dms/StatusMenu';
 import { isTyping } from './useShortcuts';
 import { useMe } from './useMe';
@@ -84,6 +85,7 @@ export function StatusLine() {
     const insert = useInsertMode();
     const { platform } = useServices();
     const update = updateReady.use();
+    const newer = newerAvailable.use();
     const phone = useMediaQuery(PHONE);
     const call = voice.use().status;
 
@@ -114,6 +116,15 @@ export function StatusLine() {
             >
                 {message?.text ?? s.status.ready}
             </span>
+            {newer && !platform.updates && (
+                <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="animate-fade-in border-l border-line px-[1ch] text-accent outline-none hover:bg-bg-2 focus-visible:bg-select"
+                >
+                    <span aria-hidden>↑</span> {s.status.newer}
+                </button>
+            )}
             {update && platform.updates && (
                 <button
                     type="button"

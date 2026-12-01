@@ -5,9 +5,22 @@ export const shell = {
         home: 'Home',
         direct: 'Direct',
     },
+    upgrade: {
+        title: 'Update required',
+        desktopBody:
+            'This version of Petal no longer works with the server. Install the update to keep going.',
+        webBody: 'Petal was updated. Reload to get the new version.',
+        checking: 'Looking for the update…',
+        downloading: 'Downloading the update…',
+        restart: 'Restart to update',
+        unavailable: "The update couldn't be installed automatically.",
+        download: 'Download Petal',
+        reload: 'Reload',
+    },
     status: {
         label: 'Status',
         ready: 'Ready',
+        newer: 'Petal was updated · reload',
         insert: 'INSERT',
         normal: 'NORMAL',
         update: (version: string) => `Update ${version} ready · restart`,

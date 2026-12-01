@@ -1,11 +1,12 @@
 import { io, type Socket } from 'socket.io-client';
-import type {
-    Ack,
-    ClientEventAck,
-    ClientEventInput,
-    ClientEventName,
-    ClientToServerEvents,
-    ServerToClientEvents,
+import {
+    PROTOCOL,
+    type Ack,
+    type ClientEventAck,
+    type ClientEventInput,
+    type ClientEventName,
+    type ClientToServerEvents,
+    type ServerToClientEvents,
 } from '@petal/protocol';
 import { strings } from '@petal/strings';
 
@@ -17,7 +18,7 @@ export function createSocket(serverUrl: string, token: string | null): PetalSock
     return io(serverUrl || undefined, {
         transports: ['websocket'],
         withCredentials: true,
-        auth: token ? { token } : {},
+        auth: token ? { token, protocol: PROTOCOL } : { protocol: PROTOCOL },
     });
 }
 

@@ -1,6 +1,7 @@
-import type { ApiErrorBody, AckError } from '@petal/protocol';
 import type { Platform } from '#app/platform/types';
 import type { TokenStore } from './tokens';
+import { PROTOCOL, PROTOCOL_HEADER, type AckError, type ApiErrorBody } from '@petal/protocol';
+import { requireUpgrade } from './upgrade';
 
 export class ApiError extends Error {
     constructor(
@@ -20,6 +21,7 @@ export function createApi(platform: Platform, tokens: TokenStore) {
         const headers = new Headers();
         const token = tokens.get();
         if (token) headers.set('authorization', `Bearer ${token}`);
+        headers.set(PROTOCOL_HEADER, String(PROTOCOL));
         let payload: BodyInit | undefined;
         if (body instanceof FormData) payload = body;
         else if (body !== undefined) {
@@ -36,6 +38,7 @@ export function createApi(platform: Platform, tokens: TokenStore) {
         });
         // /api/me answers 401 for signed-out visitors, which is not an expiry.
         if (res.status === 401 && path !== '/api/me') unauthorized.forEach((fn) => fn());
+        if (res.status === 426) requireUpgrade();
         if (!res.ok) {
             const data = (await res.json().catch(() => null)) as ApiErrorBody | null;
             throw new ApiError(

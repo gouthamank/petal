@@ -23,7 +23,7 @@ export function createSnapshotService(deps: {
         async readyFor(
             userId: string,
             visible: Awaited<ReturnType<PermissionService['visibleForUser']>>,
-            serverVersion: string,
+            versions: Pick<Ready, 'serverVersion' | 'protocol' | 'minProtocol'>,
         ): Promise<Ready> {
             const servers: ServerDetail[] = visible.map((v) => ({
                 server: toServer(v.server),
@@ -40,7 +40,7 @@ export function createSnapshotService(deps: {
                 dms.channelIdsFor(userId),
             ]);
             return {
-                serverVersion,
+                ...versions,
                 servers,
                 dms: dmList,
                 reads,

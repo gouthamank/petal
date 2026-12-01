@@ -5,4 +5,5 @@ export * from './permissions';
 export * from './rest';
 export * from './servers';
 export * from './social';
+export * from './version';
 export * from './voice';

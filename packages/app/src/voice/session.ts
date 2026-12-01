@@ -23,7 +23,7 @@ import { idleVoice, logSignal, patchVoice, voice } from './store';
 const OPUS_OPTIONS = { opusStereo: false, opusDtx: true, opusFec: true };
 
 export const MIC_BLOCKED = strings.voice.errors.micBlocked;
-const MIC_UNAVAILABLE = strings.voice.errors.micUnavailable;
+export const MIC_UNAVAILABLE = strings.voice.errors.micUnavailable;
 
 export const micConstraints = (
     deviceId: string | null | undefined,
@@ -44,6 +44,18 @@ export const cameraConstraints = (deviceId: string | null | undefined): MediaTra
 
 export const isDenied = (err: unknown) =>
     (err as { name?: string } | null)?.name === 'NotAllowedError';
+
+const MEDIA_ERRORS = new Set([
+    'NotAllowedError',
+    'NotFoundError',
+    'NotReadableError',
+    'OverconstrainedError',
+    'SecurityError',
+    'AbortError',
+]);
+const isMediaError = (err: unknown) =>
+    MEDIA_ERRORS.has((err as { name?: string } | null)?.name ?? '');
+const MIC_RETRY_MS = 1500;
 
 export interface MediaProvider {
     getUserMedia(constraints: MediaStreamConstraints): Promise<MediaStream>;
@@ -190,10 +202,21 @@ export class VoiceSession {
         patchVoice({ status: 'connected', since: Date.now() });
         await Promise.all(ack.producers.map((p) => this.consume(p)));
         if (voice.get().serverMuted || voice.get().serverDeafened) return;
+        await this.startMicOrReport();
+    }
+
+    // Only a media error means the mic itself is the problem; a signalling hiccup gets one more try.
+    async startMicOrReport(retry = true): Promise<void> {
         try {
             await this.startMic();
+            if (voice.get().error) patchVoice({ error: null });
         } catch (err) {
-            logSignal('·', 'getUserMedia', (err as Error).message, true);
+            logSignal('·', 'mic', (err as Error).message, true);
+            if (this.closed) return;
+            if (retry && !isMediaError(err)) {
+                await new Promise((r) => setTimeout(r, MIC_RETRY_MS));
+                return this.startMicOrReport(false);
+            }
             patchVoice({ error: isDenied(err) ? MIC_BLOCKED : MIC_UNAVAILABLE });
         }
     }

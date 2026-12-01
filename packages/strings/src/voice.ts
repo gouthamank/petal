@@ -13,6 +13,7 @@ export const voice = {
             reconnecting: 'Reconnecting…',
         },
         openSettings: 'Open settings',
+        retryMic: 'Retry',
         holdToTalk: 'Hold {key} to talk',
         talking: 'Talking',
         mute: 'Mute',
@@ -152,7 +153,7 @@ export const voice = {
         disconnected: 'You were disconnected from voice',
         disconnectedByModerator: 'You were disconnected from the call by a moderator',
         cameraBlocked: 'Camera blocked, check your system privacy settings',
-        micBlocked: 'Microphone blocked, you can still listen',
-        micUnavailable: 'Microphone unavailable, you can still listen',
+        micBlocked: 'Mic blocked',
+        micUnavailable: 'Mic unavailable',
     },
 } as const;

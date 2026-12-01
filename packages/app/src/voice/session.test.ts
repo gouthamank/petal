@@ -132,6 +132,21 @@ it('holds the mic back for push to talk without telling anyone it is muted', asy
     expect(states().at(-1)?.[1]).toEqual({ muted: true, deafened: false });
 });
 
+it('retries the mic once after a signalling failure instead of calling the mic unavailable', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { socket, session } = setup();
+    let attempts = 0;
+    const produce = socket.acks['voice:produce']!;
+    socket.acks['voice:produce'] = (input: never) => {
+        if (attempts++ === 0) throw new Error('server went away');
+        return produce(input);
+    };
+    await session.join('v1', 's1');
+    expect(session.producers.get('mic')).toBeDefined();
+    expect(voice.get().error).toBeNull();
+    vi.useRealTimers();
+});
+
 it('consumes producers announced later and cleans up on leave', async () => {
     const { socket, session } = setup();
     await session.join('v1', 's1');

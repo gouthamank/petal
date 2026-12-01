@@ -3,12 +3,13 @@ import { strings } from '@petal/strings';
 import { Button, cn, Kbd, Spinner, Tooltip } from '@petal/ui';
 import {
     leaveVoice,
+    retryMic,
     toggleCamera,
     toggleDeafen,
     toggleMute,
     toggleScreen,
 } from '#app/voice/controller';
-import { MIC_BLOCKED } from '#app/voice/session';
+import { MIC_BLOCKED, MIC_UNAVAILABLE } from '#app/voice/session';
 import { participants, voice } from '#app/voice/store';
 import { useServices } from '#app/lib/services';
 import { inspectorOpen, inspectorPopped, toggleInspector } from '#app/voice/ui';
@@ -165,7 +166,12 @@ export function CallBar() {
             </button>
             {v.error && (
                 <span className="text-warn">
-                    {v.error}
+                    <span aria-hidden>⊗</span> {v.error}
+                    {v.error === MIC_UNAVAILABLE && (
+                        <Button variant="ghost" onClick={() => void retryMic()}>
+                            {s.retryMic}
+                        </Button>
+                    )}
                     {v.error === MIC_BLOCKED && platform.openPrivacySettings && (
                         <Button
                             variant="ghost"

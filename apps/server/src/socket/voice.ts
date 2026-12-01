@@ -30,6 +30,12 @@ export function registerVoiceHandlers(
         return {};
     });
 
+    handle(socket, 'voice:resume', ({ channelId }) => voice.resume(me(), socket.id, channelId));
+
+    handle(socket, 'voice:transport:restartIce', ({ transportId }) =>
+        voice.restartIce(me(), socket.id, transportId),
+    );
+
     handle(socket, 'voice:leave', async () => {
         await voice.leaveIfSocket(me(), socket.id);
         return {};
@@ -105,5 +111,5 @@ export function registerVoiceHandlers(
 
     handle(socket, 'voice:stats', async () => (await room()).stats(me()));
 
-    socket.on('disconnect', () => void voice.leaveIfSocket(me(), socket.id));
+    socket.on('disconnect', () => voice.socketDropped(me(), socket.id));
 }

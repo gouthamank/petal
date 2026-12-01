@@ -54,6 +54,7 @@ const envSchema = z.object({
         ),
     TURN_SECRET: optional,
     TURN_TTL: z.coerce.number().int().min(60).default(86_400),
+    VOICE_RESUME_GRACE_MS: z.coerce.number().int().min(0).default(15_000),
     RTC_WORKERS: z.coerce.number().int().min(1).default(Math.min(availableParallelism(), 4)),
     GITHUB_CLIENT_ID: optional,
     GITHUB_CLIENT_SECRET: optional,

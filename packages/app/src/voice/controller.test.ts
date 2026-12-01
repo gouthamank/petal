@@ -1,0 +1,69 @@
+import { Device, FakeHandler } from 'mediasoup-client';
+import * as fakeParameters from 'mediasoup-client/fakeParameters';
+import { FakeSocket } from '#app/test/fakes';
+import type { PetalSocket } from '#app/lib/socket';
+import {
+    configureVoice,
+    joinVoice,
+    leaveVoice,
+    voiceDisconnected,
+    voiceReconnected,
+} from './controller';
+import { idleVoice, voice } from './store';
+
+function setup() {
+    const socket = new FakeSocket();
+    socket.acks = {
+        'voice:join': () => ({
+            channelId: 'v1',
+            iceServers: [],
+            routerRtpCapabilities: fakeParameters.generateRouterRtpCapabilities(),
+            producers: [],
+            participants: [],
+        }),
+        'voice:transport:create': () => fakeParameters.generateTransportRemoteParameters(),
+    };
+    configureVoice({
+        media: {
+            getUserMedia: async () => {
+                throw Object.assign(new Error('no mic'), { name: 'NotFoundError' });
+            },
+            getDisplayMedia: async () => {
+                throw new Error('no screen');
+            },
+        },
+        createDevice: () =>
+            Device.factory({ handlerFactory: FakeHandler.createFactory(fakeParameters) }),
+    });
+    return socket;
+}
+
+const joins = (socket: FakeSocket) => socket.emitted.filter(([e]) => e === 'voice:join').length;
+
+beforeEach(() => voice.set(idleVoice));
+afterEach(() => leaveVoice());
+
+it('resumes the same session after a reconnect instead of rejoining', async () => {
+    const socket = setup();
+    await joinVoice(socket as unknown as PetalSocket, 'v1', 's1');
+    expect(voice.get().status).toBe('connected');
+    voiceDisconnected();
+    expect(voice.get().status).toBe('reconnecting');
+
+    socket.acks['voice:resume'] = () => ({ producers: [], ownProducerIds: [] });
+    await voiceReconnected(socket as unknown as PetalSocket);
+    expect(voice.get().status).toBe('connected');
+    expect(joins(socket)).toBe(1);
+});
+
+it('rejoins from scratch when the server no longer holds the call', async () => {
+    const socket = setup();
+    await joinVoice(socket as unknown as PetalSocket, 'v1', 's1');
+    voiceDisconnected();
+    socket.acks['voice:resume'] = () => {
+        throw new Error('That call has ended');
+    };
+    await voiceReconnected(socket as unknown as PetalSocket);
+    expect(voice.get().status).toBe('connected');
+    expect(joins(socket)).toBe(2);
+});

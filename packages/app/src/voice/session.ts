@@ -52,7 +52,12 @@ export interface SessionOptions {
     noiseSuppression?: boolean;
     micId?: string | null;
     cameraId?: string | null;
+    // Called when ICE restart could not bring a transport back, so the caller can rejoin from scratch.
+    onTransportLost?: () => void;
 }
+
+const ICE_DISCONNECTED_WAIT_MS = 3_000;
+const ICE_RESTART_TIMEOUT_MS = 10_000;
 
 const CAMERA_ENCODINGS: types.RtpEncodingParameters[] = [
     { rid: 'r0', maxBitrate: 150_000, scaleResolutionDownBy: 4 },
@@ -77,6 +82,7 @@ export class VoiceSession {
     private denoised?: DenoisedStream;
     private rawMic?: MediaStreamTrack;
     private offs: Array<() => void> = [];
+    private iceTimers = new Map<string, ReturnType<typeof setTimeout>>();
     private closed = false;
     private readonly media: MediaProvider;
 
@@ -207,10 +213,77 @@ export class VoiceSession {
                 }).then(({ producerId }) => done({ id: producerId }), fail);
             });
         }
-        transport.on('connectionstatechange', (state) =>
-            logSignal('·', `${direction}.connectionState`, state),
-        );
+        transport.on('connectionstatechange', (state) => {
+            logSignal('·', `${direction}.connectionState`, state);
+            this.watchIce(transport, state);
+        });
         return transport;
+    }
+
+    private clearIceTimer(transport: types.Transport) {
+        clearTimeout(this.iceTimers.get(transport.id));
+        this.iceTimers.delete(transport.id);
+    }
+
+    // `disconnected` often heals by itself, so it gets a few seconds before an ICE restart; `failed` does not.
+    private watchIce(transport: types.Transport, state: string) {
+        if (this.closed) return;
+        if (state === 'connected') {
+            this.clearIceTimer(transport);
+            if (voice.get().status === 'reconnecting' && this.socket.connected)
+                patchVoice({ status: 'connected' });
+        } else if (state === 'disconnected' && !this.iceTimers.has(transport.id)) {
+            this.iceTimers.set(
+                transport.id,
+                setTimeout(() => void this.restartIce(transport), ICE_DISCONNECTED_WAIT_MS),
+            );
+        } else if (state === 'failed') {
+            this.clearIceTimer(transport);
+            void this.restartIce(transport);
+        }
+    }
+
+    private async restartIce(transport: types.Transport) {
+        if (this.closed || transport.closed || !this.socket.connected) return;
+        patchVoice({ status: 'reconnecting' });
+        try {
+            const { iceParameters } = await this.request('voice:transport:restartIce', {
+                transportId: transport.id,
+            });
+            await transport.restartIce({
+                iceParameters: iceParameters as unknown as types.IceParameters,
+            });
+        } catch (err) {
+            logSignal('·', 'restartIce', (err as Error).message, true);
+        }
+        this.clearIceTimer(transport);
+        this.iceTimers.set(
+            transport.id,
+            setTimeout(() => {
+                this.iceTimers.delete(transport.id);
+                if (!this.closed && transport.connectionState !== 'connected')
+                    this.opts.onTransportLost?.();
+            }, ICE_RESTART_TIMEOUT_MS),
+        );
+    }
+
+    // Picks the call back up on a new socket: consume what started meanwhile, drop what ended.
+    async resume(channelId: string) {
+        const { producers, ownProducerIds } = await this.request('voice:resume', { channelId });
+        const live = new Set(producers.map((p) => p.producerId));
+        for (const [id, entry] of this.consumers)
+            if (!live.has(entry.consumer.producerId)) this.dropConsumer(id);
+        const consumed = new Set([...this.consumers.values()].map((e) => e.consumer.producerId));
+        await Promise.all(
+            producers.filter((p) => !consumed.has(p.producerId)).map((p) => this.consume(p)),
+        );
+        const mine = new Set(ownProducerIds);
+        for (const [source, producer] of this.producers)
+            if (!mine.has(producer.id)) this.forgetProducer(source);
+        for (const transport of [this.send, this.recv]) {
+            if (transport && transport.connectionState !== 'connected')
+                this.watchIce(transport, 'failed');
+        }
     }
 
     private async consume(p: RemoteProducer) {
@@ -427,6 +500,8 @@ export class VoiceSession {
     async leave(notify = true) {
         if (this.closed) return;
         this.closed = true;
+        this.iceTimers.forEach((timer) => clearTimeout(timer));
+        this.iceTimers.clear();
         this.offs.forEach((off) => off());
         for (const producer of this.producers.values()) {
             producer.track?.stop();

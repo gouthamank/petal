@@ -76,6 +76,18 @@ export const clientEvents = {
         input: z.object({ direction: z.enum(['send', 'recv']) }),
         ack: transportOptionsSchema,
     },
+    // Takes the call over on a new socket while the server still holds the peer.
+    'voice:resume': {
+        input: z.object({ channelId: z.string() }),
+        ack: z.object({
+            producers: z.array(remoteProducerSchema),
+            ownProducerIds: z.array(z.string()),
+        }),
+    },
+    'voice:transport:restartIce': {
+        input: z.object({ transportId: z.string() }),
+        ack: z.object({ iceParameters: z.record(z.string(), z.unknown()) }),
+    },
     'voice:transport:connect': {
         input: z.object({
             transportId: z.string(),

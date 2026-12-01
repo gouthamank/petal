@@ -17,7 +17,7 @@ export interface TestApp {
     reset(): Promise<void>;
 }
 
-export async function createTestApp(): Promise<TestApp> {
+export async function createTestApp(overrides: Record<string, string> = {}): Promise<TestApp> {
     const mails: Mail[] = [];
     const env = loadEnv({
         NODE_ENV: 'test',
@@ -25,6 +25,8 @@ export async function createTestApp(): Promise<TestApp> {
         BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret!!',
         STORAGE_DIR: await mkdtemp(join(tmpdir(), 'petal-storage-')),
         RTC_WORKERS: '1',
+        VOICE_RESUME_GRACE_MS: '0',
+        ...overrides,
     });
     const app = await buildApp(env, { mailer: { send: async (m) => void mails.push(m) } });
     await app.http.listen({ port: 0, host: '127.0.0.1' });

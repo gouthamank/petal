@@ -46,6 +46,7 @@ export function createVoiceService(deps: {
         get(serverId: string, userId: string): Promise<Moderation>;
         set(serverId: string, userId: string, patch: Partial<Moderation>): Promise<Moderation>;
     };
+    resumeGraceMs: number;
 }) {
     const { pool, permissions, io, realtime } = deps;
     const roomsById = new Map<string, Promise<VoiceRoom>>();
@@ -53,6 +54,7 @@ export function createVoiceService(deps: {
     const audiences = new Map<string, string[]>();
     // A moderator's move lets the person into a channel they could not connect to themselves.
     const placements = new Map<string, { channelId: string; at: number }>();
+    const dropped = new Map<string, NodeJS.Timeout>();
 
     const audienceOf = (channelId: string, info: ChannelInfo) =>
         info.serverId ? [rooms.channel(channelId)] : info.participantIds.map(rooms.user);
@@ -127,6 +129,8 @@ export function createVoiceService(deps: {
         reason?: 'moved' | 'removed' | 'channel-deleted' | 'disconnected',
     ) {
         const session = sessions.get(userId);
+        clearTimeout(dropped.get(userId));
+        dropped.delete(userId);
         if (!session) return;
         sessions.delete(userId);
         const room = await roomsById.get(session.channelId);
@@ -194,6 +198,42 @@ export function createVoiceService(deps: {
 
         async leaveIfSocket(userId: string, socketId: string) {
             if (sessions.get(userId)?.socketId === socketId) await leave(userId);
+        },
+
+        // The peer and its media stay up for a while so the same person can resume on a new socket.
+        socketDropped(userId: string, socketId: string) {
+            if (sessions.get(userId)?.socketId !== socketId) return;
+            clearTimeout(dropped.get(userId));
+            dropped.set(
+                userId,
+                setTimeout(() => {
+                    dropped.delete(userId);
+                    if (sessions.get(userId)?.socketId === socketId) void leave(userId);
+                }, deps.resumeGraceMs),
+            );
+        },
+
+        async resume(userId: string, socketId: string, channelId: string) {
+            const session = sessions.get(userId);
+            const room = session && (await roomsById.get(session.channelId)?.catch(() => null));
+            if (!session || session.channelId !== channelId || !room?.peers.has(userId))
+                throw new AppError('NOT_FOUND', 'That call has ended');
+            clearTimeout(dropped.get(userId));
+            dropped.delete(userId);
+            io.in(session.socketId).socketsLeave(rooms.voice(channelId));
+            session.socketId = socketId;
+            room.rebind(userId, socketId);
+            await io.in(socketId).socketsJoin(rooms.voice(channelId));
+            return {
+                producers: room.producersExcept(userId),
+                ownProducerIds: room.ownProducerIds(userId),
+            };
+        },
+
+        async restartIce(userId: string, socketId: string, transportId: string) {
+            const room = await current(userId, socketId);
+            const iceParameters = await room.restartIce(userId, transportId);
+            return { iceParameters: iceParameters as unknown as Record<string, unknown> };
         },
 
         async setState(

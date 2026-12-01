@@ -133,6 +133,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     });
     const voice = createVoiceService({
         pool,
+        resumeGraceMs: env.VOICE_RESUME_GRACE_MS,
         iceServers: (userId) =>
             turnCredentials(
                 { urls: env.TURN_URLS, secret: env.TURN_SECRET, ttl: env.TURN_TTL },

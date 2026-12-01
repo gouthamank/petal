@@ -107,6 +107,20 @@ export class VoiceRoom {
         });
     }
 
+    rebind(userId: string, socketId: string) {
+        this.peer(userId).socketId = socketId;
+    }
+
+    ownProducerIds(userId: string): string[] {
+        return [...this.peer(userId).producers.keys()];
+    }
+
+    async restartIce(userId: string, transportId: string) {
+        const transport = this.peer(userId).transports.get(transportId);
+        if (!transport) throw new AppError('NOT_FOUND', 'Transport not found');
+        return transport.restartIce();
+    }
+
     removePeer(userId: string): string[] {
         const peer = this.peers.get(userId);
         if (!peer) return [];

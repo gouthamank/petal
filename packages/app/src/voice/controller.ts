@@ -31,6 +31,12 @@ export async function joinVoice(socket: PetalSocket, channelId: string, serverId
         noiseSuppression: p.noiseSuppression,
         micId: p.micId,
         cameraId: p.cameraId,
+        onTransportLost: () => {
+            if (session !== s) return;
+            logSignal('·', 'ice', 'restart did not recover, rejoining', true);
+            patchVoice({ status: 'reconnecting' });
+            void rejoin(socket);
+        },
     });
     session = s;
     try {
@@ -97,13 +103,29 @@ const flashSilenced = () =>
 export function voiceDisconnected() {
     if (voice.get().status === 'connected') {
         patchVoice({ status: 'reconnecting' });
-        logSignal('·', 'socket', 'disconnected, will rejoin', true);
+        logSignal('·', 'socket', 'disconnected, will resume', true);
     }
 }
 
 export async function voiceReconnected(socket: PetalSocket) {
-    const { status, channelId, serverId, muted, deafened, since } = voice.get();
+    const { status, channelId } = voice.get();
     if (status !== 'reconnecting' || !channelId) return;
+    const s = session;
+    if (s) {
+        try {
+            await s.resume(channelId);
+            if (session === s) patchVoice({ status: 'connected' });
+            return;
+        } catch (err) {
+            logSignal('·', 'resume', errorText(err), true);
+        }
+    }
+    await rejoin(socket);
+}
+
+async function rejoin(socket: PetalSocket) {
+    const { channelId, serverId, muted, deafened, since } = voice.get();
+    if (!channelId) return;
     const old = session;
     session = null;
     await old?.leave(false);

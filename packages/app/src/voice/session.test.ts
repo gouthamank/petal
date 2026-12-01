@@ -21,7 +21,7 @@ const track = (kind: 'audio' | 'video', id = `${kind}-1`) =>
         },
     }) as unknown as MediaStreamTrack;
 
-function setup() {
+function setup(extra: { onTransportLost?: () => void } = {}) {
     const socket = new FakeSocket();
     let produced = 0;
     socket.acks = {
@@ -63,6 +63,7 @@ function setup() {
     const session = new VoiceSession(socket as unknown as PetalSocket, {
         media,
         noiseSuppression: false,
+        ...extra,
         createDevice: () =>
             Device.factory({ handlerFactory: FakeHandler.createFactory(fakeParameters) }),
     });
@@ -146,4 +147,60 @@ it('drops its own mic when the server closes it and produces a new one on unmute
     expect(session.producers.get('mic')?.id).toBe('mine-1');
     expect(voice.get().muted).toBe(false);
     expect(socket.emitted.at(-1)).toEqual(['voice:state', { muted: false, deafened: false }]);
+});
+
+it('resumes on a new socket: consumes new producers and drops what ended meanwhile', async () => {
+    const { socket, session } = setup();
+    await session.join('v1', 's1');
+    expect(voice.get().local.mic).toBeDefined();
+    socket.acks['voice:resume'] = () => ({
+        producers: [
+            { producerId: 'late-mic', userId: 'bea', kind: 'audio', source: 'mic', paused: false },
+        ],
+        ownProducerIds: [],
+    });
+    await session.resume('v1');
+    expect([...session.consumers.values()].map((e) => e.consumer.producerId)).toEqual(['late-mic']);
+    expect(voice.get().local.mic).toBeUndefined();
+    expect(session.producers.size).toBe(0);
+});
+
+it('restarts ICE on a failed transport and gives up to a rejoin if it stays down', async () => {
+    const onTransportLost = vi.fn();
+    const { socket, session } = setup({ onTransportLost });
+    await session.join('v1', 's1');
+    socket.acks['voice:transport:restartIce'] = () => ({
+        iceParameters: fakeParameters.generateTransportRemoteParameters().iceParameters,
+    });
+    vi.useFakeTimers();
+    try {
+        session.recv!.emit('connectionstatechange', 'failed');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(socket.emitted.filter(([e]) => e === 'voice:transport:restartIce')).toEqual([
+            ['voice:transport:restartIce', { transportId: session.recv!.id }],
+        ]);
+        expect(voice.get().status).toBe('reconnecting');
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(onTransportLost).toHaveBeenCalledTimes(1);
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
+it('waits a moment before restarting ICE on a disconnected transport', async () => {
+    const { socket, session } = setup();
+    await session.join('v1', 's1');
+    socket.acks['voice:transport:restartIce'] = () => ({
+        iceParameters: fakeParameters.generateTransportRemoteParameters().iceParameters,
+    });
+    vi.useFakeTimers();
+    try {
+        session.send!.emit('connectionstatechange', 'disconnected');
+        await vi.advanceTimersByTimeAsync(2_000);
+        session.send!.emit('connectionstatechange', 'connected');
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(socket.emitted.map(([e]) => e)).not.toContain('voice:transport:restartIce');
+    } finally {
+        vi.useRealTimers();
+    }
 });

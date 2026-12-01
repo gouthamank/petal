@@ -20,6 +20,8 @@ import { Inspector } from '#app/features/voice/Inspector';
 import { VoiceStage } from '#app/features/voice/VoiceStage';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { SlidePanel } from '#app/features/shell/SlidePanel';
+import { NavToggle } from '#app/features/nav/NavPane';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import { PresenceGlyph } from './PresenceGlyph';
 import { PeopleProvider, UserName } from '#app/features/profile/UserName';
 import { usePresence } from '#app/lib/presence';
@@ -43,6 +45,7 @@ function People({ dm }: { dm: Dm }) {
             defaultWidth="28ch"
             min={180}
             max={420}
+            onClose={toggleSidePanel}
             className="petal-sidebar border-l border-line"
             bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
@@ -85,6 +88,7 @@ export function DmPage() {
     const v = voice.use();
     const here = participants.use()[channelId] ?? [];
     const inspecting = inspectorOpen.use();
+    const phone = useMediaQuery(PHONE);
     const showPeople = sidePanel.use();
 
     if (!dm) return <div className="m-auto text-dim">{s.closed}</div>;
@@ -106,26 +110,33 @@ export function DmPage() {
         <PeopleProvider people={dm.participants}>
             <div className="flex min-h-0 flex-1">
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <header className="flex shrink-0 items-baseline gap-[1ch] border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
+                    <header className="flex shrink-0 items-baseline gap-[1ch] overflow-hidden border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
+                        <NavToggle />
                         {other ? (
                             <PresenceGlyph userId={other.userId} />
                         ) : (
                             <span className="font-bold text-accent">&amp;</span>
                         )}
-                        <h1 className="font-bold">
+                        <h1 className="min-w-0 truncate font-bold">
                             {other ? (
                                 <UserName userId={other.userId}>{title}</UserName>
                             ) : (
                                 <span className="petal-content">{title}</span>
                             )}
                         </h1>
-                        {other && <span className="petal-content text-dim">@{other.username}</span>}
-                        {other ? (
-                            <CustomStatus userId={other.userId} />
-                        ) : (
-                            <span className="text-dim">{s.count(dm.participants.length)}</span>
+                        {other && (
+                            <span className="petal-content truncate text-dim max-[640px]:hidden">
+                                @{other.username}
+                            </span>
                         )}
-                        <div className="ml-auto flex items-baseline gap-[2ch]">
+                        <span className="min-w-0 truncate max-[640px]:hidden">
+                            {other ? (
+                                <CustomStatus userId={other.userId} />
+                            ) : (
+                                <span className="text-dim">{s.count(dm.participants.length)}</span>
+                            )}
+                        </span>
+                        <div className="ml-auto flex shrink-0 items-baseline gap-[2ch]">
                             {!inCall && (
                                 <Button
                                     variant={live ? 'primary' : 'default'}
@@ -175,7 +186,7 @@ export function DmPage() {
                         />
                     </div>
                 </div>
-                {inspecting && inCall ? (
+                {inspecting && !phone && inCall ? (
                     <Inspector />
                 ) : thread ? (
                     <ThreadPanel target={target} rootId={thread} onClose={() => setThread()} />

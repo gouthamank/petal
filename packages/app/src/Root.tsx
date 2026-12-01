@@ -7,6 +7,7 @@ import { createAppRouter, type AppRouter } from './router';
 import { applyPrefs } from './lib/prefs';
 import { handleDeepLink } from './lib/session';
 import { createServices, ServicesProvider, type Services } from './lib/services';
+import { watchKeyboard } from '#app/lib/media';
 
 export function Root({ services, router }: { services: Services; router: AppRouter }) {
     const { platform } = services;
@@ -27,6 +28,7 @@ export function Root({ services, router }: { services: Services; router: AppRout
 export async function mount(element: HTMLElement, platform: Platform): Promise<void> {
     document.documentElement.dataset.platform = `${platform.kind}-${platform.os}`;
     applyPrefs();
+    watchKeyboard();
     const services = createServices(platform);
     await services.tokens.load();
     const router = createAppRouter(services);

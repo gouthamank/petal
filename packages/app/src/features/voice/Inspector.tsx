@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { MediaSource, TransportStats } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { cn, IconButton, nameColor } from '@petal/ui';
+import { CloseKey, cn, IconButton, nameColor } from '@petal/ui';
 import { currentSession, voiceSocket } from '#app/voice/controller';
 import {
     formatKbps,
@@ -114,7 +114,7 @@ export function Inspector({ popped = false }: { popped?: boolean }) {
                     label={s.closeLabel}
                     onClick={() => (popped ? inspectorPopped.set(false) : inspectorOpen.set(false))}
                 >
-                    {strings.common.keys.esc}
+                    <CloseKey>{strings.common.keys.esc}</CloseKey>
                 </IconButton>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto py-2">

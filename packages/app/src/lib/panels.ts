@@ -9,6 +9,9 @@ export const sidePanel = createStore(
 
 export const toggleSidePanel = () => sidePanel.set(!sidePanel.get());
 
+// Phones only: the nav pane slides over the conversation instead of sitting beside it.
+export const navDrawer = createStore(false);
+
 export type PanelId = 'nav' | 'members' | 'thread' | 'inspector';
 
 const WIDTHS_KEY = 'petal.panels';

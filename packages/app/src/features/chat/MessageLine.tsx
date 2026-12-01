@@ -123,13 +123,14 @@ export const MessageLine = memo(function MessageLine({
                                 aria-label={t.view(a.name)}
                                 title={`${a.name} · ${fileSize(a.size)}`}
                                 onClick={view}
-                                className="block rounded-box outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                                className="block max-w-[min(480px,100%)] rounded-box outline-none focus-visible:ring-2 focus-visible:ring-accent"
                             >
+                                {/* The cap sits on the button: a percentage on the image alone resolves against the button's own shrink-wrapped width. */}
                                 <img
                                     src={actions.open(a.url)}
                                     alt={a.name}
                                     loading="lazy"
-                                    className="petal-content max-h-[300px] max-w-[min(480px,100%)] animate-fade-in rounded-box border border-line object-contain hover:border-accent"
+                                    className="petal-content h-auto max-h-[300px] max-w-full animate-fade-in rounded-box border border-line object-contain hover:border-accent"
                                 />
                             </button>
                         ) : image ? (

@@ -54,6 +54,7 @@ import { UsernameField, useUsernameCheck } from '#app/features/auth/UsernameFiel
 import { activeRowClass, rowClass } from '#app/features/nav/NavPane';
 import { settingsTabs, type SettingsTab } from '#app/router';
 import { useSettingsLayer } from '#app/lib/settings';
+import { NO_KEYS, PHONE, useMediaQuery } from '#app/lib/media';
 import { MessageLayoutPicker } from './MessageLayoutPicker';
 import { StylePicker } from './StylePicker';
 import { ThemePicker } from './ThemePicker';
@@ -144,66 +145,118 @@ function SettingsBody({
     select(tab: SettingsTab): void;
     close(): void;
 }) {
+    const phone = useMediaQuery(PHONE);
+    const touch = useMediaQuery(NO_KEYS);
+    const tabs = settingsTabs.filter((t) => !(touch && t === 'keys'));
+    // Phones show one level at a time; opening on the default tab means "show me settings", so start at the list.
+    const [listing, setListing] = useState(tab === 'profile');
+    const showList = !phone || listing;
+    const showPanel = !phone || !listing;
+    const closeButton = (
+        <button
+            type="button"
+            onClick={close}
+            aria-label={strings.common.close}
+            className="petal-screen-close-btn relative text-dim outline-none hover:text-fg focus-visible:text-accent"
+        >
+            <span className="tui-only">
+                <span aria-hidden>✕ </span>
+                <Kbd>{strings.common.keys.esc}</Kbd>
+            </span>
+            <span aria-hidden className="skin-only">
+                ✕
+            </span>
+        </button>
+    );
     return (
         <main className="flex min-w-0 flex-1 overflow-hidden">
-            <div className="petal-sidebar w-[24ch] shrink-0 border-r border-line py-3">
-                <h1 className="petal-screen-heading px-[1ch] pb-3 font-bold">
-                    <span className="text-accent">⚙</span> {s.title}
-                </h1>
+            {showList && (
                 <div
-                    role="tablist"
-                    aria-orientation="vertical"
-                    aria-label={s.sections}
-                    className="petal-sidebar-body"
+                    className={cn(
+                        'petal-sidebar shrink-0 py-3',
+                        phone ? 'flex-1 animate-view-in' : 'w-[24ch] border-r border-line',
+                    )}
                 >
-                    {settingsTabs.map((t) => (
-                        <button
-                            key={t}
-                            type="button"
-                            role="tab"
-                            id={`settings-tab-${t}`}
-                            aria-selected={t === tab}
-                            aria-controls="settings-panel"
-                            onClick={() => select(t)}
-                            className={cn(rowClass, 'w-full', t === tab && activeRowClass)}
-                        >
-                            <span aria-hidden className="w-[1ch] text-accent">
-                                {glyphs[t]}
-                            </span>
-                            {s.tabs[t]}
-                        </button>
-                    ))}
-                </div>
-            </div>
-            <div
-                role="tabpanel"
-                id="settings-panel"
-                aria-labelledby={`settings-tab-${tab}`}
-                className="min-w-0 flex-1 overflow-y-auto"
-            >
-                <div className="petal-screen-close absolute top-3 right-[2ch] z-10">
-                    <button
-                        type="button"
-                        onClick={close}
-                        aria-label={strings.common.close}
-                        className="petal-screen-close-btn relative text-dim outline-none hover:text-fg focus-visible:text-accent"
+                    <div className="flex items-center justify-between px-[1ch] pb-3">
+                        <h1 className="petal-screen-heading font-bold">
+                            <span className="text-accent">⚙</span> {s.title}
+                        </h1>
+                        {phone && <span className="pr-[1ch]">{closeButton}</span>}
+                    </div>
+                    <div
+                        role="tablist"
+                        aria-orientation="vertical"
+                        aria-label={s.sections}
+                        className="petal-sidebar-body"
                     >
-                        <span className="tui-only">
-                            <span aria-hidden>✕ </span>
-                            <Kbd>{strings.common.keys.esc}</Kbd>
-                        </span>
-                        <span aria-hidden className="skin-only">
-                            ✕
-                        </span>
-                    </button>
+                        {tabs.map((t) => (
+                            <button
+                                key={t}
+                                type="button"
+                                role="tab"
+                                id={`settings-tab-${t}`}
+                                aria-selected={t === tab}
+                                aria-controls="settings-panel"
+                                onClick={() => {
+                                    select(t);
+                                    setListing(false);
+                                }}
+                                className={cn(
+                                    rowClass,
+                                    'w-full',
+                                    phone ? 'min-h-12' : t === tab && activeRowClass,
+                                )}
+                            >
+                                <span aria-hidden className="w-[1ch] text-accent">
+                                    {glyphs[t]}
+                                </span>
+                                <span className="flex-1 text-left">{s.tabs[t]}</span>
+                                {phone && (
+                                    <span aria-hidden className="text-dim">
+                                        ›
+                                    </span>
+                                )}
+                            </button>
+                        ))}
+                    </div>
                 </div>
+            )}
+            {showPanel && (
                 <div
-                    key={tab}
-                    className="mx-auto flex max-w-[84ch] animate-view-in flex-col gap-7 px-[3ch] py-8"
+                    role="tabpanel"
+                    id="settings-panel"
+                    aria-labelledby={`settings-tab-${tab}`}
+                    className="flex min-w-0 flex-1 flex-col overflow-y-auto"
                 >
-                    <TabContent tab={tab} />
+                    {phone ? (
+                        <div className="sticky top-0 z-10 flex items-center gap-[2ch] border-b border-line bg-bg px-[2ch] py-3">
+                            <button
+                                type="button"
+                                onClick={() => setListing(true)}
+                                aria-label={s.back}
+                                className="text-accent outline-none focus-visible:text-fg"
+                            >
+                                ‹
+                            </button>
+                            <span className="flex-1 font-bold">{s.tabs[tab]}</span>
+                            {closeButton}
+                        </div>
+                    ) : (
+                        <div className="petal-screen-close absolute top-3 right-[2ch] z-10">
+                            {closeButton}
+                        </div>
+                    )}
+                    <div
+                        key={tab}
+                        className={cn(
+                            'mx-auto flex w-full max-w-[84ch] animate-view-in flex-col gap-7',
+                            phone ? 'px-[2ch] py-5' : 'px-[3ch] py-8',
+                        )}
+                    >
+                        <TabContent tab={tab} />
+                    </div>
                 </div>
-            </div>
+            )}
         </main>
     );
 }
@@ -380,6 +433,7 @@ const suppressions = ['off', 'standard', 'strong'] as const;
 
 function DevicesBox() {
     const p = prefs.use();
+    const touch = useMediaQuery(NO_KEYS);
     const { mics, cameras, speakers } = useMediaDevices();
     const picker = (
         label: string,
@@ -420,7 +474,7 @@ function DevicesBox() {
                 <Field label={s.voice.sensitivity}>
                     <Sensitivity />
                 </Field>
-                <PushToTalk />
+                {!touch && <PushToTalk />}
                 {!mics.length && <p className="text-dim">{s.voice.devicesHint}</p>}
             </Section>
             <Section title={s.voice.sections.output} className="flex flex-col gap-3">

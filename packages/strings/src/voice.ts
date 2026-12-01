@@ -4,6 +4,8 @@ export const voice = {
     bar: {
         region: 'Current call',
         open: (name: string) => `Open ${name}`,
+        inCallFor: 'In call for {time}',
+        inCallJoining: 'In call',
         inCall: (count: number) => plural(count, { one: '# in call', other: '# in call' }),
         status: {
             joining: 'Connecting…',

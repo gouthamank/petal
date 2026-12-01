@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { plural, strings } from '@petal/strings';
-import { IconButton } from '@petal/ui';
+import { CloseKey, IconButton } from '@petal/ui';
 import { threadQuery } from '#app/lib/messages';
 import { useServices } from '#app/lib/services';
 import type { ChatTarget } from '#app/lib/target';
@@ -48,7 +48,7 @@ export function ThreadPanel({
                     )}
                 </span>
                 <IconButton label={s.thread.close} onClick={onClose}>
-                    {s.thread.closeKey}
+                    <CloseKey>{s.thread.closeKey}</CloseKey>
                 </IconButton>
             </div>
             <PeopleProvider people={target.members}>

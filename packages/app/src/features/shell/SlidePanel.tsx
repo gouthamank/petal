@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 import { cn } from '@petal/ui';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 
 // Animates a side panel open and shut by easing its grid column between 0fr and 1fr.
 export function SlidePanel({ open, children }: { open: boolean; children: ReactNode }) {
+    const phone = useMediaQuery(PHONE);
+    if (phone) return open ? children : null;
     return (
         <div
             aria-hidden={!open || undefined}

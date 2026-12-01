@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Dialog as RadixDialog } from 'radix-ui';
 import { strings } from '@petal/strings';
 import { cn } from './cn';
+import { CloseKey } from './Kbd';
 
 export interface DialogProps {
     open: boolean;
@@ -40,7 +41,7 @@ export function Dialog({
                         aria-label={strings.ui.dialog.close}
                         className="petal-dialog-close absolute -top-[0.8em] right-[1ch] bg-bg px-[0.5ch] text-dim outline-none hover:text-fg focus-visible:text-accent"
                     >
-                        {strings.ui.dialog.esc}
+                        <CloseKey>{strings.ui.dialog.esc}</CloseKey>
                     </RadixDialog.Close>
                     {description ? (
                         <RadixDialog.Description className="text-dim">

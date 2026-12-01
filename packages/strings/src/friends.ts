@@ -1,6 +1,5 @@
 export const friends = {
     title: 'Friends',
-    online: '{count} online',
     empty: 'No friends yet. Add someone by their username.',
     add: 'Add friend',
     addTitle: 'Add a friend',

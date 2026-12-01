@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
@@ -15,6 +16,8 @@ import { ThreadPanel } from '#app/features/chat/ThreadPanel';
 import { Inspector } from '#app/features/voice/Inspector';
 import { VoiceStage } from '#app/features/voice/VoiceStage';
 import { SlidePanel } from '#app/features/shell/SlidePanel';
+import { NavToggle } from '#app/features/nav/NavPane';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import { MemberList } from './MemberList';
 import { useServer } from './useServer';
 
@@ -33,7 +36,9 @@ export function ChannelPage() {
     const members = useQuery(membersQuery(api, server.id)).data;
     const reads = useQuery(readsQuery(api, server.id)).data;
     const showMembers = sidePanel.use();
+    const [topicFor, setTopicFor] = useState<string | null>(null);
     const inspecting = inspectorOpen.use();
+    const phone = useMediaQuery(PHONE);
     const v = voice.use();
 
     if (!channel) return <div className="m-auto text-dim">{s.missing}</div>;
@@ -53,13 +58,24 @@ export function ChannelPage() {
     return (
         <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
-                <header className="flex shrink-0 items-baseline gap-[1ch] border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
+                <header className="flex shrink-0 items-baseline gap-[1ch] overflow-hidden border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
+                    <NavToggle />
                     <span className="font-bold text-accent">{glyph}</span>
-                    <h1 className="petal-content font-bold">{channel.name}</h1>
+                    <h1 className="petal-content min-w-0 shrink-0 truncate font-bold max-[640px]:shrink">
+                        {channel.name}
+                    </h1>
                     {channel.topic && (
-                        <p className="petal-content min-w-0 truncate text-dim">{channel.topic}</p>
+                        <button
+                            type="button"
+                            aria-expanded={topicFor === channel.id}
+                            aria-label={s.showTopic}
+                            onClick={() => setTopicFor(topicFor === channel.id ? null : channel.id)}
+                            className="petal-content min-w-0 flex-1 basis-0 truncate text-left text-dim outline-none hover:text-fg focus-visible:text-accent"
+                        >
+                            {channel.topic}
+                        </button>
                     )}
-                    <div className="ml-auto">
+                    <div className="ml-auto shrink-0">
                         <Tooltip content={showMembers ? s.hideMembers : s.showMembers}>
                             <IconButton
                                 label={s.toggleMembers}
@@ -73,6 +89,11 @@ export function ChannelPage() {
                         </Tooltip>
                     </div>
                 </header>
+                {topicFor === channel.id && channel.topic && (
+                    <p className="petal-content shrink-0 animate-fade-in border-b border-line px-[2ch] py-1.5 break-words whitespace-pre-wrap text-dim">
+                        {channel.topic}
+                    </p>
+                )}
                 <div key={channel.id} className="flex min-h-0 flex-1 animate-view-in flex-col">
                     {channel.type === 'text' ? (
                         <ChatView
@@ -85,7 +106,7 @@ export function ChannelPage() {
                     )}
                 </div>
             </div>
-            {inspecting && v.status !== 'idle' ? (
+            {inspecting && !phone && v.status !== 'idle' ? (
                 <Inspector />
             ) : thread && channel.type === 'text' ? (
                 <ThreadPanel target={target} rootId={thread} onClose={() => setThread()} />

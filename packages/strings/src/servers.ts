@@ -7,6 +7,7 @@ export const servers = {
         hideMembers: 'Hide members',
         toggleMembers: 'Toggle member list',
         members: 'Members',
+        showTopic: 'Show full topic',
     },
     empty: {
         title: '{server} has no channels yet',

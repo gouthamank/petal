@@ -420,3 +420,28 @@ describe('notifications', () => {
         expect(screen.queryByRole('button', { name: s.notifications.allow })).toBeNull();
     });
 });
+
+describe('on a phone', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('shows the section list first and steps into a section and back', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query === '(max-width: 640px)',
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        }));
+        const user = userEvent.setup();
+        setup('/?settings=profile');
+
+        await user.click(await screen.findByRole('tab', { name: s.tabs.notifications }));
+        expect(
+            await screen.findByText(s.notifications.desktop, { exact: false }),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: s.tabs.profile })).toBeNull();
+
+        await user.click(screen.getByRole('button', { name: s.back }));
+        expect(await screen.findByRole('tab', { name: s.tabs.profile })).toBeInTheDocument();
+        expect(screen.queryByRole('tabpanel')).toBeNull();
+    });
+});

@@ -23,6 +23,7 @@ import { flash } from '#app/lib/status';
 import { openDm } from '#app/features/dms/openDm';
 import { PresenceGlyph } from '#app/features/dms/PresenceGlyph';
 import { useMe } from '#app/features/shell/useMe';
+import { toggleSidePanel } from '#app/lib/panels';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { rowClass } from '#app/features/nav/NavPane';
 import { InviteDialog } from './dialogs/InviteDialog';
@@ -136,6 +137,7 @@ export function MemberList() {
                 defaultWidth="28ch"
                 min={180}
                 max={420}
+                onClose={toggleSidePanel}
                 className="petal-sidebar border-l border-line"
                 bodyClassName="petal-sidebar-body overflow-y-auto py-2"
             >

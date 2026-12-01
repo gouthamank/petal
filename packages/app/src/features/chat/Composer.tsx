@@ -23,6 +23,7 @@ import { fileSize, plainText } from './format';
 import { openOverlay } from '#app/lib/overlays';
 import { apply, format, formatForKey, type Format } from './formatting';
 import { readDraft, saveDraft } from '#app/lib/drafts';
+import { NO_KEYS, useMediaQuery } from '#app/lib/media';
 
 const TYPING_INTERVAL_MS = 3000;
 const s = strings.chat.composer;
@@ -68,6 +69,7 @@ export function Composer({
     registerFileDrop,
 }: ComposerProps) {
     const services = useServices();
+    const touch = useMediaQuery(NO_KEYS);
     const [value, setValue] = useState(() => readDraft(target.channelId, threadId));
     const [sel, setSel] = useState(0);
     const [uploads, setUploads] = useState<Upload[]>([]);
@@ -493,32 +495,36 @@ export function Composer({
                     }}
                 />
             </div>
-            <div className="flex justify-between gap-[2ch] px-[0.5ch] pt-1 whitespace-nowrap text-dim">
-                <span className="min-w-0 truncate">
-                    {rich(s.footer, {
-                        slash: keyHint('/'),
-                        up: keyHint('↑'),
-                        newline: keyHint(s.shiftEnter),
-                    })}
-                </span>
-                <span className="shrink-0">
-                    {uploading ? (
-                        s.uploading
-                    ) : (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => openOverlay('formatting')}
-                                className="outline-none hover:text-fg focus-visible:text-accent"
-                            >
-                                {strings.chat.formatting.open}
-                            </button>
-                            {' · '}
-                            {rich(s.keys, { help: keyHint('?') })}
-                        </>
-                    )}
-                </span>
-            </div>
+            {touch ? (
+                uploading && <div className="px-[0.5ch] pt-1 text-dim">{s.uploading}</div>
+            ) : (
+                <div className="flex justify-between gap-[2ch] px-[0.5ch] pt-1 whitespace-nowrap text-dim">
+                    <span className="min-w-0 truncate">
+                        {rich(s.footer, {
+                            slash: keyHint('/'),
+                            up: keyHint('↑'),
+                            newline: keyHint(s.shiftEnter),
+                        })}
+                    </span>
+                    <span className="shrink-0">
+                        {uploading ? (
+                            s.uploading
+                        ) : (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => openOverlay('formatting')}
+                                    className="outline-none hover:text-fg focus-visible:text-accent"
+                                >
+                                    {strings.chat.formatting.open}
+                                </button>
+                                {' · '}
+                                {rich(s.keys, { help: keyHint('?') })}
+                            </>
+                        )}
+                    </span>
+                </div>
+            )}
         </div>
     );
 }

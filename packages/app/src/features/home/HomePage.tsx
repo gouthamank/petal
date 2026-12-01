@@ -1,11 +1,12 @@
 import { Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { strings } from '@petal/strings';
-import { Box, Button, Kbd } from '@petal/ui';
+import { Avatar, Box, Button, Kbd } from '@petal/ui';
 import { openOverlay } from '#app/lib/overlays';
 import { serversQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
 import { useMe } from '#app/features/shell/useMe';
+import { NO_KEYS, useMediaQuery } from '#app/lib/media';
 import { FriendsSection } from './FriendsSection';
 
 const s = strings.home;
@@ -14,6 +15,7 @@ export function HomePage() {
     const { api } = useServices();
     const servers = useSuspenseQuery(serversQuery(api)).data;
     const me = useMe();
+    const touch = useMediaQuery(NO_KEYS);
 
     return (
         <main className="min-w-0 flex-1 overflow-y-auto">
@@ -39,11 +41,13 @@ export function HomePage() {
                                 key={server.id}
                                 to="/servers/$serverId"
                                 params={{ serverId: server.id }}
-                                className="group flex gap-[1ch] px-[1ch] hover:bg-select"
+                                className="flex min-h-10 items-center gap-[1ch] px-[1ch] py-1 hover:bg-select"
                             >
-                                <span className="w-[1ch] text-accent opacity-0 group-hover:opacity-100">
-                                    ›
-                                </span>
+                                <Avatar
+                                    name={server.name}
+                                    src={api.assetUrl(server.icon)}
+                                    size={24}
+                                />
                                 <span className="petal-content truncate">{server.name}</span>
                                 {server.ownerId === me.id && (
                                     <span className="ml-auto text-dim">{s.roles.owner}</span>
@@ -53,16 +57,18 @@ export function HomePage() {
                     </Box>
                 )}
 
-                <Box title={s.keys.title}>
-                    <div className="grid grid-cols-[14ch_1fr] gap-x-[2ch]">
-                        <Kbd>{strings.common.keys.jump}</Kbd>
-                        <span className="text-dim">{s.keys.jump}</span>
-                        <Kbd>{strings.common.keys.channelsShort}</Kbd>
-                        <span className="text-dim">{s.keys.channels}</span>
-                        <Kbd>?</Kbd>
-                        <span className="text-dim">{s.keys.all}</span>
-                    </div>
-                </Box>
+                {!touch && (
+                    <Box title={s.keys.title}>
+                        <div className="grid grid-cols-[14ch_1fr] gap-x-[2ch]">
+                            <Kbd>{strings.common.keys.jump}</Kbd>
+                            <span className="text-dim">{s.keys.jump}</span>
+                            <Kbd>{strings.common.keys.channelsShort}</Kbd>
+                            <span className="text-dim">{s.keys.channels}</span>
+                            <Kbd>?</Kbd>
+                            <span className="text-dim">{s.keys.all}</span>
+                        </div>
+                    </Box>
+                )}
             </div>
         </main>
     );

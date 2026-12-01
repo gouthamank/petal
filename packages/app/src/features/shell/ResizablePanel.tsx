@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { strings } from '@petal/strings';
 import { cn } from '@petal/ui';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import { panelWidths, setPanelWidth, type PanelId } from '#app/lib/panels';
 
 const STEP = 16;
@@ -23,6 +24,8 @@ export interface ResizablePanelProps {
     label: string;
     className?: string;
     bodyClassName?: string;
+    // Phones show the panel full screen, so it needs its own way out when it has no header.
+    onClose?(): void;
     children: ReactNode;
 }
 
@@ -36,8 +39,10 @@ export function ResizablePanel({
     label,
     className,
     bodyClassName,
+    onClose,
     children,
 }: ResizablePanelProps) {
+    const phone = useMediaQuery(PHONE);
     const stored = panelWidths.use()[id];
     const panel = useRef<HTMLElement>(null);
     const clamp = (w: number) =>
@@ -79,6 +84,34 @@ export function ResizablePanel({
     };
 
     const style: CSSProperties = { width: stored ? clamp(stored) : defaultWidth };
+
+    if (phone) {
+        return (
+            <Tag
+                aria-label={label}
+                className={cn(
+                    'fixed inset-0 z-30 flex animate-view-in flex-col bg-bg',
+                    className,
+                    'border-0',
+                )}
+            >
+                {onClose && (
+                    <div className="flex shrink-0 items-center justify-between border-b border-line px-[2ch] py-3">
+                        <span className="font-bold">{label}</span>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            aria-label={strings.shell.panel.close(label)}
+                            className="text-dim outline-none hover:text-fg focus-visible:text-accent"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                )}
+                <div className={cn('min-h-0 flex-1', bodyClassName)}>{children}</div>
+            </Tag>
+        );
+    }
 
     return (
         <Tag

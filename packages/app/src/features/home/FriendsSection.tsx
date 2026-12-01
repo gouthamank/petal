@@ -31,6 +31,7 @@ import { openDm } from '#app/features/dms/openDm';
 import { PresenceGlyph } from '#app/features/dms/PresenceGlyph';
 import { PeopleProvider, UserName } from '#app/features/profile/UserName';
 import { AddFriendDialog } from './AddFriendDialog';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 
 const s = strings.friends;
 
@@ -59,6 +60,7 @@ function useActivity(): (userId: string) => Activity | null {
 export function FriendsSection() {
     const services = useServices();
     const { api, queryClient } = services;
+    const phone = useMediaQuery(PHONE);
     const router = useRouter();
     const navigate = useNavigate();
     const { socket } = useRealtime();
@@ -86,7 +88,6 @@ export function FriendsSection() {
                 Number(a.status.status === 'offline') - Number(b.status.status === 'offline'),
         );
     const requests = list.filter((f) => f.status !== 'friend');
-    const onlineCount = friends.filter((f) => f.status.status !== 'offline').length;
 
     const join = (a: Activity) => {
         if (socket && v.channelId !== a.channel.id) {
@@ -113,7 +114,9 @@ export function FriendsSection() {
                     >
                         {f.user.name}
                     </UserName>
-                    <span className="petal-content truncate text-dim">@{f.user.username}</span>
+                    {!phone && (
+                        <span className="petal-content truncate text-dim">@{f.user.username}</span>
+                    )}
                 </div>
                 {sub && <div className="truncate pl-[2ch] text-dim">{sub}</div>}
             </div>
@@ -128,10 +131,7 @@ export function FriendsSection() {
                     <>
                         {s.title}
                         {friends.length > 0 && (
-                            <span className="text-dim">
-                                {' '}
-                                · {fill(s.online, { count: onlineCount })}
-                            </span>
+                            <span className="text-dim"> ({friends.length})</span>
                         )}
                     </>
                 }
@@ -153,12 +153,16 @@ export function FriendsSection() {
                                     {s.join}
                                 </Button>
                             )}
-                            <Button
-                                variant="ghost"
-                                onClick={() => void openDm(services, router, [friend.user.userId])}
-                            >
-                                {s.message}
-                            </Button>
+                            {!phone && (
+                                <Button
+                                    variant="ghost"
+                                    onClick={() =>
+                                        void openDm(services, router, [friend.user.userId])
+                                    }
+                                >
+                                    {s.message}
+                                </Button>
+                            )}
                             <Menu>
                                 <MenuTrigger asChild>
                                     <IconButton
@@ -168,6 +172,15 @@ export function FriendsSection() {
                                     </IconButton>
                                 </MenuTrigger>
                                 <MenuContent align="end">
+                                    {phone && (
+                                        <MenuItem
+                                            onSelect={() =>
+                                                void openDm(services, router, [friend.user.userId])
+                                            }
+                                        >
+                                            {s.message}
+                                        </MenuItem>
+                                    )}
                                     <MenuItem
                                         onSelect={run(() => actions.remove(friend.user.userId))}
                                     >

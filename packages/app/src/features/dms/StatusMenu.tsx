@@ -24,6 +24,7 @@ import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
 import { emitAck } from '#app/lib/socket';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 
 const s = strings.dms.statusMenu;
 
@@ -41,6 +42,7 @@ export function StatusMenu() {
     const { socket } = useRealtime();
     const qc = useQueryClient();
     const { open: openSettings } = useSettingsLayer();
+    const phone = useMediaQuery(PHONE);
     const me = useMe();
     const [editing, setEditing] = useState(false);
     const [text, setText] = useState('');
@@ -82,7 +84,7 @@ export function StatusMenu() {
                             className="-translate-y-px"
                         />
                         <span className="petal-content text-accent">{me.name}</span>
-                        {me.statusText ? (
+                        {phone ? null : me.statusText ? (
                             <span className="petal-content min-w-0 truncate text-dim">
                                 {me.statusText}
                             </span>

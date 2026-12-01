@@ -20,6 +20,7 @@ import {
     type TileId,
 } from './stage';
 import { ModerationMenu } from './ModerationMenu';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import { VideoTile, type TileProps } from './VideoTile';
 
 const s = strings.voice.stage;
@@ -190,6 +191,7 @@ function useTiles(target: ChatTarget, name: (userId: string) => string): Tile[] 
 function CallView({ target, name }: { target: ChatTarget; name: (userId: string) => string }) {
     const me = useMe();
     const p = prefs.use();
+    const phone = useMediaQuery(PHONE);
     const tiles = useTiles(target, name);
     const pinned = pinnedTile.use();
     const full = fullscreenTile.use();
@@ -253,7 +255,8 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
     );
 
     const others = tiles.filter((t) => t.id !== featured?.id);
-    const side = p.callStrip === 'side';
+    // A side strip leaves no room for the speaker on a phone, so phones always stack it below.
+    const side = p.callStrip === 'side' && !phone;
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-[1ch] p-[2ch]">
@@ -267,7 +270,7 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
                         label: s.layouts[value],
                     }))}
                 />
-                {p.callLayout === 'speaker' && others.length > 0 && (
+                {p.callLayout === 'speaker' && others.length > 0 && !phone && (
                     <Choice
                         label={s.strip}
                         value={p.callStrip}

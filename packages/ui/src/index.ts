@@ -8,7 +8,7 @@ export { Dialog, DialogFooter, type DialogProps } from './Dialog';
 export { Field, type FieldProps } from './Field';
 export { IconButton, type IconButtonProps } from './IconButton';
 export { Input, type InputProps } from './Input';
-export { Kbd } from './Kbd';
+export { CloseKey, Kbd } from './Kbd';
 export {
     Menu,
     MenuContent,

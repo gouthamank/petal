@@ -9,6 +9,7 @@ import { keys } from '#app/lib/queries';
 import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
+import { NO_KEYS, useMediaQuery } from '#app/lib/media';
 
 export type CreateStep = 'choose' | 'create' | 'join';
 
@@ -31,6 +32,8 @@ export function CreateServerDialog({
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [pick, setPick] = useState(0);
+    // Without a keyboard there is nothing to arrow through, so the first row shouldn't look picked.
+    const noKeys = useMediaQuery(NO_KEYS);
 
     useEffect(() => {
         if (open) {
@@ -103,25 +106,43 @@ export function CreateServerDialog({
                         }
                     }}
                 >
-                    {options.map((o, i) => (
-                        <li
-                            key={o.step}
-                            role="option"
-                            aria-selected={i === pick}
-                            onMouseEnter={() => setPick(i)}
-                            onClick={() => setStep(o.step)}
-                            className={cn(
-                                'flex cursor-default gap-[1ch] px-[1ch]',
-                                i === pick && 'bg-select',
-                            )}
-                        >
-                            <span aria-hidden className="w-[1ch] text-accent">
-                                {i === pick ? '›' : ''}
-                            </span>
-                            <span>{o.label}</span>
-                            <span className="ml-auto text-dim">{o.hint}</span>
-                        </li>
-                    ))}
+                    {options.map((o, i) =>
+                        noKeys ? (
+                            <li
+                                key={o.step}
+                                role="option"
+                                aria-selected={false}
+                                onClick={() => setStep(o.step)}
+                                className="flex min-h-14 cursor-default items-center gap-[2ch] border-b border-line px-[1ch] py-2 last:border-b-0 active:bg-select"
+                            >
+                                <span className="flex min-w-0 flex-1 flex-col">
+                                    <span className="text-fg">{o.label}</span>
+                                    <span className="text-dim">{o.hint}</span>
+                                </span>
+                                <span aria-hidden className="text-accent">
+                                    ›
+                                </span>
+                            </li>
+                        ) : (
+                            <li
+                                key={o.step}
+                                role="option"
+                                aria-selected={i === pick}
+                                onMouseEnter={() => setPick(i)}
+                                onClick={() => setStep(o.step)}
+                                className={cn(
+                                    'flex cursor-default gap-[1ch] px-[1ch]',
+                                    i === pick && 'bg-select',
+                                )}
+                            >
+                                <span aria-hidden className="w-[1ch] text-accent">
+                                    {i === pick ? '›' : ''}
+                                </span>
+                                <span>{o.label}</span>
+                                <span className="ml-auto text-dim">{o.hint}</span>
+                            </li>
+                        ),
+                    )}
                 </ul>
             ) : (
                 <form onSubmit={submit} className="flex flex-col gap-4">

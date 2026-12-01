@@ -62,7 +62,6 @@ function setup(extra: { onTransportLost?: () => void } = {}) {
     };
     const session = new VoiceSession(socket as unknown as PetalSocket, {
         media,
-        noiseSuppression: false,
         ...extra,
         createDevice: () =>
             Device.factory({ handlerFactory: FakeHandler.createFactory(fakeParameters) }),

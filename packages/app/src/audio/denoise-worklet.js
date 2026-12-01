@@ -38,10 +38,19 @@ async function loadRNNoise() {
 
 // RNNoise works on 16-bit sample values; Web Audio hands over floats in -1..1.
 const SCALE = 32768;
-const OUT_CAPACITY = FRAME_SIZE * 4;
+const OUT_CAPACITY = FRAME_SIZE * 8;
+// Frames held back so the gate can open just before speech is detected.
+const LOOKAHEAD = 2;
+const VAD_OPEN = 0.6;
+const AUTO_HOLD = 30;
+const MANUAL_HOLD = 20;
+const FLOOR_DB = -60;
+const RANGE_DB = 48;
+const ATTACK = 1 - Math.exp(-1 / (0.002 * 48000));
+const RELEASE = 1 - Math.exp(-1 / (0.03 * 48000));
 
 class DenoiseProcessor extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
     this._exports = null;
     this._memory = null;
@@ -54,9 +63,18 @@ class DenoiseProcessor extends AudioWorkletProcessor {
     this._outRead = 0;
     this._outWrite = 0;
     this._outLen = 0;
+    this._queue = [];
+    this._pool = [];
+    this._hold = 0;
+    this._gain = 1;
+    this._open = true;
+    this._frames = 0;
+    this._config = { denoise: true, auto: true, threshold: 0, report: false };
+    Object.assign(this._config, options?.processorOptions);
 
     this.port.onmessage = (e) => {
       if (e.data?.type === 'destroy') this._destroy();
+      if (e.data?.type === 'config') Object.assign(this._config, e.data.config);
     };
 
     this._init();
@@ -84,17 +102,53 @@ class DenoiseProcessor extends AudioWorkletProcessor {
     this._exports = null;
   }
 
+  _decide(vad, level) {
+    const c = this._config;
+    let speech;
+    if (c.auto) speech = vad >= VAD_OPEN;
+    else speech = c.threshold <= 0 || level >= c.threshold;
+    if (speech) this._hold = c.auto ? AUTO_HOLD : MANUAL_HOLD;
+    else if (this._hold > 0) this._hold--;
+    return speech || this._hold > 0;
+  }
+
   _frame() {
     // The heap can grow and detach the old buffer, so the view is taken fresh per frame.
     const heap = new Float32Array(this._memory.buffer);
     heap.set(this._in, this._inputPtr >> 2);
-    this._exports.j(this._state, this._outputPtr, this._inputPtr); // _rnnoise_process_frame
-    const base = this._outputPtr >> 2;
+    const vad = this._exports.j(this._state, this._outputPtr, this._inputPtr); // _rnnoise_process_frame
+    const frame = this._pool.pop() || { data: new Float32Array(FRAME_SIZE), open: false };
+    const src = this._config.denoise ? heap : this._in;
+    const base = this._config.denoise ? this._outputPtr >> 2 : 0;
+    let sum = 0;
     for (let k = 0; k < FRAME_SIZE; k++) {
-      this._out[this._outWrite] = heap[base + k] / SCALE;
-      this._outWrite = (this._outWrite + 1) % OUT_CAPACITY;
-      if (this._outLen < OUT_CAPACITY) this._outLen++;
-      else this._outRead = (this._outRead + 1) % OUT_CAPACITY;
+      const x = src[base + k] / SCALE;
+      frame.data[k] = x;
+      sum += x * x;
+    }
+    const rms = Math.sqrt(sum / FRAME_SIZE);
+    const db = rms > 0 ? 20 * Math.log10(rms) : -Infinity;
+    const level = Math.min(1, Math.max(0, (db - FLOOR_DB) / RANGE_DB));
+    frame.open = this._decide(vad, level);
+    if (frame.open) for (const queued of this._queue) queued.open = true;
+    this._queue.push(frame);
+    this._open = frame.open;
+
+    if (this._config.report && ++this._frames % 2 === 0) {
+      this.port.postMessage({ type: 'level', level, open: this._open });
+    }
+
+    while (this._queue.length > LOOKAHEAD) {
+      const next = this._queue.shift();
+      const goal = next.open ? 1 : 0;
+      for (let k = 0; k < FRAME_SIZE; k++) {
+        this._gain += (goal - this._gain) * (goal > this._gain ? ATTACK : RELEASE);
+        this._out[this._outWrite] = next.data[k] * this._gain;
+        this._outWrite = (this._outWrite + 1) % OUT_CAPACITY;
+        if (this._outLen < OUT_CAPACITY) this._outLen++;
+        else this._outRead = (this._outRead + 1) % OUT_CAPACITY;
+      }
+      this._pool.push(next);
     }
   }
 

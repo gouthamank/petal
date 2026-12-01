@@ -1,16 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { strings } from '@petal/strings';
-import { Button } from '@petal/ui';
-import { createDenoisedStream } from '#app/audio/denoiseAudio';
-import { prefs } from '#app/lib/prefs';
+import { Button, Check, cn } from '@petal/ui';
+import { browserSuppression, createMicProcessor, type MicProcessor } from '#app/audio/micProcessor';
+import { micSettings, prefs, updatePrefs } from '#app/lib/prefs';
+import { createStore } from '#app/lib/store';
 import { useServices } from '#app/lib/services';
 import type { PrivacyPane } from '#app/platform/types';
-import { meter } from '#app/voice/levels';
+import { meter, smooth } from '#app/voice/levels';
 import { cameraConstraints, isDenied, micConstraints } from '#app/voice/session';
 import { reloadDevices } from '#app/features/voice/devices';
 import { createMicClip, type ClipPhase } from './micClip';
 
-const s = strings.settings.voice.test;
+const v = strings.settings.voice;
+const s = v.test;
+
+interface Reading {
+    level: number;
+    open: boolean;
+}
+
+// The sensitivity meter sits in another section, so the mic test hands it readings outside React.
+const readings = new Set<(r: Reading) => void>();
+const testState = createStore({ playing: false });
 
 type Failure = { text: string; pane?: PrivacyPane } | null;
 
@@ -50,12 +61,23 @@ function Problem({ failure }: { failure: Failure }) {
 }
 
 function MicTest() {
-    const { micId, speakerId, noiseSuppression } = prefs.use();
+    const { micId, speakerId, noiseSuppression, gateAuto, gateThreshold } = prefs.use();
     const [on, setOn] = useState(false);
     const [phase, setPhase] = useState<ClipPhase | null>(null);
     const [fallback, setFallback] = useState(false);
     const [error, setError] = useState<Failure>(null);
-    const bar = useRef<HTMLDivElement>(null);
+    const processor = useRef<MicProcessor | null>(null);
+    const playing = useRef(false);
+    playing.current = phase === 'playing';
+
+    useEffect(() => {
+        testState.set({ playing: phase === 'playing' });
+    }, [phase]);
+    useEffect(() => () => testState.set({ playing: false }), []);
+
+    useEffect(() => {
+        processor.current?.configure(micSettings(prefs.get()));
+    }, [gateAuto, gateThreshold]);
 
     useEffect(() => {
         if (!on) return;
@@ -64,27 +86,41 @@ function MicTest() {
         void (async () => {
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({
-                    audio: micConstraints(micId, noiseSuppression),
+                    audio: micConstraints(micId, browserSuppression(noiseSuppression, true)),
                 });
                 const raw = stream.getAudioTracks()[0]!;
-                const denoised = noiseSuppression
-                    ? await createDenoisedStream(raw).catch(async () => {
-                          await raw.applyConstraints(micConstraints(micId, false)).catch(() => {});
-                          setFallback(true);
-                          return null;
-                      })
-                    : null;
-                const processed = denoised?.processedTrack ?? raw;
-                const clip = createMicClip(processed, { sinkId: speakerId, onPhase: setPhase });
-                const stopMeter = meter(processed, (level) => {
-                    if (bar.current) bar.current.style.width = `${Math.round(level * 100)}%`;
-                    clip.feed(level);
-                });
+                const proc = await createMicProcessor(raw, micSettings(prefs.get())).catch(
+                    async () => {
+                        if (browserSuppression(noiseSuppression, false))
+                            await raw.applyConstraints(micConstraints(micId, true)).catch(() => {});
+                        if (noiseSuppression === 'strong') setFallback(true);
+                        return null;
+                    },
+                );
+                processor.current = proc;
+                const track = proc?.track ?? raw;
+                const clip = createMicClip(track, { sinkId: speakerId, onPhase: setPhase });
+                let latest = { level: 0, open: true };
+                const unwatch = proc
+                    ? proc.watch((l) => (latest = l))
+                    : meter(raw, (level) => (latest = { level, open: true }));
+                let level = 0;
+                let raf = 0;
+                const loop = () => {
+                    level = smooth(level, playing.current ? 0 : latest.level);
+                    readings.forEach((r) => r({ level, open: latest.open }));
+                    clip.feed(latest.open ? level : 0);
+                    raf = requestAnimationFrame(loop);
+                };
+                if (typeof requestAnimationFrame !== 'undefined') raf = requestAnimationFrame(loop);
                 stop = () => {
-                    stopMeter();
+                    cancelAnimationFrame(raf);
+                    unwatch();
                     clip.stop();
-                    denoised?.cleanup();
+                    proc?.cleanup();
+                    processor.current = null;
                     raw.stop();
+                    readings.forEach((r) => r({ level: 0, open: false }));
                 };
                 if (cancelled) return stop();
                 setError(null);
@@ -108,15 +144,6 @@ function MicTest() {
             <div>
                 <Button onClick={() => setOn(!on)}>{on ? s.stopMicrophone : s.microphone}</Button>
             </div>
-            {on && (
-                <div
-                    role="meter"
-                    aria-label={s.level}
-                    className="h-2 w-full max-w-[40ch] overflow-hidden border border-line"
-                >
-                    <div ref={bar} className="h-full w-0 bg-accent" />
-                </div>
-            )}
             {phase && (
                 <p className={phase === 'listening' ? 'text-dim' : 'text-fg'} role="status">
                     {s.clip[phase]}
@@ -124,6 +151,62 @@ function MicTest() {
             )}
             {fallback && <p className="text-warn">{s.suppressionFallback}</p>}
             <Problem failure={error} />
+        </div>
+    );
+}
+
+export function Sensitivity() {
+    const { gateAuto, gateThreshold } = prefs.use();
+    const { playing } = testState.use();
+    const bar = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const paint = ({ level, open }: Reading) => {
+            const el = bar.current;
+            if (!el) return;
+            el.style.width = `${Math.round(level * 100)}%`;
+            el.classList.toggle('bg-accent', open);
+            el.classList.toggle('bg-dim', !open);
+        };
+        readings.add(paint);
+        return () => void readings.delete(paint);
+    }, []);
+
+    return (
+        <div className="flex flex-col gap-2">
+            <Check checked={gateAuto} onChange={(auto) => updatePrefs({ gateAuto: auto })}>
+                {v.sensitivityAuto}
+            </Check>
+            <div
+                className={cn(
+                    'relative h-3 w-full max-w-[40ch] border border-line has-[:focus-visible]:border-accent',
+                    playing && 'opacity-50',
+                )}
+            >
+                <div role="meter" aria-label={s.level} className="h-full overflow-hidden">
+                    <div ref={bar} className="h-full w-0 bg-dim" />
+                </div>
+                {!gateAuto && (
+                    <>
+                        <div
+                            aria-hidden
+                            className="pointer-events-none absolute -inset-y-px w-px bg-fg"
+                            style={{ left: `${gateThreshold * 100}%` }}
+                        />
+                        <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            value={gateThreshold}
+                            disabled={playing}
+                            aria-label={v.threshold}
+                            onChange={(e) => updatePrefs({ gateThreshold: Number(e.target.value) })}
+                            className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0 disabled:cursor-default"
+                        />
+                    </>
+                )}
+            </div>
         </div>
     );
 }

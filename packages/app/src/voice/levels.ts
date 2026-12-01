@@ -66,7 +66,7 @@ function createProbe(track: MediaStreamTrack): Probe {
     };
 }
 
-function smooth(prev: number, goal: number): number {
+export function smooth(prev: number, goal: number): number {
     const next = prev + (goal - prev) * (goal > prev ? ATTACK : RELEASE);
     return next < 0.002 ? 0 : next;
 }

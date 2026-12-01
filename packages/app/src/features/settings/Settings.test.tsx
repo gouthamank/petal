@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, vi } from 'vitest';
@@ -244,7 +244,13 @@ describe('device test', () => {
     const original = navigator.mediaDevices;
     afterEach(() => {
         Object.defineProperty(navigator, 'mediaDevices', { value: original, configurable: true });
-        updatePrefs({ micId: null, cameraId: null, noiseSuppression: false });
+        updatePrefs({
+            micId: null,
+            cameraId: null,
+            noiseSuppression: 'off',
+            gateAuto: true,
+            gateThreshold: 0.4,
+        });
     });
 
     function fakeMedia(getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream>) {
@@ -267,7 +273,12 @@ describe('device test', () => {
         }) as unknown as MediaStream;
 
     it('opens the selected microphone and stops it on stop and when leaving the tab', async () => {
-        updatePrefs({ micId: 'mic-2', noiseSuppression: false });
+        updatePrefs({
+            micId: 'mic-2',
+            noiseSuppression: 'off',
+            gateAuto: true,
+            gateThreshold: 0.4,
+        });
         const stop = vi.fn();
         const gum = fakeMedia(async () => stream(stop));
         const user = userEvent.setup();
@@ -285,6 +296,23 @@ describe('device test', () => {
         await waitFor(() => expect(gum).toHaveBeenCalledTimes(2));
         await router.navigate({ to: '/', search: { settings: 'profile' } });
         await waitFor(() => expect(stop).toHaveBeenCalledTimes(2));
+    });
+
+    it('picks a noise suppression level and a manual sensitivity threshold', async () => {
+        const user = userEvent.setup();
+        setup('/?settings=voice');
+
+        await user.click(await screen.findByRole('radio', { name: s.voice.suppression.standard }));
+        expect(prefs.get().noiseSuppression).toBe('standard');
+
+        expect(screen.queryByRole('slider', { name: s.voice.threshold })).toBeNull();
+        await user.click(
+            screen.getByRole('checkbox', { name: new RegExp(s.voice.sensitivityAuto) }),
+        );
+        expect(prefs.get().gateAuto).toBe(false);
+        const slider = screen.getByRole('slider', { name: s.voice.threshold });
+        fireEvent.change(slider, { target: { value: '0.7' } });
+        expect(prefs.get().gateThreshold).toBe(0.7);
     });
 
     it('explains a blocked camera', async () => {

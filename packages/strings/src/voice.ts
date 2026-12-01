@@ -32,7 +32,7 @@ export const voice = {
         microphone: 'Microphone',
         camera: 'Camera',
         speaker: 'Speaker',
-        noiseSuppression: 'Noise suppression (next join)',
+        noiseSuppression: 'Noise suppression',
         fallback: {
             audioinput: (n: number) => `Microphone ${n}`,
             videoinput: (n: number) => `Camera ${n}`,

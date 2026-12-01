@@ -35,7 +35,7 @@ import {
     Spinner,
 } from '@petal/ui';
 import { useMediaDevices } from '#app/features/voice/devices';
-import { DeviceTest } from './DeviceTest';
+import { DeviceTest, Sensitivity } from './DeviceTest';
 import { keyLabel } from '#app/features/voice/usePushToTalk';
 import { setPushToTalk } from '#app/voice/controller';
 import type { UpdateCheck } from '#app/platform/types';
@@ -376,6 +376,8 @@ function AppearanceBox() {
     );
 }
 
+const suppressions = ['off', 'standard', 'strong'] as const;
+
 function DevicesBox() {
     const p = prefs.use();
     const { mics, cameras, speakers } = useMediaDevices();
@@ -405,13 +407,20 @@ function DevicesBox() {
                 {picker(s.voice.microphone, mics, p.micId, 'micId')}
                 {picker(s.voice.camera, cameras, p.cameraId, 'cameraId')}
                 {speakers.length > 0 && picker(s.voice.speaker, speakers, p.speakerId, 'speakerId')}
-                <Check
-                    checked={p.noiseSuppression}
-                    onChange={(noiseSuppression) => updatePrefs({ noiseSuppression })}
-                >
-                    {s.voice.noiseSuppression}{' '}
-                    <span className="text-dim">· {s.voice.noiseSuppressionNote}</span>
-                </Check>
+                <Field label={s.voice.noiseSuppression}>
+                    <Choice
+                        label={s.voice.noiseSuppression}
+                        value={p.noiseSuppression}
+                        onChange={(noiseSuppression) => updatePrefs({ noiseSuppression })}
+                        options={suppressions.map((value) => ({
+                            value,
+                            label: s.voice.suppression[value],
+                        }))}
+                    />
+                </Field>
+                <Field label={s.voice.sensitivity}>
+                    <Sensitivity />
+                </Field>
                 <PushToTalk />
                 {!mics.length && <p className="text-dim">{s.voice.devicesHint}</p>}
             </Section>

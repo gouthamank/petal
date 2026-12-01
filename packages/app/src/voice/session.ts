@@ -10,7 +10,12 @@ import {
     type RemoteProducer,
 } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { createDenoisedStream, type DenoisedStream } from '#app/audio/denoiseAudio';
+import {
+    browserSuppression,
+    createMicProcessor,
+    type MicProcessor,
+    type MicSettings,
+} from '#app/audio/micProcessor';
 import type { PetalSocket } from '#app/lib/socket';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
 
@@ -20,15 +25,14 @@ const OPUS_OPTIONS = { opusStereo: false, opusDtx: true, opusFec: true };
 export const MIC_BLOCKED = strings.voice.errors.micBlocked;
 const MIC_UNAVAILABLE = strings.voice.errors.micUnavailable;
 
-// With RNNoise on, the browser's own suppression is turned off so the two don't stack.
 export const micConstraints = (
     deviceId: string | null | undefined,
-    rnnoise: boolean,
+    noiseSuppression: boolean,
 ): MediaTrackConstraints => ({
     deviceId: deviceId ? { exact: deviceId } : undefined,
     echoCancellation: true,
     autoGainControl: true,
-    noiseSuppression: !rnnoise,
+    noiseSuppression,
 });
 
 export const cameraConstraints = (deviceId: string | null | undefined): MediaTrackConstraints => ({
@@ -49,7 +53,8 @@ export interface MediaProvider {
 export interface SessionOptions {
     media?: MediaProvider;
     createDevice?: () => Promise<Device>;
-    noiseSuppression?: boolean;
+    // Without it the raw mic is sent as is, which tests rely on.
+    mic?: MicSettings;
     micId?: string | null;
     cameraId?: string | null;
     // Called when ICE restart could not bring a transport back, so the caller can rejoin from scratch.
@@ -79,7 +84,8 @@ export class VoiceSession {
     recv?: types.Transport;
     readonly producers = new Map<MediaSource, types.Producer>();
     readonly consumers = new Map<string, ConsumerEntry>();
-    private denoised?: DenoisedStream;
+    private processor?: MicProcessor;
+    private processorFailed = false;
     private rawMic?: MediaStreamTrack;
     private offs: Array<() => void> = [];
     private iceTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -334,26 +340,46 @@ export class VoiceSession {
     }
 
     private async micTrack(deviceId?: string | null): Promise<MediaStreamTrack> {
+        const mic = this.opts.mic;
         const stream = await this.media.getUserMedia({
-            audio: micConstraints(deviceId, !!this.opts.noiseSuppression),
+            audio: micConstraints(
+                deviceId,
+                !!mic && browserSuppression(mic.suppression, !this.processorFailed),
+            ),
         });
         const raw = stream.getAudioTracks()[0]!;
         this.rawMic?.stop();
         this.rawMic = raw;
-        if (!this.opts.noiseSuppression) return raw;
+        if (!mic || this.processorFailed) return raw;
+        if (this.processor) {
+            this.processor.replaceSource(raw);
+            return this.processor.track;
+        }
         try {
-            if (this.denoised) {
-                this.denoised.replaceSource(raw);
-                return this.denoised.processedTrack;
-            }
-            this.denoised = await createDenoisedStream(raw);
-            logSignal('·', 'rnnoise', 'denoising mic');
-            return this.denoised.processedTrack;
+            this.processor = await createMicProcessor(raw, mic);
+            logSignal('·', 'mic', `processing on (${mic.suppression})`);
+            return this.processor.track;
         } catch (err) {
-            logSignal('·', 'rnnoise', `unavailable: ${(err as Error).message}`, true);
-            await raw.applyConstraints(micConstraints(deviceId, false)).catch(() => {});
+            logSignal('·', 'mic', `processing unavailable: ${(err as Error).message}`, true);
+            this.processorFailed = true;
+            if (browserSuppression(mic.suppression, false))
+                await raw.applyConstraints(micConstraints(deviceId, true)).catch(() => {});
             return raw;
         }
+    }
+
+    // Gate changes apply live; a suppression change reopens the mic, since browsers ignore it on a live track.
+    async configureMic(mic: MicSettings) {
+        const prev = this.opts.mic;
+        this.opts.mic = mic;
+        this.processor?.configure(mic);
+        const ok = !this.processorFailed;
+        if (
+            !prev ||
+            browserSuppression(prev.suppression, ok) === browserSuppression(mic.suppression, ok)
+        )
+            return;
+        if (this.producers.has('mic')) await this.switchMic(this.opts.micId ?? null);
     }
 
     async startMic() {
@@ -462,7 +488,7 @@ export class VoiceSession {
         if (!producer) return;
         this.producers.delete(source);
         producer.close();
-        // The denoised mic track is reused by the next startMic, so only the raw input stops.
+        // The processed mic track is reused by the next startMic, so only the raw input stops.
         if (source === 'mic') this.rawMic?.stop();
         else producer.track?.stop();
         patchVoice((s) => {
@@ -510,7 +536,7 @@ export class VoiceSession {
         }
         this.producers.clear();
         this.rawMic?.stop();
-        this.denoised?.cleanup();
+        this.processor?.cleanup();
         this.consumers.forEach((c) => c.consumer.close());
         this.consumers.clear();
         this.send?.close();

@@ -1,3 +1,4 @@
+import type { MicSettings, Suppression } from '#app/audio/micProcessor';
 import { createStore } from './store';
 import { defaultTheme, skinPalettes, skins, themeFor, type Scheme, type Skin } from './themes';
 
@@ -18,7 +19,9 @@ export interface Prefs {
     micId: string | null;
     cameraId: string | null;
     speakerId: string | null;
-    noiseSuppression: boolean;
+    noiseSuppression: Suppression;
+    gateAuto: boolean;
+    gateThreshold: number;
     notifications: boolean;
     pushToTalk: boolean;
     pttKey: string;
@@ -43,7 +46,9 @@ const defaults: Prefs = {
     micId: null,
     cameraId: null,
     speakerId: null,
-    noiseSuppression: true,
+    noiseSuppression: 'strong',
+    gateAuto: true,
+    gateThreshold: 0.4,
     notifications: true,
     pushToTalk: false,
     pttKey: 'Backquote',
@@ -52,14 +57,19 @@ const defaults: Prefs = {
     imagePreviews: true,
 };
 
-// v2 added a roomier cozy (old compact is now dense); v3 split theme into a mode plus a theme per scheme.
-const VERSION = 3;
+// v2 added a roomier cozy (old compact is now dense); v3 split theme into a mode plus a theme per scheme;
+// v4 turned noise suppression from a switch into a level.
+const VERSION = 4;
 
 function load(): Prefs {
     try {
-        const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs> & {
+        const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Omit<
+            Partial<Prefs>,
+            'noiseSuppression'
+        > & {
             v?: number;
             theme?: string;
+            noiseSuppression?: Suppression | boolean;
         };
         const version = stored.v ?? 1;
         if (version < 2 && stored.density === 'compact') stored.density = 'dense';
@@ -70,17 +80,25 @@ function load(): Prefs {
         // Styles other than tui are dev only for now.
         if (!import.meta.env.DEV || (stored.skin && !skins.includes(stored.skin)))
             delete stored.skin;
+        if (typeof stored.noiseSuppression === 'boolean')
+            stored.noiseSuppression = stored.noiseSuppression ? 'strong' : 'off';
         if ((stored.font as string) === 'bundled') stored.font = 'jetbrains';
         if (stored.font && !fonts.includes(stored.font)) delete stored.font;
         delete stored.v;
         delete stored.theme;
-        return { ...defaults, ...stored };
+        return { ...defaults, ...(stored as Partial<Prefs>) };
     } catch {
         return defaults;
     }
 }
 
 export const prefs = createStore<Prefs>(load());
+
+export const micSettings = (p: Prefs): MicSettings => ({
+    suppression: p.noiseSuppression,
+    gateAuto: p.gateAuto,
+    gateThreshold: p.gateThreshold,
+});
 
 export const layoutsFor = (skin: Skin): MessageLayout[] =>
     skin === 'tui' ? ['tree', 'grouped', 'boxed', 'inline'] : ['grouped', 'inline'];

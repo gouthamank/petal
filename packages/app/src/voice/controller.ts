@@ -1,6 +1,6 @@
 import type { Participant } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { prefs } from '#app/lib/prefs';
+import { micSettings, prefs } from '#app/lib/prefs';
 import type { PetalSocket } from '#app/lib/socket';
 import { flash } from '#app/lib/status';
 import { isDenied, VoiceSession, type SessionOptions } from './session';
@@ -11,13 +11,22 @@ const moderation = strings.voice.moderation;
 
 let session: VoiceSession | null = null;
 let socketRef: PetalSocket | null = null;
-let sessionOptions: Omit<SessionOptions, 'noiseSuppression' | 'micId' | 'cameraId'> = {};
+let sessionOptions: Omit<SessionOptions, 'mic' | 'micId' | 'cameraId'> = {};
 
 export const currentSession = () => session;
 
 export function configureVoice(options: typeof sessionOptions) {
     sessionOptions = options;
 }
+
+let lastMic = JSON.stringify(micSettings(prefs.get()));
+prefs.subscribe(() => {
+    const mic = micSettings(prefs.get());
+    const key = JSON.stringify(mic);
+    if (key === lastMic) return;
+    lastMic = key;
+    void session?.configureMic(mic).catch(() => {});
+});
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -28,7 +37,7 @@ export async function joinVoice(socket: PetalSocket, channelId: string, serverId
     const p = prefs.get();
     const s = new VoiceSession(socket, {
         ...sessionOptions,
-        noiseSuppression: p.noiseSuppression,
+        mic: micSettings(p),
         micId: p.micId,
         cameraId: p.cameraId,
         onTransportLost: () => {

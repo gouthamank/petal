@@ -49,12 +49,16 @@ export function DevicesMenu() {
                 })}
                 {section(s.speaker, speakers, p.speakerId, (id) => updatePrefs({ speakerId: id }))}
                 <MenuSeparator />
-                <MenuItem
-                    icon={p.noiseSuppression ? '[x]' : '[ ]'}
-                    onSelect={() => updatePrefs({ noiseSuppression: !p.noiseSuppression })}
-                >
-                    {s.noiseSuppression}
-                </MenuItem>
+                <div className="px-[1ch] text-dim">── {s.noiseSuppression}</div>
+                {(['off', 'standard', 'strong'] as const).map((level) => (
+                    <MenuItem
+                        key={level}
+                        icon={p.noiseSuppression === level ? '●' : ' '}
+                        onSelect={() => updatePrefs({ noiseSuppression: level })}
+                    >
+                        {strings.settings.voice.suppression[level]}
+                    </MenuItem>
+                ))}
             </MenuContent>
         </Menu>
     );

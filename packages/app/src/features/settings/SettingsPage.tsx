@@ -417,10 +417,10 @@ function AppearanceBox() {
             </Field>
             {p.skin === 'tui' && (
                 <Field label={s.text.font}>
-                    <Choice
+                    <Select
                         label={s.text.font}
                         value={p.font}
-                        onChange={(font) => updatePrefs({ font })}
+                        onValueChange={(font) => updatePrefs({ font })}
                         options={fonts.map((value) => ({ value, label: s.text.fonts[value] }))}
                     />
                 </Field>
@@ -607,18 +607,18 @@ function PrivacyBox() {
         <>
             <Section title={p.title} className="flex flex-col gap-4">
                 <Field label={p.dm} hint={p.dmHint}>
-                    <Choice
+                    <Select
                         label={p.dm}
                         value={me.privacy.dmPolicy}
-                        onChange={(dmPolicy) => void save({ dmPolicy })}
+                        onValueChange={(dmPolicy) => void save({ dmPolicy })}
                         options={dmPolicies.map((value) => ({ value, label: p.dmOptions[value] }))}
                     />
                 </Field>
                 <Field label={p.requests}>
-                    <Choice
+                    <Select
                         label={p.requests}
                         value={me.privacy.friendRequestPolicy}
-                        onChange={(friendRequestPolicy) => void save({ friendRequestPolicy })}
+                        onValueChange={(friendRequestPolicy) => void save({ friendRequestPolicy })}
                         options={friendRequestPolicies.map((value) => ({
                             value,
                             label: p.requestOptions[value],
@@ -626,10 +626,10 @@ function PrivacyBox() {
                     />
                 </Field>
                 <Field label={p.activity} hint={p.activityHint}>
-                    <Choice
+                    <Select
                         label={p.activity}
                         value={me.privacy.activityPolicy}
-                        onChange={(activityPolicy) => void save({ activityPolicy })}
+                        onValueChange={(activityPolicy) => void save({ activityPolicy })}
                         options={activityPolicies.map((value) => ({
                             value,
                             label: p.activityOptions[value],

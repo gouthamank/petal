@@ -102,7 +102,7 @@ function PopoverSelect<T extends string>({
                 <RadixSelect.Content
                     position="popper"
                     sideOffset={4}
-                    className="petal-menu z-50 max-h-[min(24em,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-box border border-line bg-bg-2 py-1 data-[state=open]:animate-drop"
+                    className="petal-menu z-[60] max-h-[min(24em,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-box border border-line bg-bg-2 py-1 data-[state=open]:animate-drop"
                 >
                     <RadixSelect.Viewport>
                         {options.map((o) => (
@@ -146,24 +146,36 @@ function SheetSelect<T extends string>({
 }: SelectProps<T>) {
     const [open, setOpen] = useState(false);
     const [drag, setDrag] = useState(0);
+    const [dragging, setDragging] = useState(false);
+    // A drag that dismisses slides the sheet off from where it was let go instead of replaying the close animation.
+    const [leaving, setLeaving] = useState(false);
     const start = useRef<number | null>(null);
     const current = options.find((o) => o.value === value);
 
     const down = (e: PointerEvent<HTMLDivElement>) => {
         start.current = e.clientY;
+        setDragging(true);
         e.currentTarget.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent<HTMLDivElement>) => {
         if (start.current !== null) setDrag(Math.max(0, e.clientY - start.current));
     };
     const up = () => {
-        if (drag > DISMISS_PX) setOpen(false);
         start.current = null;
-        setDrag(0);
+        setDragging(false);
+        if (drag > DISMISS_PX) setLeaving(true);
+        else setDrag(0);
+    };
+    const openChange = (next: boolean) => {
+        setOpen(next);
+        if (next) {
+            setLeaving(false);
+            setDrag(0);
+        }
     };
 
     return (
-        <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Root open={open} onOpenChange={openChange}>
             <Dialog.Trigger
                 type="button"
                 role="combobox"
@@ -177,11 +189,26 @@ function SheetSelect<T extends string>({
                 <TriggerBody text={current?.label ?? placeholder} content={current?.content} />
             </Dialog.Trigger>
             <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-40 bg-bg/70 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
+                <Dialog.Overlay className="fixed inset-0 z-[60] bg-bg/70 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
                 <Dialog.Content
                     aria-describedby={undefined}
-                    style={drag ? { transform: `translateY(${drag}px)` } : undefined}
-                    className="petal-sheet fixed inset-x-0 bottom-0 z-50 flex max-h-[70vh] flex-col rounded-t-box border-t border-accent bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] outline-none data-[state=open]:animate-sheet-up data-[state=closed]:animate-sheet-down"
+                    style={{
+                        transform: leaving
+                            ? 'translateY(100%)'
+                            : drag
+                              ? `translateY(${drag}px)`
+                              : undefined,
+                        transition: dragging ? 'none' : 'transform 160ms ease-out',
+                    }}
+                    onTransitionEnd={(e) => {
+                        if (leaving && e.propertyName === 'transform') setOpen(false);
+                    }}
+                    className={cn(
+                        'petal-sheet fixed inset-x-0 bottom-0 z-[60] flex max-h-[70vh] flex-col rounded-t-box border-t border-accent bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] outline-none data-[state=open]:animate-sheet-up',
+                        leaving
+                            ? 'data-[state=closed]:animate-none'
+                            : 'data-[state=closed]:animate-sheet-down',
+                    )}
                 >
                     <div
                         onPointerDown={down}

@@ -83,17 +83,16 @@ it('switches theme mode and picks a theme for each scheme', async () => {
     setup('/?settings=appearance');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('radio', { name: new RegExp(s.theme.modes.light) }));
-    const light = screen.getByRole('radiogroup', { name: s.theme.schemeTheme.light });
-    await user.click(within(light).getByRole('radio', { name: new RegExp(s.theme.names.sand) }));
+    const light = screen.getByRole('combobox', { name: s.theme.schemeTheme.light });
+    await user.click(light);
+    await user.click(await screen.findByRole('option', { name: s.theme.names.sand }));
     expect(document.documentElement.dataset.theme).toBe('sand');
-    expect(
-        within(light).getByRole('radio', { name: new RegExp(s.theme.names.sand) }),
-    ).toHaveAttribute('aria-checked', 'true');
+    expect(light).toHaveTextContent(s.theme.names.sand);
     expect(screen.getByText(s.theme.inUse)).toBeInTheDocument();
     expect(screen.getByText(s.theme.usedWhenSwitched.dark)).toBeInTheDocument();
 
-    const dark = screen.getByRole('radiogroup', { name: s.theme.schemeTheme.dark });
-    await user.click(within(dark).getByRole('radio', { name: new RegExp(s.theme.names.midnight) }));
+    await user.click(screen.getByRole('combobox', { name: s.theme.schemeTheme.dark }));
+    await user.click(await screen.findByRole('option', { name: s.theme.names.midnight }));
     expect(document.documentElement.dataset.theme).toBe('sand');
     await user.click(screen.getByRole('radio', { name: new RegExp(s.theme.modes.dark) }));
     expect(document.documentElement.dataset.theme).toBe('midnight');
@@ -115,20 +114,20 @@ it('shows the colour themes only for the tui style', async () => {
     await user.click(within(style).getByRole('radio', { name: new RegExp(s.theme.styles.modern) }));
     expect(document.documentElement.dataset.skin).toBe('modern');
     expect(
-        screen.queryByRole('radiogroup', { name: s.theme.schemeTheme.dark }),
+        screen.queryByRole('combobox', { name: s.theme.schemeTheme.dark }),
     ).not.toBeInTheDocument();
     await user.click(within(style).getByRole('radio', { name: new RegExp(s.theme.styles.tui) }));
-    expect(screen.getByRole('radiogroup', { name: s.theme.schemeTheme.dark })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: s.theme.schemeTheme.dark })).toBeInTheDocument();
 });
 
 it('limits luna and modern to the layouts and options that apply to them', async () => {
     updatePrefs({ messageLayout: 'boxed' });
     setup('/?settings=appearance');
     const user = userEvent.setup();
-    expect(await screen.findByRole('radiogroup', { name: s.text.font })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: s.text.font })).toBeInTheDocument();
     const style = screen.getByRole('radiogroup', { name: s.theme.style });
     await user.click(within(style).getByRole('radio', { name: new RegExp(s.theme.styles.luna) }));
-    expect(screen.queryByRole('radiogroup', { name: s.text.font })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: s.text.font })).not.toBeInTheDocument();
     const layouts = screen.getByRole('radiogroup', { name: s.messages.layout });
     expect(
         within(layouts)
@@ -224,16 +223,11 @@ it('saves privacy choices and unblocks people from the privacy tab', async () =>
     );
     render(<Root services={services} router={router} />);
     const user = userEvent.setup();
-    const dm = await screen.findByRole('radiogroup', { name: s.privacy.dm });
-    await user.click(
-        within(dm).getByRole('radio', { name: new RegExp(s.privacy.dmOptions.friends) }),
-    );
+    const dm = await screen.findByRole('combobox', { name: s.privacy.dm });
+    await user.click(dm);
+    await user.click(await screen.findByRole('option', { name: s.privacy.dmOptions.friends }));
     await waitFor(() => expect(calls).toContain('privacy'));
-    await waitFor(() =>
-        expect(
-            within(dm).getByRole('radio', { name: new RegExp(s.privacy.dmOptions.friends) }),
-        ).toHaveAttribute('aria-checked', 'true'),
-    );
+    await waitFor(() => expect(dm).toHaveTextContent(s.privacy.dmOptions.friends));
 
     expect(screen.getByText('@mallory')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: s.privacy.unblock }));

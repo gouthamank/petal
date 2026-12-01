@@ -382,7 +382,7 @@ function ChannelRow({
                                 onEdit();
                             }
                         }}
-                        className="px-[0.5ch] text-dim opacity-0 group-hover:opacity-100 hover:text-fg focus:opacity-100"
+                        className="px-[0.5ch] text-dim petal-reveal opacity-0 group-hover:opacity-100 hover:text-fg focus:opacity-100"
                     >
                         ⚙
                     </span>
@@ -444,7 +444,7 @@ function VoiceParticipant({
                 channelId={channelId}
                 participant={p}
                 name={name ?? s.channel.someone}
-                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                className="petal-reveal opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
             />
         </div>
     );

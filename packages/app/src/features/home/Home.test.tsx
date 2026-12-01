@@ -116,7 +116,7 @@ it('shows friends with their call, requests, and lets you join, accept and add',
 it('badges incoming requests on Home in the server switcher', async () => {
     setup();
     await screen.findByText('@cy');
-    await userEvent.click(screen.getByRole('button', { name: /Switch server/ }));
+    await userEvent.click(screen.getByRole('button', { name: /switch server/i }));
     expect(await screen.findByLabelText(fill(s.badge, { count: 1 }))).toBeInTheDocument();
 });
 

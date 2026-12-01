@@ -8,7 +8,7 @@ export const nav = {
         mentions: (n: number) => plural(n, { one: '# unread mention', other: '# unread mentions' }),
     },
     switcher: {
-        label: (current: string) => `Switch server, current: ${current}`,
+        action: 'switch server',
         addServer: 'Add server',
     },
     server: {

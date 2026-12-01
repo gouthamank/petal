@@ -1,5 +1,7 @@
 import {
+    useLayoutEffect,
     useRef,
+    useState,
     type CSSProperties,
     type KeyboardEvent,
     type PointerEvent,
@@ -45,6 +47,16 @@ export function ResizablePanel({
     const phone = useMediaQuery(PHONE);
     const stored = panelWidths.use()[id];
     const panel = useRef<HTMLElement>(null);
+    const [width, setWidth] = useState<number>();
+    useLayoutEffect(() => {
+        const el = panel.current;
+        if (!el || typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(([entry]) =>
+            setWidth(Math.round(entry!.contentRect.width)),
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
     const clamp = (w: number) =>
         Math.round(Math.min(Math.max(w, min), Math.min(max, window.innerWidth * MAX_SHARE)));
     const current = () => panel.current?.getBoundingClientRect().width ?? min;
@@ -127,7 +139,7 @@ export function ResizablePanel({
                 aria-label={strings.shell.panel.resize(label)}
                 aria-valuemin={min}
                 aria-valuemax={max}
-                aria-valuenow={stored}
+                aria-valuenow={stored ?? width ?? min}
                 tabIndex={0}
                 onPointerDown={onPointerDown}
                 onKeyDown={onKeyDown}

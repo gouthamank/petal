@@ -45,7 +45,7 @@ export const chat = {
         replyingToText: 'Replying to {name}: {text}',
         escCancel: 'Esc cancel',
         removeFile: (name: string) => `Remove ${name}`,
-        attach: 'Attach files',
+        attach: 'Attach file',
         file: 'File',
         footer: '{slash} commands · {up} edit last · {newline} new line',
         shiftEnter: 'Shift+Enter',

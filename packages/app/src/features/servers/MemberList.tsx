@@ -114,7 +114,7 @@ export function MemberList() {
                 <MenuTrigger asChild>
                     <IconButton
                         label={s.actionsFor(member.name)}
-                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                        className="petal-reveal opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
                     >
                         ⋯
                     </IconButton>
@@ -158,10 +158,10 @@ export function MemberList() {
                     if (!list.length) return null;
                     return (
                         <section key={group.key} className="mb-3">
-                            <h3 className="petal-section-head px-[1ch] text-dim">
+                            <h2 className="petal-section-head px-[1ch] text-dim">
                                 <span className="tui-only">── </span>
                                 {group.title} {list.length}
-                            </h3>
+                            </h2>
                             {list.map((member) => {
                                 const isMe = member.userId === me.id;
                                 const away = presenceOf(online, member.userId);
@@ -171,7 +171,6 @@ export function MemberList() {
                                         key={member.userId}
                                         className={cn(
                                             'group flex animate-slide-in items-center gap-[1ch] px-[1ch] hover:bg-bg-2',
-                                            away.status === 'offline' && 'opacity-60',
                                         )}
                                         title={away.text ?? undefined}
                                     >

@@ -73,16 +73,19 @@ export function StatusMenu() {
                 <MenuTrigger asChild>
                     <button
                         type="button"
-                        aria-label={s.trigger}
                         className="flex max-w-[40ch] items-center gap-[1ch] border-l border-line px-[1ch] text-left outline-none hover:bg-bg-2 focus-visible:bg-select data-[state=open]:bg-select"
                     >
-                        <span className={tone}>{presenceGlyph[shown(me.status)]}</span>
-                        <Avatar
-                            name={me.name}
-                            src={api.assetUrl(me.image)}
-                            size={14}
-                            className="-translate-y-px"
-                        />
+                        <span aria-hidden className={tone}>
+                            {presenceGlyph[shown(me.status)]}
+                        </span>
+                        <span aria-hidden className="contents">
+                            <Avatar
+                                name={me.name}
+                                src={api.assetUrl(me.image)}
+                                size={14}
+                                className="-translate-y-px"
+                            />
+                        </span>
                         <span className="petal-content text-accent">{me.name}</span>
                         {phone ? null : me.statusText ? (
                             <span className="petal-content min-w-0 truncate text-dim">
@@ -96,6 +99,7 @@ export function StatusMenu() {
                         <span className="text-dim" aria-hidden>
                             ▴
                         </span>
+                        <span className="sr-only">, {s.trigger}</span>
                     </button>
                 </MenuTrigger>
                 <MenuContent align="end">

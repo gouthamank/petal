@@ -221,10 +221,10 @@ it('sets status from the user menu', async () => {
         text: null,
     });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: s.statusMenu.trigger }));
+    await user.click(await screen.findByRole('button', { name: new RegExp(s.statusMenu.trigger) }));
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(s.status.dnd) }));
     expect(socket.emitted).toContainEqual(['presence:set', { status: 'dnd' }]);
-    const trigger = screen.getByRole('button', { name: s.statusMenu.trigger });
+    const trigger = screen.getByRole('button', { name: new RegExp(s.statusMenu.trigger) });
     await waitFor(() => expect(within(trigger).getByText(s.status.dnd)).toBeInTheDocument());
 });
 

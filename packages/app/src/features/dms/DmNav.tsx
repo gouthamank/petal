@@ -89,7 +89,7 @@ export function DmNav() {
                         <IconButton
                             label={s.close(title)}
                             onClick={() => void close(dm.id)}
-                            className="absolute right-[1ch] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                            className="absolute right-[1ch] petal-reveal opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                         >
                             ×
                         </IconButton>

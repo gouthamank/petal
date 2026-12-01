@@ -144,7 +144,9 @@ it('opens the first text channel with channels and members', async () => {
 it('shows the active server in the switcher and switches from its menu', async () => {
     const router = setup();
     await screen.findByRole('heading', { name: 'general' });
-    const switcher = screen.getByRole('button', { name: strings.nav.switcher.label('Garden') });
+    const switcher = screen.getByRole('button', {
+        name: new RegExp(`^${'Garden'}, ${strings.nav.switcher.action}`),
+    });
     expect(screen.queryByText(/── Garden/)).not.toBeInTheDocument();
 
     const user = userEvent.setup();
@@ -156,7 +158,9 @@ it('shows the active server in the switcher and switches from its menu', async (
     await user.click(screen.getByRole('menuitem', { name: strings.nav.home }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(
-        await screen.findByRole('button', { name: strings.nav.switcher.label(strings.nav.home) }),
+        await screen.findByRole('button', {
+            name: new RegExp(`^${strings.nav.home}, ${strings.nav.switcher.action}`),
+        }),
     ).toBeInTheDocument();
 });
 
@@ -164,7 +168,7 @@ it('toggles the member list from the header and shows the count', async () => {
     setup();
     await screen.findByRole('heading', { name: 'general' });
     const toggle = await screen.findByRole('button', {
-        name: strings.servers.channel.toggleMembers,
+        name: new RegExp(strings.servers.channel.members),
     });
     await waitFor(() => expect(toggle).toHaveTextContent(`${strings.servers.channel.members}: 4`));
     expect(

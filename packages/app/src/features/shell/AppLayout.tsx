@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { Outlet, useParams } from '@tanstack/react-router';
+import { strings } from '@petal/strings';
 import { TooltipProvider } from '@petal/ui';
 import { closeOverlay, overlay } from '#app/lib/overlays';
 import { RealtimeProvider } from '#app/lib/realtime';
@@ -54,6 +55,29 @@ function Portal() {
     );
 }
 
+// First tab stop: lands in the message box when there is one, otherwise the page content.
+function SkipLink() {
+    return (
+        <nav aria-label={strings.shell.skip}>
+            <a
+                href="#main"
+                onClick={(e) => {
+                    e.preventDefault();
+                    const target =
+                        document.querySelector<HTMLElement>('[data-composer]') ??
+                        document.querySelector<HTMLElement>('main');
+                    if (!target) return;
+                    if (!target.matches('textarea')) target.tabIndex = -1;
+                    target.focus();
+                }}
+                className="sr-only fixed top-1 left-1 z-[70] bg-accent px-[1ch] text-accent-ink focus:not-sr-only"
+            >
+                {strings.shell.skip}
+            </a>
+        </nav>
+    );
+}
+
 function Shortcuts() {
     useShortcuts();
     usePushToTalk();
@@ -83,6 +107,7 @@ export function AppLayout() {
         <RealtimeProvider meId={me.id}>
             <TooltipProvider>
                 <div className="flex h-screen flex-col overflow-hidden">
+                    <SkipLink />
                     <TitleBar />
                     <div className="flex min-h-0 flex-1">
                         <NavPane />

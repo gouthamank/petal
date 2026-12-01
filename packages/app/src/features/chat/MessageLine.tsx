@@ -300,7 +300,7 @@ export const MessageLine = memo(function MessageLine({
         </span>
     );
     const line = cn(
-        'group relative border-l-2 border-transparent hover:bg-bg-2',
+        'group relative border-l-2 border-transparent outline-none hover:bg-bg-2 focus-visible:border-accent focus-visible:bg-bg-2',
         mentionsMe && 'border-accent bg-accent/10',
         m.pending && 'opacity-60',
     );
@@ -309,6 +309,7 @@ export const MessageLine = memo(function MessageLine({
         return (
             <div
                 data-message-id={m.id}
+                tabIndex={-1}
                 data-mention={mentionsMe || undefined}
                 className={cn(
                     line,
@@ -342,6 +343,7 @@ export const MessageLine = memo(function MessageLine({
     return (
         <div
             data-message-id={m.id}
+            tabIndex={-1}
             data-mention={mentionsMe || undefined}
             className={cn(line, 'grid grid-cols-[minmax(0,1fr)_6ch] gap-x-[1ch] pr-[2ch] pl-[1ch]')}
         >
@@ -353,7 +355,7 @@ export const MessageLine = memo(function MessageLine({
                 className={cn(
                     'text-right',
                     layout !== 'tree' &&
-                        'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+                        'petal-reveal opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
                 )}
             >
                 {stamp}

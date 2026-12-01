@@ -11,17 +11,17 @@
     --petal-bg-2: #f3f1ea;
     --petal-bg-3: #e9e6dc;
     --petal-fg: #23222a;
-    --petal-dim: #8a877c;
+    --petal-dim: #6e6c62;
     --petal-line: #d6d2c4;
     --petal-select: #e7e2d4;
-    --petal-accent: #c9467a;
+    --petal-accent: #c0386e;
     --petal-accent-ink: #ffffff;
-    --petal-ok: #2f8f4a;
-    --petal-warn: #a8741a;
-    --petal-err: #c6423d;
+    --petal-ok: #26743c;
+    --petal-warn: #895f15;
+    --petal-err: #b83b36;
     --petal-blue: #2f5fbf;
-    --petal-cyan: #187f99;
-    --petal-magenta: #8a4fbf;
+    --petal-cyan: #157087;
+    --petal-magenta: #8649bd;
     color-scheme: light;
 }
 
@@ -31,7 +31,7 @@
         --petal-bg-2: #15161c;
         --petal-bg-3: #1d1f27;
         --petal-fg: #d9d9df;
-        --petal-dim: #737585;
+        --petal-dim: #7f8190;
         --petal-line: #2c2e3a;
         --petal-select: #2a2c3a;
         --petal-accent: #f08aa8;
@@ -177,6 +177,12 @@
 }
 
 @layer base {
+    /* Revealed on hover with a mouse; touch screens have no hover, so they always show. */
+    @media (hover: none) {
+        .petal-reveal {
+            opacity: 1 !important;
+        }
+    }
     .petal-touch-only {
         display: none;
     }

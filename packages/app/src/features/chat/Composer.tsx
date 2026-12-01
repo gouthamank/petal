@@ -344,17 +344,21 @@ export function Composer({
                             }}
                             className={cn(
                                 'grid cursor-default grid-cols-[2ch_18ch_1fr] px-[1ch]',
-                                i === current && 'bg-select',
+                                touch ? 'py-2 active:bg-select' : i === current && 'bg-select',
                             )}
                         >
-                            <span className="text-accent">{i === current ? '›' : ''}</span>
+                            <span className="text-accent">
+                                {!touch && i === current ? '›' : ''}
+                            </span>
                             <span className="text-accent">{c.usage}</span>
                             <span className="truncate text-dim">{c.hint}</span>
                         </li>
                     ))}
-                    <li className="border-t border-line px-[1ch] pt-1 text-dim">
-                        {rich(s.commandKeys, { arrows: '↑↓' })}
-                    </li>
+                    {!touch && (
+                        <li className="border-t border-line px-[1ch] pt-1 text-dim">
+                            {rich(s.commandKeys, { arrows: '↑↓' })}
+                        </li>
+                    )}
                 </ul>
             )}
             {mentionMatches.length > 0 && (
@@ -374,11 +378,13 @@ export function Composer({
                             }}
                             className={cn(
                                 'flex cursor-default gap-[1ch] px-[1ch]',
-                                i === currentMention && 'bg-select',
+                                touch
+                                    ? 'py-2 active:bg-select'
+                                    : i === currentMention && 'bg-select',
                             )}
                         >
                             <span className="w-[1ch] text-accent">
-                                {i === currentMention ? '›' : ''}
+                                {!touch && i === currentMention ? '›' : ''}
                             </span>
                             <span className="petal-content text-accent">@{m.name}</span>
                             <span className="petal-content ml-auto truncate text-dim">
@@ -462,6 +468,7 @@ export function Composer({
                 <span className="font-bold text-accent">{editing ? '✎' : '›'}</span>
                 <textarea
                     ref={input}
+                    data-composer={threadId ? undefined : ''}
                     rows={1}
                     value={value}
                     aria-label={threadId ? s.replyInThread : s.messageLabel(target.name)}
@@ -481,7 +488,8 @@ export function Composer({
                 />
                 {canAttach && (
                     <IconButton label={s.attach} onClick={() => fileInput.current?.click()}>
-                        + {s.file}
+                        <span aria-hidden>+&nbsp;</span>
+                        {s.file}
                     </IconButton>
                 )}
                 <input

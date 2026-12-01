@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type ReactNode,
+} from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { list, strings } from '@petal/strings';
 import { Spinner } from '@petal/ui';
@@ -37,6 +45,29 @@ function systemText(line: SystemLine): ReactNode {
             Object.entries(line.values).map(([k, v]) => [k, <Content key={k}>{v}</Content>]),
         ),
     );
+}
+
+const rows = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>('[data-message-id]')];
+
+// The list is one tab stop; arrows move between messages, and a focused message shows its actions.
+function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
+    const row = e.target as HTMLElement;
+    if (!row.matches('[data-message-id]')) return;
+    const all = rows(e.currentTarget);
+    const at = all.indexOf(row);
+    const next =
+        e.key === 'ArrowUp'
+            ? all[at - 1]
+            : e.key === 'ArrowDown'
+              ? all[at + 1]
+              : e.key === 'Home'
+                ? all[0]
+                : e.key === 'End'
+                  ? all.at(-1)
+                  : undefined;
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
 }
 
 export function MessageList({
@@ -136,6 +167,11 @@ export function MessageList({
             onScroll={onScroll}
             role="log"
             aria-label={inThread ? s.threadLabel : s.label(target.name)}
+            tabIndex={0}
+            onFocus={(e) => {
+                if (e.target === e.currentTarget) rows(e.currentTarget).at(-1)?.focus();
+            }}
+            onKeyDown={(e) => moveFocus(e)}
             className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2"
         >
             <div className="flex-1" />

@@ -1,5 +1,6 @@
 export const shell = {
     appName: 'Petal',
+    skip: 'Skip to content',
     documentTitle: (unread: number) => `(${unread}) Petal`,
     location: {
         home: 'Home',

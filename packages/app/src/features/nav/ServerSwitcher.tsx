@@ -76,22 +76,26 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
                 <MenuTrigger asChild>
                     <button
                         type="button"
-                        aria-label={s.switcher.label(current?.name ?? s.home)}
                         className="flex min-w-0 flex-1 items-center gap-[1ch] px-[0.5ch] py-1 text-left font-bold text-fg outline-none hover:bg-bg-2 focus-visible:bg-select"
                     >
-                        {current ? (
-                            <Avatar
-                                name={current.name}
-                                src={api.assetUrl(current.icon)}
-                                size={18}
-                            />
-                        ) : (
-                            <span className="w-[1ch] text-accent">~</span>
-                        )}
+                        <span aria-hidden className="contents">
+                            {current ? (
+                                <Avatar
+                                    name={current.name}
+                                    src={api.assetUrl(current.icon)}
+                                    size={18}
+                                />
+                            ) : (
+                                <span className="w-[1ch] text-accent">~</span>
+                            )}
+                        </span>
                         <span className={cn('truncate', current && 'petal-content')}>
                             {current?.name ?? s.home}
                         </span>
-                        <span className="font-normal text-dim">▾</span>
+                        <span aria-hidden className="font-normal text-dim">
+                            ▾
+                        </span>
+                        <span className="sr-only">, {s.switcher.action}</span>
                         <Activity
                             mentions={elsewhereMentions}
                             unread={elsewhereUnread}

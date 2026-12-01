@@ -5,7 +5,6 @@ export const servers = {
         missing: 'This channel no longer exists.',
         showMembers: 'Show members',
         hideMembers: 'Hide members',
-        toggleMembers: 'Toggle member list',
         members: 'Members',
         showTopic: 'Show full topic',
     },

@@ -74,7 +74,7 @@ it('points to the download page when the desktop update cannot install itself', 
 
 it('only nudges when the server is newer but still accepts this build', async () => {
     setup();
-    await screen.findByRole('navigation');
+    await screen.findByRole('navigation', { name: strings.nav.label });
     act(() => sockets.at(-1)!.fire('ready', { ...readyFromRoutes(), protocol: PROTOCOL + 1 }));
     expect(await screen.findByRole('button', { name: /Petal was updated/ })).toBeInTheDocument();
     expect(screen.queryByText(s.webBody)).toBeNull();

@@ -78,7 +78,7 @@ export function ChannelPage() {
                     <div className="ml-auto shrink-0">
                         <Tooltip content={showMembers ? s.hideMembers : s.showMembers}>
                             <IconButton
-                                label={s.toggleMembers}
+                                label={`${s.members}${members ? `: ${members.length}` : ''}`}
                                 aria-pressed={showMembers}
                                 onClick={toggleSidePanel}
                                 className={cn(showMembers && 'text-fg')}

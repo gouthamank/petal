@@ -155,6 +155,7 @@ export function Sensitivity() {
             const el = bar.current;
             if (!el) return;
             el.style.width = `${Math.round(level * 100)}%`;
+            el.parentElement?.setAttribute('aria-valuenow', String(Math.round(level * 100)));
             el.classList.toggle('bg-accent', open);
             el.classList.toggle('bg-dim', !open);
         };
@@ -173,7 +174,14 @@ export function Sensitivity() {
                     playing && 'opacity-50',
                 )}
             >
-                <div role="meter" aria-label={s.level} className="h-full overflow-hidden">
+                <div
+                    role="meter"
+                    aria-label={s.level}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={0}
+                    className="h-full overflow-hidden"
+                >
                     <div ref={bar} className="h-full w-0 bg-dim" />
                 </div>
                 {!gateAuto && (

@@ -447,3 +447,35 @@ describe('image viewer', () => {
         updatePrefs({ imagePreviews: true });
     });
 });
+
+it('moves between messages with the arrow keys and reaches their actions from the keyboard', async () => {
+    setup([
+        message('olive', 'Olive Hart', 'first', '2026-11-28T09:00:00Z'),
+        message('olive', 'Olive Hart', 'second', '2026-11-28T09:01:00Z'),
+    ]);
+    const list = await screen.findByRole('log', { name: s.list.label('general') });
+    await within(list).findByText('second');
+    const user = userEvent.setup();
+
+    act(() => list.focus());
+    const row = (text: string) => within(list).getByText(text).closest('[data-message-id]');
+    expect(document.activeElement).toBe(row('second'));
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(row('first'));
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(row('second'));
+
+    await user.tab();
+    expect(row('second')!.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toHaveAccessibleName(s.message.reply);
+});
+
+it('starts with a skip link that jumps to the message box', async () => {
+    setup([message('olive', 'Olive Hart', 'hello', '2026-11-28T09:00:00Z')]);
+    await screen.findByRole('log', { name: s.list.label('general') });
+    const user = userEvent.setup();
+    await user.tab();
+    expect(document.activeElement).toHaveAccessibleName(strings.shell.skip);
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toHaveAttribute('data-composer');
+});

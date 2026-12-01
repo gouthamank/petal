@@ -156,7 +156,7 @@ function SettingsBody({
         <button
             type="button"
             onClick={close}
-            aria-label={strings.common.close}
+            aria-label={`${strings.common.close} ${strings.common.keys.esc}`}
             className="petal-screen-close-btn relative text-dim outline-none hover:text-fg focus-visible:text-accent"
         >
             <span className="tui-only">

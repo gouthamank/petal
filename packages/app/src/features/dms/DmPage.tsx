@@ -49,10 +49,10 @@ function People({ dm }: { dm: Dm }) {
             className="petal-sidebar border-l border-line"
             bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
-            <h3 className="petal-section-head px-[1ch] text-dim">
+            <h2 className="petal-section-head px-[1ch] text-dim">
                 <span className="tui-only">── </span>
                 {s.peopleHeading(dm.participants.length)}
-            </h3>
+            </h2>
             {dm.participants.map((p) => (
                 <div
                     key={p.userId}
@@ -108,7 +108,7 @@ export function DmPage() {
 
     return (
         <PeopleProvider people={dm.participants}>
-            <div className="flex min-h-0 flex-1">
+            <main className="flex min-h-0 flex-1">
                 <div className="flex min-w-0 flex-1 flex-col">
                     <header className="flex shrink-0 items-baseline gap-[1ch] overflow-hidden border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
                         <NavToggle />
@@ -197,7 +197,7 @@ export function DmPage() {
                         </SlidePanel>
                     )
                 )}
-            </div>
+            </main>
         </PeopleProvider>
     );
 }

@@ -129,7 +129,7 @@ export function VideoTile({
                 </div>
             )}
             {(onPin || onFullscreen || actions) && (
-                <div className="absolute top-1 right-1 flex gap-0.5 rounded-[3px] bg-bg/80 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-pressed=true]]:opacity-100 has-[[data-state=open]]:opacity-100">
+                <div className="absolute top-1 right-1 flex gap-0.5 rounded-[3px] bg-bg/80 petal-reveal opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-pressed=true]]:opacity-100 has-[[data-state=open]]:opacity-100">
                     {onPin && (
                         <IconButton
                             label={fill(pinned ? st.unpin : st.pin, { name })}

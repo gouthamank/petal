@@ -29,8 +29,8 @@ export interface Scope {
 }
 
 type TimelineKey = readonly [string, string];
-export const messagesKey = (channelId: string): TimelineKey => ['messages', channelId];
-export const threadKey = (rootId: string): TimelineKey => ['thread', rootId];
+const messagesKey = (channelId: string): TimelineKey => ['messages', channelId];
+const threadKey = (rootId: string): TimelineKey => ['thread', rootId];
 export const isTimelineKey = (key: readonly unknown[]) =>
     key[0] === 'messages' || key[0] === 'thread';
 const keyFor = ({ channelId, threadId }: Scope) =>

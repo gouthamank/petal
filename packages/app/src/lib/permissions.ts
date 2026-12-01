@@ -31,7 +31,7 @@ export const channelBits = (detail: ServerDetail, channelId: string) =>
 export const rolesHighestFirst = (roles: Role[]) =>
     [...roles].sort((a, b) => Number(a.everyone) - Number(b.everyone) || b.position - a.position);
 
-export function memberTop(detail: ServerDetail, member: Pick<Member, 'userId' | 'roleIds'>) {
+function memberTop(detail: ServerDetail, member: Pick<Member, 'userId' | 'roleIds'>) {
     return topPosition(member.userId, detail.server.ownerId, detail.roles, member.roleIds);
 }
 

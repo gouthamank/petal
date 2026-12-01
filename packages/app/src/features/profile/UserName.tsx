@@ -28,7 +28,7 @@ export function PeopleProvider({ people, children }: { people: Person[]; childre
     return <PeopleContext.Provider value={people}>{children}</PeopleContext.Provider>;
 }
 
-export function usePerson(userId: string | null | undefined): Person | undefined {
+function usePerson(userId: string | null | undefined): Person | undefined {
     const people = useContext(PeopleContext);
     return userId ? people.find((p) => p.userId === userId) : undefined;
 }

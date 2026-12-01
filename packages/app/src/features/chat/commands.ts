@@ -26,7 +26,7 @@ export interface Command {
 
 const s = strings.chat.commands;
 
-export const commands: Command[] = [
+const commands: Command[] = [
     {
         name: '/me',
         ...s.me,

@@ -96,7 +96,7 @@ export const settingsTabs = [
 export type SettingsTab = (typeof settingsTabs)[number];
 
 // Settings is a layer over whatever page is open, kept in the search so the page behind stays mounted.
-export const appRoute = createRoute({
+const appRoute = createRoute({
     getParentRoute: () => rootRoute,
     id: 'app',
     component: AppLayout,
@@ -118,13 +118,13 @@ const homeRoute = createRoute({
     component: HomePage,
 });
 
-export const serverRoute = createRoute({
+const serverRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/servers/$serverId',
     component: ServerLayout,
 });
 
-export const serverIndexRoute = createRoute({
+const serverIndexRoute = createRoute({
     getParentRoute: () => serverRoute,
     path: '/',
     component: ServerIndexPage,
@@ -132,27 +132,27 @@ export const serverIndexRoute = createRoute({
 
 const threadSearch = z.object({ thread: z.string().optional() });
 
-export const channelRoute = createRoute({
+const channelRoute = createRoute({
     getParentRoute: () => serverRoute,
     path: '/$channelId',
     validateSearch: threadSearch,
     component: ChannelPage,
 });
 
-export const dmRoute = createRoute({
+const dmRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/dm/$channelId',
     validateSearch: threadSearch,
     component: DmPage,
 });
 
-export const inviteRoute = createRoute({
+const inviteRoute = createRoute({
     getParentRoute: () => publicRoute,
     path: '/invite/$code',
     component: InvitePage,
 });
 
-export const settingsRoute = createRoute({
+const settingsRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/settings',
     validateSearch: z.object({ tab: z.enum(settingsTabs).optional() }),
@@ -162,7 +162,7 @@ export const settingsRoute = createRoute({
 });
 
 // Dev only: the dynamic import sits in a dead branch in production builds, so the page is never bundled.
-export const debugRoute = createRoute({
+const debugRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/debug',
     beforeLoad: () => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 export const PHONE = '(max-width: 640px)';
 // No hover and a finger for a pointer: keyboard shortcuts mean nothing here.
-export const TOUCH = '(hover: none) and (pointer: coarse)';
+const TOUCH = '(hover: none) and (pointer: coarse)';
 // Phone-sized or touch: either way there is no keyboard worth advertising shortcuts for.
 export const NO_KEYS = `${PHONE}, ${TOUCH}`;
 

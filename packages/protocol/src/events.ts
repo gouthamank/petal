@@ -8,13 +8,7 @@ import {
     reactionSchema,
     sendMessageInput,
 } from './messages';
-import {
-    channelSchema,
-    memberSchema,
-    serverDetailSchema,
-    serverSchema,
-    serverSummarySchema,
-} from './servers';
+import { channelSchema, memberSchema, serverDetailSchema, serverSchema } from './servers';
 import {
     dmSchema,
     friendSchema,
@@ -154,7 +148,7 @@ export const clientEvents = {
 
 export const serverEvents = {
     ready: readySchema,
-    'server:joined': serverSummarySchema,
+    'server:joined': serverSchema,
     'server:updated': serverSchema,
     'server:removed': z.object({
         serverId: z.string(),

@@ -70,18 +70,7 @@ export function ThreadPanel({
             ) : (
                 <Composer
                     key={`composer-${rootId}`}
-                    target={target}
-                    threadId={rootId}
-                    meId={chat.me.id}
-                    members={target.members}
-                    socket={chat.socket}
-                    replyTo={chat.replyTo}
-                    editing={chat.editing}
-                    displayName={chat.displayName}
-                    onSend={chat.onSend}
-                    onEditSave={chat.onEditSave}
-                    onEditLast={() => chat.onEditLast(data)}
-                    onCancel={chat.cancel}
+                    {...chat.composerProps(data)}
                     registerFileDrop={() => {}}
                 />
             )}

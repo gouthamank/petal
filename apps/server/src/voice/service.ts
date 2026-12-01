@@ -1,4 +1,3 @@
-import type { types } from 'mediasoup';
 import {
     has,
     type IceServer,
@@ -443,4 +442,3 @@ export function createVoiceService(deps: {
 }
 
 export type VoiceService = ReturnType<typeof createVoiceService>;
-export type DtlsParameters = types.DtlsParameters;

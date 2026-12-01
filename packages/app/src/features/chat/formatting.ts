@@ -16,7 +16,7 @@ function lineBounds(value: string, start: number, end: number): [number, number]
     return [from, stop === -1 ? value.length : stop];
 }
 
-export function wrap(value: string, start: number, end: number, marker: string): Edit {
+function wrap(value: string, start: number, end: number, marker: string): Edit {
     const m = marker.length;
     const selected = value.slice(start, end);
     if (value.slice(start - m, start) === marker && value.slice(end, end + m) === marker) {
@@ -34,7 +34,7 @@ export function wrap(value: string, start: number, end: number, marker: string):
     };
 }
 
-export function quote(value: string, start: number, end: number): Edit {
+function quote(value: string, start: number, end: number): Edit {
     const [from, to] = lineBounds(value, start, end);
     const lines = value.slice(from, to).split('\n');
     const quoted = lines.every((l) => l.startsWith('>'));
@@ -42,7 +42,7 @@ export function quote(value: string, start: number, end: number): Edit {
     return { from, to, insert: next, selection: [from, from + next.length] };
 }
 
-export function codeBlock(value: string, start: number, end: number): Edit {
+function codeBlock(value: string, start: number, end: number): Edit {
     const [from, to] = lineBounds(value, start, end);
     const block = value.slice(from, to);
     const open = `${FENCE}\n`;
@@ -67,7 +67,7 @@ export function codeBlock(value: string, start: number, end: number): Edit {
     return { from, to, insert, selection: [from + open.length, from + open.length + block.length] };
 }
 
-export function link(value: string, start: number, end: number): Edit {
+function link(value: string, start: number, end: number): Edit {
     const selected = value.slice(start, end);
     if (/^https?:\/\/\S+$/.test(selected)) {
         return {

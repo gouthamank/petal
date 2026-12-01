@@ -114,7 +114,7 @@ const darkQuery = () =>
         ? window.matchMedia('(prefers-color-scheme: dark)')
         : null;
 
-export const resolveScheme = (p: Pick<Prefs, 'themeMode'>): Scheme =>
+const resolveScheme = (p: Pick<Prefs, 'themeMode'>): Scheme =>
     p.themeMode === 'system' ? (darkQuery()?.matches ? 'dark' : 'light') : p.themeMode;
 
 export const activeScheme = createStore<Scheme>(resolveScheme(prefs.get()));

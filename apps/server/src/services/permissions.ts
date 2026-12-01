@@ -31,6 +31,16 @@ export interface ServerAccess {
 
 const FORBIDDEN = 'You do not have permission to do that';
 
+// Servers a user belongs to, oldest membership first.
+export function joinedServers(db: Db, userId: string) {
+    return db
+        .select({ server: servers })
+        .from(serverMembers)
+        .innerJoin(servers, eq(servers.id, serverMembers.serverId))
+        .where(eq(serverMembers.userId, userId))
+        .orderBy(asc(serverMembers.joinedAt));
+}
+
 const toOverride = (
     o: typeof channelOverrides.$inferSelect,
 ): OverrideLike & { channelId: string } => ({
@@ -119,9 +129,12 @@ export function createPermissionService(db: Db) {
         return { channel, server, permissions };
     }
 
-    async function channelPermsMap(a: ServerAccess, list: ServerChannelRow[]) {
-        const overrides = await overridesFor(list.map((c) => c.id));
-        return Object.fromEntries(
+    const permsFor = (
+        a: ServerAccess,
+        list: ServerChannelRow[],
+        overrides: Array<OverrideLike & { channelId: string }>,
+    ) =>
+        Object.fromEntries(
             list.map((c) => [
                 c.id,
                 resolve(
@@ -130,6 +143,9 @@ export function createPermissionService(db: Db) {
                 ),
             ]),
         ) as Record<string, number>;
+
+    async function channelPermsMap(a: ServerAccess, list: ServerChannelRow[]) {
+        return permsFor(a, list, await overridesFor(list.map((c) => c.id)));
     }
 
     return {
@@ -174,12 +190,7 @@ export function createPermissionService(db: Db) {
         },
 
         async visibleForUser(userId: string) {
-            const joined = await db
-                .select({ server: servers })
-                .from(serverMembers)
-                .innerJoin(servers, eq(servers.id, serverMembers.serverId))
-                .where(eq(serverMembers.userId, userId))
-                .orderBy(asc(serverMembers.joinedAt));
+            const joined = await joinedServers(db, userId);
             const serverIds = joined.map((r) => r.server.id);
             if (!serverIds.length) return [];
             const [allRoles, mine, allChannels] = await Promise.all([
@@ -228,15 +239,7 @@ export function createPermissionService(db: Db) {
                 const list = allChannels.filter(
                     (c) => c.serverId === server.id,
                 ) as ServerChannelRow[];
-                const perms = Object.fromEntries(
-                    list.map((c) => [
-                        c.id,
-                        resolve(
-                            a,
-                            overrides.filter((o) => o.channelId === c.id),
-                        ),
-                    ]),
-                ) as Record<string, number>;
+                const perms = permsFor(a, list, overrides);
                 const visible = list.filter((c) => perms[c.id]);
                 return {
                     server,

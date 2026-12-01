@@ -16,6 +16,7 @@ import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import type { ChatTarget } from '#app/lib/target';
 import { useMe } from '#app/features/shell/useMe';
+import type { ComposerProps } from './Composer';
 import type { LineActions } from './MessageLine';
 import { emitAck } from '#app/lib/socket';
 
@@ -113,6 +114,11 @@ export function useConversation(
         if (mine) setEditing(mine);
     };
 
+    const cancel = () => {
+        setReplyTo(null);
+        setEditing(null);
+    };
+
     return {
         me,
         socket,
@@ -124,9 +130,21 @@ export function useConversation(
         onSend,
         onEditSave: (m: ChatMessage, c: string) => void onEditSave(m, c),
         onEditLast: (data?: ChannelMessages) => onEditLast(data?.messages ?? []),
-        cancel: () => {
-            setReplyTo(null);
-            setEditing(null);
-        },
+        cancel,
+        // Everything a Composer needs except how it receives dropped files.
+        composerProps: (data?: ChannelMessages): Omit<ComposerProps, 'registerFileDrop'> => ({
+            target,
+            threadId,
+            meId: me.id,
+            members,
+            socket,
+            replyTo,
+            editing,
+            displayName,
+            onSend,
+            onEditSave: (m, c) => void onEditSave(m, c),
+            onEditLast: () => onEditLast(data?.messages ?? []),
+            onCancel: cancel,
+        }),
     };
 }

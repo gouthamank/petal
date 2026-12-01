@@ -15,7 +15,7 @@ import {
 } from '@petal/protocol';
 import { schema, type Db } from '#server/db';
 import { AppError } from '#server/errors';
-import type { PermissionService, RoleRow } from './permissions';
+import { joinedServers, type PermissionService, type RoleRow } from './permissions';
 
 const { servers, serverMembers, channels, invites, user, roles, memberRoles } = schema;
 
@@ -139,12 +139,7 @@ export function createServerService(db: Db, permissions: PermissionService) {
         },
 
         async listForUser(userId: string): Promise<ServerSummary[]> {
-            const rows = await db
-                .select({ server: servers })
-                .from(serverMembers)
-                .innerJoin(servers, eq(servers.id, serverMembers.serverId))
-                .where(eq(serverMembers.userId, userId))
-                .orderBy(asc(serverMembers.joinedAt));
+            const rows = await joinedServers(db, userId);
             return rows.map((r) => toServer(r.server));
         },
 

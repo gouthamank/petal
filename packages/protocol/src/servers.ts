@@ -13,8 +13,7 @@ export const serverSchema = z.object({
 });
 export type Server = z.infer<typeof serverSchema>;
 
-export const serverSummarySchema = serverSchema;
-export type ServerSummary = z.infer<typeof serverSummarySchema>;
+export type ServerSummary = Server;
 
 export const channelSchema = z.object({
     id: z.string(),

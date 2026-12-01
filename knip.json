@@ -1,0 +1,47 @@
+{
+    "$schema": "https://unpkg.com/knip@5/schema.json",
+    "workspaces": {
+        "apps/desktop": {
+            "entry": [
+                "src/main/index.ts",
+                "src/preload/index.ts",
+                "src/renderer/main.tsx",
+                "electron.vite.config.ts"
+            ],
+            "ignoreDependencies": [
+                "react",
+                "react-dom",
+                "@types/react",
+                "@types/react-dom",
+                "tailwindcss"
+            ]
+        },
+        "packages/app": {
+            "ignore": ["src/audio/denoise-worklet.js"],
+            "ignoreDependencies": ["@jitsi/rnnoise-wasm"]
+        },
+        "e2e": {
+            "entry": ["reset-db.mjs", "tests/**/*.ts"]
+        },
+        "apps/web": {
+            "ignoreDependencies": [
+                "react",
+                "react-dom",
+                "@types/react",
+                "@types/react-dom",
+                "tailwindcss"
+            ]
+        },
+        "packages/ui": {
+            "ignoreDependencies": ["vite"]
+        },
+        ".": {
+            "ignoreDependencies": ["vitest"]
+        }
+    },
+    "ignoreExportsUsedInFile": {
+        "interface": true,
+        "type": true
+    },
+    "ignoreUnresolved": ["vite/client"]
+}

@@ -4,7 +4,7 @@ import { serverQuery } from '#app/lib/queries';
 import { useServerPermissions } from '#app/lib/permissions';
 import { useServices } from '#app/lib/services';
 
-export function useServerId(): string {
+function useServerId(): string {
     const { serverId } = useParams({ strict: false });
     if (!serverId) throw new Error('useServer used outside a server route');
     return serverId;

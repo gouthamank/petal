@@ -114,18 +114,7 @@ export function ChatView({
             )}
             <ImageViewer scope={chat.scope} displayName={chat.displayName} />
             <Composer
-                target={target}
-                threadId={null}
-                meId={chat.me.id}
-                members={target.members}
-                socket={socket}
-                replyTo={chat.replyTo}
-                editing={chat.editing}
-                displayName={chat.displayName}
-                onSend={chat.onSend}
-                onEditSave={chat.onEditSave}
-                onEditLast={() => chat.onEditLast(data)}
-                onCancel={chat.cancel}
+                {...chat.composerProps(data)}
                 registerFileDrop={(fn) => (dropFiles.current = fn)}
             />
             <div

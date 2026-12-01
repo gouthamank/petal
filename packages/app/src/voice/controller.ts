@@ -266,9 +266,9 @@ export const toggleScreen = () =>
 
 export const retryMic = () => run(async () => session?.startMicOrReport(false));
 
-export const switchMic = (deviceId: string | null) => run(async () => session?.switchMic(deviceId));
+const switchMic = (deviceId: string | null) => run(async () => session?.switchMic(deviceId));
 
-export const switchCamera = (deviceId: string | null) =>
+const switchCamera = (deviceId: string | null) =>
     run(async () => {
         if (session && voice.get().local.camera) await session.enableCamera(deviceId);
     });

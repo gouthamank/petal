@@ -444,14 +444,29 @@ function NotificationsBox() {
     const [permission, setPermission] = useState(() =>
         notificationsSupported() ? Notification.permission : 'denied',
     );
+    useEffect(() => {
+        let status: PermissionStatus | null = null;
+        const sync = () => setPermission(Notification.permission);
+        void navigator.permissions
+            ?.query({ name: 'notifications' })
+            .then((st) => {
+                status = st;
+                st.addEventListener('change', sync);
+            })
+            .catch(() => {});
+        return () => status?.removeEventListener('change', sync);
+    }, []);
+    const ask = async () => {
+        const granted = await requestNotifications();
+        setPermission(notificationsSupported() ? Notification.permission : 'denied');
+        return granted;
+    };
     const toggle = async (on: boolean) => {
-        if (on && platform.kind === 'web') {
-            const granted = await requestNotifications();
-            setPermission(notificationsSupported() ? Notification.permission : 'denied');
-            if (!granted) return flash(s.notifications.blocked, 'error');
-        }
+        if (on && platform.kind === 'web' && !(await ask()))
+            return flash(s.notifications.blocked, 'error');
         updatePrefs({ notifications: on });
     };
+    const web = platform.kind === 'web';
     return (
         <Section title={s.notifications.title} className="flex flex-col gap-1">
             <Check
@@ -461,6 +476,17 @@ function NotificationsBox() {
                 {s.notifications.desktop}{' '}
                 <span className="text-dim">· {s.notifications.desktopNote}</span>
             </Check>
+            {web && p.notifications && permission === 'default' && (
+                <div className="flex flex-wrap items-center gap-x-[2ch] gap-y-1">
+                    <span className="text-warn">{s.notifications.ask}</span>
+                    <Button variant="primary" onClick={() => void ask()}>
+                        {s.notifications.allow}
+                    </Button>
+                </div>
+            )}
+            {web && permission === 'denied' && (
+                <p className="text-warn">{s.notifications.blockedHelp}</p>
+            )}
             <p className="text-dim">{s.notifications.dnd}</p>
         </Section>
     );

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { afterEach, vi } from 'vitest';
+import { afterEach, describe, vi } from 'vitest';
 import { fill, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
@@ -325,5 +325,50 @@ describe('device test', () => {
         await user.click(await screen.findByRole('button', { name: s.voice.test.camera }));
         expect(await screen.findByText(s.voice.test.cameraBlocked)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: s.voice.test.camera })).toBeInTheDocument();
+    });
+});
+
+describe('notifications', () => {
+    const original = globalThis.Notification;
+    afterEach(() => {
+        globalThis.Notification = original;
+        updatePrefs({ notifications: true });
+    });
+
+    function fakeNotification(permission: NotificationPermission, answer: NotificationPermission) {
+        const fake = {
+            permission,
+            requestPermission: vi.fn(async () => {
+                fake.permission = answer;
+                return answer;
+            }),
+        };
+        globalThis.Notification = fake as unknown as typeof Notification;
+        return fake;
+    }
+
+    it('asks the browser for permission from the notifications tab', async () => {
+        const fake = fakeNotification('default', 'granted');
+        const user = userEvent.setup();
+        setup('/?settings=notifications');
+
+        expect(await screen.findByText(s.notifications.ask)).toBeInTheDocument();
+        expect(
+            screen.getByRole('checkbox', { name: new RegExp(s.notifications.desktop) }),
+        ).not.toBeChecked();
+        await user.click(screen.getByRole('button', { name: s.notifications.allow }));
+
+        expect(fake.requestPermission).toHaveBeenCalled();
+        await waitFor(() => expect(screen.queryByText(s.notifications.ask)).toBeNull());
+        expect(
+            screen.getByRole('checkbox', { name: new RegExp(s.notifications.desktop) }),
+        ).toBeChecked();
+    });
+
+    it('explains a browser block', async () => {
+        fakeNotification('denied', 'denied');
+        setup('/?settings=notifications');
+        expect(await screen.findByText(s.notifications.blockedHelp)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: s.notifications.allow })).toBeNull();
     });
 });

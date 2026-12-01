@@ -1,7 +1,17 @@
 import { io, type Socket } from 'socket.io-client';
-import type { ClientToServerEvents, ServerToClientEvents } from '@petal/protocol';
+import type {
+    Ack,
+    ClientEventAck,
+    ClientEventInput,
+    ClientEventName,
+    ClientToServerEvents,
+    ServerToClientEvents,
+} from '@petal/protocol';
+import { strings } from '@petal/strings';
 
 export type PetalSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+const ACK_TIMEOUT_MS = 10_000;
 
 export function createSocket(serverUrl: string, token: string | null): PetalSocket {
     return io(serverUrl || undefined, {
@@ -9,4 +19,50 @@ export function createSocket(serverUrl: string, token: string | null): PetalSock
         withCredentials: true,
         auth: token ? { token } : {},
     });
+}
+
+// Fails fast offline instead of letting Socket.io buffer the event and replay it much later.
+export async function emitAck<E extends ClientEventName>(
+    socket: PetalSocket,
+    event: E,
+    input: ClientEventInput<E>,
+): Promise<Ack<ClientEventAck<E>>> {
+    const fail = (message: string): Ack<never> => ({
+        ok: false,
+        error: { code: 'INTERNAL', message },
+    });
+    if (!isUp(socket)) return fail(strings.shell.offline.action);
+    const timed = socket.timeout(ACK_TIMEOUT_MS);
+    const emit = timed.emitWithAck.bind(timed) as unknown as (
+        e: E,
+        i: ClientEventInput<E>,
+    ) => Promise<Ack<ClientEventAck<E>>>;
+    try {
+        return await emit(event, input);
+    } catch {
+        return fail(strings.shell.offline.timeout);
+    }
+}
+
+// The socket can look connected for a few seconds after the network drops, until the heartbeat notices.
+const isUp = (socket: PetalSocket) => socket.connected && navigator.onLine !== false;
+
+export function whenConnected(socket: PetalSocket): Promise<void> {
+    if (isUp(socket)) return Promise.resolve();
+    return new Promise((resolve) => {
+        const check = () => {
+            if (!isUp(socket)) return;
+            socket.off('connect', check);
+            window.removeEventListener('online', check);
+            resolve();
+        };
+        socket.on('connect', check);
+        window.addEventListener('online', check);
+    });
+}
+
+// crypto.randomUUID needs a secure context, which a plain-http LAN address is not.
+export function randomKey(): string {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }

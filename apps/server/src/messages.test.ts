@@ -105,6 +105,29 @@ describe('messages', () => {
         expect(a.events.map(([e]) => e)).not.toContain('message:created');
     });
 
+    it('stores a resent message once when the nonce repeats', async () => {
+        const a = await ctx.open(ctx.owner);
+        const b = await ctx.open(ctx.member);
+        const input = { channelId: ctx.general.id, content: 'once', nonce: 'nonce-1234' };
+        const [first, second] = await Promise.all([send(a, input), send(a, input)]);
+        const third = await send(a, input);
+        const ids = [first, second, third].map((r) => ok<Message>(r).id);
+        expect(new Set(ids).size).toBe(1);
+        await new Promise((r) => setTimeout(r, 100));
+        expect(b.events.filter(([e]) => e === 'message:created')).toHaveLength(1);
+        const page = (
+            await t.app.http.inject({
+                method: 'GET',
+                url: `/api/channels/${ctx.general.id}/messages`,
+                headers: ctx.owner.headers,
+            })
+        ).json<{ messages: Message[] }>();
+        expect(page.messages.filter((m) => m.content === 'once')).toHaveLength(1);
+
+        const elsewhere = await send(b, { ...input, content: 'mine' });
+        expect(ok<Message>(elsewhere).authorId).toBe(ctx.member.id);
+    });
+
     it('rejects empty messages, voice channels and non-members', async () => {
         const a = await ctx.open(ctx.owner);
         const s = await ctx.open(ctx.stranger);

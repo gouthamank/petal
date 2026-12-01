@@ -15,6 +15,11 @@ export const shell = {
         connecting: 'Connecting…',
         reconnecting: 'Reconnecting…',
     },
+    offline: {
+        action: "You're offline, try again once you reconnect",
+        timeout: 'The server took too long to answer',
+        composer: 'Offline · messages send when you reconnect',
+    },
     unreachable: {
         title: "Can't reach Petal",
         body: 'Check your connection. Petal keeps trying on its own.',

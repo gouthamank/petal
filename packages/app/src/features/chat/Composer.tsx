@@ -14,7 +14,7 @@ import type { ChatMessage } from '#app/lib/messages';
 import { decodeMentions, encodeMentions, mentionQuery } from '#app/lib/mentions';
 import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
-import type { PetalSocket } from '#app/lib/socket';
+import { emitAck, type PetalSocket } from '#app/lib/socket';
 import { can } from '#app/lib/permissions';
 import { flash } from '#app/lib/status';
 import { targetLabel, type ChatTarget } from '#app/lib/target';
@@ -305,7 +305,7 @@ export function Composer({
             Date.now() - lastTyping.current > TYPING_INTERVAL_MS
         ) {
             lastTyping.current = Date.now();
-            void socket.emitWithAck('typing', { channelId: target.channelId });
+            void emitAck(socket, 'typing', { channelId: target.channelId });
         }
     };
 

@@ -54,6 +54,8 @@ export const messageSchema = z.object({
     editedAt: z.string().nullable(),
     deletedAt: z.string().nullable(),
     createdAt: z.string(),
+    // Echoes the sender's nonce so their client can match it to the pending copy.
+    nonce: z.string().nullable().optional(),
 });
 export type Message = z.infer<typeof messageSchema>;
 
@@ -80,6 +82,8 @@ export const sendMessageInput = z
         replyToId: z.string().nullable().optional(),
         threadId: z.string().nullable().optional(),
         attachmentIds: z.array(z.string()).max(ATTACHMENTS_PER_MESSAGE).default([]),
+        // Client key for the send: a retry with the same nonce returns the first message.
+        nonce: z.string().min(8).max(64).optional(),
     })
     .refine((m) => m.content.length > 0 || m.attachmentIds.length > 0, {
         message: 'Message is empty',

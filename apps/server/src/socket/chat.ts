@@ -21,7 +21,11 @@ export function registerChatHandlers(
     const me = () => socket.data.user;
 
     handle(socket, 'message:send', async (input) => {
-        const { message, root, audience, revealed } = await messages.send(me().id, input);
+        const { message, root, audience, revealed, duplicate } = await messages.send(
+            me().id,
+            input,
+        );
+        if (duplicate) return message;
         for (const userId of revealed) {
             realtime
                 .toUser(userId)

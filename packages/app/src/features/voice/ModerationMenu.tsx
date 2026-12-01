@@ -9,6 +9,7 @@ import { Content, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
+import { emitAck } from '#app/lib/socket';
 
 const s = strings.voice.moderation;
 
@@ -50,7 +51,7 @@ export function ModerationMenu({
         if (!res.ok) flash(res.error.message, 'error');
     };
     const moderate = (action: ModerationAction) =>
-        void send(socket.emitWithAck('voice:moderate', { channelId, userId: p.userId, action }));
+        void send(emitAck(socket, 'voice:moderate', { channelId, userId: p.userId, action }));
 
     return (
         <Menu>
@@ -80,7 +81,7 @@ export function ModerationMenu({
                         icon="♪"
                         onSelect={() =>
                             void send(
-                                socket.emitWithAck('voice:move', {
+                                emitAck(socket, 'voice:move', {
                                     userId: p.userId,
                                     channelId: c.id,
                                 }),
@@ -96,7 +97,7 @@ export function ModerationMenu({
                         icon="✗"
                         onSelect={() =>
                             void send(
-                                socket.emitWithAck('voice:disconnect', {
+                                emitAck(socket, 'voice:disconnect', {
                                     channelId,
                                     userId: p.userId,
                                 }),

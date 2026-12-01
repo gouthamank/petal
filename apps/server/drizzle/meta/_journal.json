@@ -92,6 +92,13 @@
       "when": 1796039401487,
       "tag": "0012_drop_nicknames",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796082121728,
+      "tag": "0013_message_nonce",
+      "breakpoints": true
     }
   ]
 }

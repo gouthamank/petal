@@ -151,6 +151,60 @@ it('sends a message optimistically and replaces it with the server copy', async 
     );
 });
 
+it('queues a message typed offline and sends it once on reconnect', async () => {
+    const { socket } = setup([]);
+    await screen.findByRole('log');
+    socket().acks['message:send'] = (input: { content: string }) =>
+        message('u1', 'Ada', input.content, new Date().toISOString());
+    act(() => {
+        socket().connected = false;
+        socket().fire('disconnect');
+    });
+    expect(screen.getByText(strings.shell.offline.composer)).toBeInTheDocument();
+    await userEvent.type(
+        screen.getByRole('textbox', { name: s.composer.messageLabel('general') }),
+        'later{Enter}',
+    );
+    expect(await within(log()).findByText('later')).toBeInTheDocument();
+    expect(socket().emitted.filter(([e]) => e === 'message:send')).toHaveLength(0);
+
+    act(() => {
+        socket().connected = true;
+        socket().fire('connect');
+    });
+    await waitFor(() =>
+        expect(socket().emitted.filter(([e]) => e === 'message:send')).toHaveLength(1),
+    );
+    const sent = socket().emitted.find(([e]) => e === 'message:send')![1] as { nonce: string };
+    expect(sent.nonce).toMatch(/^[0-9a-f]{32}$/);
+});
+
+it('drops a failed copy once the server copy with its nonce arrives', async () => {
+    const { socket } = setup([]);
+    await screen.findByRole('log');
+    socket().acks['message:send'] = () => {
+        throw new Error('operation has timed out');
+    };
+    await userEvent.type(
+        screen.getByRole('textbox', { name: s.composer.messageLabel('general') }),
+        'slow{Enter}',
+    );
+    expect(await screen.findByText(s.message.failed.timeout, { exact: false })).toBeInTheDocument();
+    const { nonce } = socket().emitted.find(([e]) => e === 'message:send')![1] as {
+        nonce: string;
+    };
+    act(() =>
+        socket().fire('message:created', {
+            ...message('u1', 'Ada', 'slow', new Date().toISOString()),
+            nonce,
+        }),
+    );
+    await waitFor(() =>
+        expect(screen.queryByText(s.message.failed.timeout, { exact: false })).toBeNull(),
+    );
+    expect(within(log()).getAllByText('slow')).toHaveLength(1);
+});
+
 it('offers slash commands and renders /me as an action', async () => {
     const { socket } = setup([]);
     await screen.findByRole('log');

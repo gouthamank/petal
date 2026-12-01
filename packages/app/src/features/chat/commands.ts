@@ -3,7 +3,7 @@ import { strings } from '@petal/strings';
 import { addSystemLine, noteNudge } from '#app/lib/ephemeral';
 import { openOverlay } from '#app/lib/overlays';
 import type { Services } from '#app/lib/services';
-import type { PetalSocket } from '#app/lib/socket';
+import { emitAck, type PetalSocket } from '#app/lib/socket';
 import { can } from '#app/lib/permissions';
 import { flash } from '#app/lib/status';
 import type { ChatTarget } from '#app/lib/target';
@@ -46,7 +46,7 @@ export const commands: Command[] = [
         ...s.nudge,
         run: async ({ socket, target, services }) => {
             if (!socket) return flash(strings.chat.notConnected, 'error');
-            const res = await socket.emitWithAck('nudge', { channelId: target.channelId });
+            const res = await emitAck(socket, 'nudge', { channelId: target.channelId });
             if (!res.ok) return flash(res.error.message, 'error');
             addSystemLine(target.channelId, strings.chat.system.youNudged);
             noteNudge(target.channelId);

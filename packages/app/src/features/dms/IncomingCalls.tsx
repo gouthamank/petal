@@ -6,6 +6,7 @@ import { incomingCalls, RING_TIMEOUT_MS, stopRinging, type IncomingCall } from '
 import { useRealtime } from '#app/lib/realtime';
 import { rich } from '#app/lib/rich';
 import { joinVoice } from '#app/voice/controller';
+import { emitAck } from '#app/lib/socket';
 
 const s = strings.dms.incoming;
 
@@ -29,7 +30,7 @@ function Ringing({ call }: { call: IncomingCall }) {
     };
     const decline = () => {
         stopRinging(call.channelId);
-        void socket?.emitWithAck('call:decline', { channelId: call.channelId });
+        if (socket) void emitAck(socket, 'call:decline', { channelId: call.channelId });
     };
 
     return (

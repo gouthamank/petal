@@ -8,7 +8,7 @@ import {
     type SendMessageInput,
 } from '@petal/protocol';
 import type { Api } from './api';
-import type { PetalSocket } from './socket';
+import { randomKey, whenConnected, type PetalSocket } from './socket';
 
 export interface ChatMessage extends Message {
     clientKey?: string;
@@ -31,6 +31,8 @@ export interface Scope {
 type TimelineKey = readonly [string, string];
 export const messagesKey = (channelId: string): TimelineKey => ['messages', channelId];
 export const threadKey = (rootId: string): TimelineKey => ['thread', rootId];
+export const isTimelineKey = (key: readonly unknown[]) =>
+    key[0] === 'messages' || key[0] === 'thread';
 const keyFor = ({ channelId, threadId }: Scope) =>
     threadId ? threadKey(threadId) : messagesKey(channelId);
 const pagePath = ({ channelId, threadId }: Scope) =>
@@ -72,9 +74,48 @@ function sortMessages(list: ChatMessage[]): ChatMessage[] {
     });
 }
 
+// A pending or failed copy whose nonce came back on a stored message was delivered after all.
+function withoutDelivered(list: ChatMessage[]): ChatMessage[] {
+    const delivered = new Set(
+        list.filter((m) => !m.pending && !m.failed && m.nonce).map((m) => m.nonce),
+    );
+    return list.filter((m) => !(m.pending || m.failed) || !delivered.has(m.draft?.nonce));
+}
+
 function update(qc: QueryClient, scope: Scope, fn: (list: ChatMessage[]) => ChatMessage[]) {
     qc.setQueryData<ChannelMessages>(keyFor(scope), (data) =>
-        data ? { ...data, messages: sortMessages(fn(data.messages)) } : data,
+        data ? { ...data, messages: sortMessages(withoutDelivered(fn(data.messages))) } : data,
+    );
+}
+
+// Refetches open timelines after a reconnect without dropping messages that never went out.
+export async function refreshTimelines(api: Api, qc: QueryClient) {
+    const timelines = qc.getQueryCache().findAll({ predicate: (q) => isTimelineKey(q.queryKey) });
+    await Promise.all(
+        timelines.map(async (query) => {
+            const key = query.queryKey as TimelineKey;
+            if (!query.isActive()) return qc.removeQueries({ queryKey: key, exact: true });
+            const scope: Scope =
+                key[0] === 'thread'
+                    ? { channelId: '', threadId: key[1] }
+                    : { channelId: key[1], threadId: null };
+            const page = await api
+                .get<MessagePage & { root?: Message }>(
+                    `${pagePath(scope)}?limit=${MESSAGE_PAGE_SIZE}`,
+                )
+                .catch(() => null);
+            if (!page) return;
+            qc.setQueryData<ChannelMessages>(key, (data) => ({
+                messages: sortMessages(
+                    withoutDelivered([
+                        ...page.messages,
+                        ...(data?.messages ?? []).filter((m) => m.pending || m.failed),
+                    ]),
+                ),
+                hasMore: page.hasMore,
+                ...(page.root ? { root: page.root } : {}),
+            }));
+        }),
     );
 }
 
@@ -161,6 +202,7 @@ export async function sendMessage(
     retryId?: string,
 ) {
     const tempId = retryId ?? `pending-${Date.now()}-${pendingSeq++}`;
+    const draft = { ...input, nonce: input.nonce ?? randomKey() };
     const temp: ChatMessage = {
         id: tempId,
         channelId: input.channelId,
@@ -178,11 +220,13 @@ export async function sendMessage(
         deletedAt: null,
         createdAt: new Date().toISOString(),
         pending: true,
-        draft: input,
+        draft,
     };
     upsertMessage(qc, temp);
     try {
-        const res = await socket.timeout(SEND_TIMEOUT_MS).emitWithAck('message:send', input);
+        // Queued while offline; the timeout only starts once it is actually sent.
+        await whenConnected(socket);
+        const res = await socket.timeout(SEND_TIMEOUT_MS).emitWithAck('message:send', draft);
         if (res.ok) upsertMessage(qc, res.data, tempId);
         else upsertMessage(qc, { ...temp, pending: false, failed: res.error.message });
     } catch {

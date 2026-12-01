@@ -227,6 +227,7 @@ export function createMessageService(
                 editedAt: r.editedAt?.toISOString() ?? null,
                 deletedAt: r.deletedAt?.toISOString() ?? null,
                 createdAt: r.createdAt.toISOString(),
+                nonce: r.nonce,
             };
         });
     }
@@ -298,14 +299,37 @@ export function createMessageService(
                 replyToId?: string | null;
                 threadId?: string | null;
                 attachmentIds: string[];
+                nonce?: string;
             },
         ): Promise<{
             message: Message;
             root: Message | null;
             audience: string[];
             revealed: string[];
+            duplicate: boolean;
         }> {
             const access = await channelFor(input.channelId, userId);
+            const nonce = input.nonce ?? null;
+            const earlier = async () => {
+                if (!nonce) return null;
+                const [row] = await db
+                    .select({ id: messages.id, channelId: messages.channelId })
+                    .from(messages)
+                    .where(and(eq(messages.authorId, userId), eq(messages.nonce, nonce)));
+                if (!row) return null;
+                if (row.channelId !== access.channel.id)
+                    throw new AppError('CONFLICT', 'That message was already sent elsewhere');
+                const message = await one(row.id);
+                return {
+                    message,
+                    root: message.threadId ? await one(message.threadId) : null,
+                    audience: access.audience,
+                    revealed: [],
+                    duplicate: true,
+                };
+            };
+            const repeat = await earlier();
+            if (repeat) return repeat;
             const { channel } = access;
             if (channel.dmKey) {
                 const other = access.participantIds?.find((id) => id !== userId);
@@ -336,7 +360,7 @@ export function createMessageService(
             }
             const id = uuidv7();
             const mentions = await validMentions(access, input.content);
-            await db.transaction(async (tx) => {
+            const inserted = await db.transaction(async (tx) => {
                 if (input.attachmentIds.length) {
                     const owned = await tx
                         .select({ id: attachments.id })
@@ -353,15 +377,21 @@ export function createMessageService(
                         throw new AppError('BAD_REQUEST', 'Attachment not found');
                     }
                 }
-                await tx.insert(messages).values({
-                    id,
-                    channelId: channel.id,
-                    authorId: userId,
-                    content: input.content || null,
-                    replyToId: input.replyToId ?? null,
-                    threadId,
-                    mentions,
-                });
+                const rows = await tx
+                    .insert(messages)
+                    .values({
+                        id,
+                        channelId: channel.id,
+                        authorId: userId,
+                        content: input.content || null,
+                        replyToId: input.replyToId ?? null,
+                        threadId,
+                        mentions,
+                        nonce,
+                    })
+                    .onConflictDoNothing()
+                    .returning({ id: messages.id });
+                if (!rows.length) return false;
                 if (input.attachmentIds.length) {
                     await tx
                         .update(attachments)
@@ -377,13 +407,17 @@ export function createMessageService(
                             set: { lastReadId: id },
                         });
                 }
+                return true;
             });
+            // A concurrent send with the same nonce won the insert.
+            if (!inserted) return (await earlier())!;
             const revealed = channel.type === 'dm' ? await dms.reveal(channel.id) : [];
             return {
                 message: await one(id),
                 root: threadId ? await one(threadId) : null,
                 audience: access.audience,
                 revealed,
+                duplicate: false,
             };
         },
 

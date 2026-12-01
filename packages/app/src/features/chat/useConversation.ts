@@ -17,6 +17,7 @@ import { flash } from '#app/lib/status';
 import type { ChatTarget } from '#app/lib/target';
 import { useMe } from '#app/features/shell/useMe';
 import type { LineActions } from './MessageLine';
+import { emitAck } from '#app/lib/socket';
 
 export function useConversation(
     target: ChatTarget,
@@ -49,13 +50,13 @@ export function useConversation(
             },
             remove: async (m) => {
                 if (!socket) return;
-                const res = await socket.emitWithAck('message:delete', { messageId: m.id });
+                const res = await emitAck(socket, 'message:delete', { messageId: m.id });
                 if (res.ok) markDeleted(qc, m, m.id);
                 else flash(res.error.message, 'error');
             },
             react: async (m, emoji) => {
                 if (!socket) return;
-                const res = await socket.emitWithAck('reaction:toggle', { messageId: m.id, emoji });
+                const res = await emitAck(socket, 'reaction:toggle', { messageId: m.id, emoji });
                 if (res.ok) setReactions(qc, m, m.id, res.data);
                 else flash(res.error.message, 'error');
             },
@@ -92,7 +93,7 @@ export function useConversation(
     const onEditSave = async (m: ChatMessage, content: string) => {
         if (!socket) return;
         upsertMessage(qc, { ...m, content, editedAt: new Date().toISOString() });
-        const res = await socket.emitWithAck('message:edit', { messageId: m.id, content });
+        const res = await emitAck(socket, 'message:edit', { messageId: m.id, content });
         if (res.ok) upsertMessage(qc, res.data);
         else {
             upsertMessage(qc, m);

@@ -14,6 +14,7 @@ import { MessageList } from './MessageList';
 import { TypingLine } from './TypingLine';
 import { useConversation } from './useConversation';
 import { PeopleProvider } from '#app/features/profile/UserName';
+import { emitAck } from '#app/lib/socket';
 
 const SHAKE: Keyframe[] = [
     { transform: 'translate(0)' },
@@ -62,7 +63,7 @@ export function ChatView({
         const mark = () => {
             if (document.visibilityState !== 'visible') return;
             noteRead(qc, channelId, lastId);
-            void socket.emitWithAck('channel:read', { channelId, messageId: lastId });
+            void emitAck(socket, 'channel:read', { channelId, messageId: lastId });
         };
         const t = setTimeout(mark, 400);
         document.addEventListener('visibilitychange', mark);
@@ -104,7 +105,13 @@ export function ChatView({
                     lastReadId={lastReadId ?? null}
                 />
             </PeopleProvider>
-            <TypingLine channelId={channelId} />
+            {state === 'offline' ? (
+                <div className="h-[1.55em] animate-fade-in px-[2ch] text-warn" role="status">
+                    {strings.shell.offline.composer}
+                </div>
+            ) : (
+                <TypingLine channelId={channelId} />
+            )}
             <ImageViewer scope={chat.scope} displayName={chat.displayName} />
             <Composer
                 target={target}

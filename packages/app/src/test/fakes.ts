@@ -163,6 +163,14 @@ export class FakeSocket {
         );
         return this;
     }
+    once(event: string, handler: (payload: unknown) => void) {
+        const wrapped = (payload: unknown) => {
+            this.off(event, wrapped);
+            handler(payload);
+        };
+        return this.on(event, wrapped);
+    }
+    connect() {}
     close() {}
     timeout() {
         return this;
@@ -183,8 +191,9 @@ export const fakeAuth = (overrides: object = {}) => overrides as unknown as Peta
 
 export const sockets: FakeSocket[] = [];
 
-export function mockSocketModule() {
+export async function mockSocketModule() {
     return {
+        ...(await vi.importActual<typeof import('#app/lib/socket')>('#app/lib/socket')),
         createSocket: vi.fn(() => {
             const socket = new FakeSocket();
             sockets.push(socket);

@@ -23,6 +23,7 @@ import { useRealtime } from '#app/lib/realtime';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
+import { emitAck } from '#app/lib/socket';
 
 const s = strings.dms.statusMenu;
 
@@ -50,7 +51,7 @@ export function StatusMenu() {
 
     const set = async (next: { status: SelectableStatus; text?: string | null }) => {
         if (!socket) return flash(s.notConnected, 'error');
-        const res = await socket.emitWithAck('presence:set', next);
+        const res = await emitAck(socket, 'presence:set', next);
         if (!res.ok) return flash(res.error.message, 'error');
         qc.setQueryData<Me | null>(keys.me, (m) =>
             m ? { ...m, status: res.data.status, statusText: res.data.text } : m,

@@ -105,6 +105,9 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
 
     const io: AppServer = new Server(http.server, {
         cors: { origin: env.CORS_ORIGINS, credentials: true },
+        // Notices a silently dropped connection within ~15 s instead of the default ~45 s.
+        pingInterval: 10_000,
+        pingTimeout: 5_000,
         // CORS does not cover WebSocket upgrades; browsers always send Origin, native clients may not.
         allowRequest: (req, done) => {
             const origin = req.headers.origin;

@@ -206,10 +206,12 @@ export const messages = pgTable(
         editedAt: timestamp('edited_at', { withTimezone: true }),
         deletedAt: timestamp('deleted_at', { withTimezone: true }),
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+        nonce: text('nonce'),
     },
     (t) => [
         index('messages_channel_id_idx').on(t.channelId, t.id),
         index('messages_thread_id_idx').on(t.threadId, t.id),
+        uniqueIndex('messages_author_nonce_idx').on(t.authorId, t.nonce),
     ],
 );
 

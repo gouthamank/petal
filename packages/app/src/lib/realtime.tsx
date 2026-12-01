@@ -11,7 +11,13 @@ import { isIdle, watchIdle } from './idle';
 import { notify } from './notify';
 import { setPresence } from './presence';
 import { applyReady, isSnapshotKey } from './snapshot';
-import { markDeleted, setReactions, upsertMessage } from './messages';
+import {
+    isTimelineKey,
+    markDeleted,
+    refreshTimelines,
+    setReactions,
+    upsertMessage,
+} from './messages';
 import { noteMessage, serverIdForChannel } from './reads';
 import { clearTyping, noteTyping } from './typing';
 import {
@@ -107,7 +113,10 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         socket.on('ready', (ready) => {
             applyReady(qc, ready);
             if (connectedOnce) {
-                void qc.invalidateQueries({ predicate: (q) => !isSnapshotKey(q.queryKey) });
+                void qc.invalidateQueries({
+                    predicate: (q) => !isSnapshotKey(q.queryKey) && !isTimelineKey(q.queryKey),
+                });
+                void refreshTimelines(api, qc);
                 void voiceReconnected(socket);
             }
             connectedOnce = true;
@@ -351,6 +360,14 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             });
         });
 
+        const goneOffline = () => setState('offline');
+        const backOnline = () => {
+            if (socket.connected) setState('online');
+            else socket.connect();
+        };
+        window.addEventListener('offline', goneOffline);
+        window.addEventListener('online', backOnline);
+
         const stopIdle = watchIdle(platform, (idle) => {
             if (socket.connected) void socket.emitWithAck('presence:idle', { idle });
         });
@@ -359,6 +376,8 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         });
 
         return () => {
+            window.removeEventListener('offline', goneOffline);
+            window.removeEventListener('online', backOnline);
             stopUnauthorized();
             stopIdle();
             socket.close();

@@ -487,6 +487,12 @@ function NotificationsBox() {
             {web && permission === 'denied' && (
                 <p className="text-warn">{s.notifications.blockedHelp}</p>
             )}
+            <Check
+                checked={p.notificationContent}
+                onChange={(notificationContent) => updatePrefs({ notificationContent })}
+            >
+                {s.notifications.content}
+            </Check>
             <p className="text-dim">{s.notifications.dnd}</p>
         </Section>
     );

@@ -9,6 +9,7 @@ import { dmFor, dmKeys, noteDmMessage, removeDm, upsertDm } from './dms';
 import { addSystemLine, noteNudge } from './ephemeral';
 import { isIdle, watchIdle } from './idle';
 import { notify } from './notify';
+import { prefs } from './prefs';
 import { setPresence } from './presence';
 import { applyReady, isSnapshotKey } from './snapshot';
 import {
@@ -89,16 +90,33 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
         const openThread = () =>
             (router.state.location.search as { thread?: string }).thread ?? null;
         const preview = (message: Message) =>
-            (message.content
-                ? replaceMentions(
-                      message.content,
-                      (id) => `@${memberName(message.channelId, id, s.someone)}`,
-                  )
-                : message.attachments.length
-                  ? s.files(message.attachments.length)
-                  : ''
-            ).slice(0, 140);
+            !prefs.get().notificationContent
+                ? s.hiddenBody
+                : (message.content
+                      ? replaceMentions(
+                            message.content,
+                            (id) => `@${memberName(message.channelId, id, s.someone)}`,
+                        )
+                      : message.attachments.length
+                        ? s.files(message.attachments.length)
+                        : ''
+                  ).slice(0, 140);
 
+        const avatarFor = (channelId: string, userId: string | null) => {
+            if (!userId) return null;
+            const dmUser = dmFor(qc, channelId)?.participants.find((p) => p.userId === userId);
+            const serverId = serverIdForChannel(qc, channelId);
+            const member = serverId
+                ? qc
+                      .getQueryData<Member[]>(keys.members(serverId))
+                      ?.find((m) => m.userId === userId)
+                : undefined;
+            return iconFrom(dmUser?.image ?? member?.image ?? null);
+        };
+        const iconFrom = (image: string | null) => {
+            const url = api.assetUrl(image);
+            return url ? new URL(url, location.href).href : null;
+        };
         const memberName = (channelId: string, userId: string, fallback: string) => {
             const dmUser = dmFor(qc, channelId)?.participants.find((p) => p.userId === userId);
             if (dmUser) return dmUser.name;
@@ -154,6 +172,7 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
                 title: fill(s.calling, { name: call.name }),
                 body: s.callBody,
                 tag: `call:${call.channelId}`,
+                icon: avatarFor(call.channelId, call.userId),
                 onClick: () => openChannel(call.channelId),
             });
         });
@@ -300,6 +319,7 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
                             : message.authorName,
                         body: preview(message),
                         tag: message.channelId,
+                        icon: iconFrom(message.authorImage),
                         onClick: () => openChannel(message.channelId, message.threadId),
                     });
                 }
@@ -307,11 +327,10 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             }
             if (mentionsMe && !quiet()) {
                 const serverId = serverIdForChannel(qc, message.channelId);
-                const channel = serverId
-                    ? qc
-                          .getQueryData<ServerDetail>(keys.server(serverId))
-                          ?.channels.find((c) => c.id === message.channelId)
+                const detail = serverId
+                    ? qc.getQueryData<ServerDetail>(keys.server(serverId))
                     : undefined;
+                const channel = detail?.channels.find((c) => c.id === message.channelId);
                 const who = message.authorId
                     ? memberName(message.channelId, message.authorId, message.authorName)
                     : message.authorName;
@@ -325,10 +344,15 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
                 if (!seen) {
                     notify(platform, {
                         title: channel
-                            ? fill(s.inChannel, { name: who, channel: channel.name })
+                            ? fill(s.inChannel, {
+                                  name: who,
+                                  channel: channel.name,
+                                  server: detail!.server.name,
+                              })
                             : who,
                         body: preview(message),
                         tag: message.channelId,
+                        icon: iconFrom(message.authorImage),
                         onClick: () => openChannel(message.channelId, message.threadId),
                     });
                 }
@@ -358,6 +382,7 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
             notify(platform, {
                 title: fill(s.nudged, { name }),
                 tag: `nudge:${channelId}`,
+                icon: avatarFor(channelId, userId),
                 onClick: () => openChannel(channelId),
             });
         });

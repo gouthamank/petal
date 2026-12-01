@@ -15,6 +15,7 @@ export const alerts = {
     newMessage: 'New message from {name}',
     mentioned: '{name} mentioned you',
     mentionedIn: '{name} mentioned you in #{channel}',
-    inChannel: '{name} in #{channel}',
+    inChannel: '{name} in #{channel} ({server})',
+    hiddenBody: 'New message',
     nudged: '{name} nudged you',
 } as const;

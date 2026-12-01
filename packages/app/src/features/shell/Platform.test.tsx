@@ -6,6 +6,7 @@ import type { ChannelRead, Dm, Message } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
+import { updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
 import { status } from '#app/lib/status';
 import { updateReady } from '#app/lib/updates';
@@ -265,6 +266,38 @@ describe('notifications', () => {
         act(() => shown[0]!.onclick!());
         expect(platform.focusWindow).toHaveBeenCalled();
         await waitFor(() => expect(router.state.location.pathname).toBe('/dm/d1'));
+    });
+
+    it('shows the sender avatar, re-alerts per message and names the server for mentions', async () => {
+        setup();
+        await ready();
+        act(() =>
+            sockets
+                .at(-1)!
+                .fire('message:created', message({ authorImage: '/api/files/june.png' })),
+        );
+        act(() =>
+            sockets
+                .at(-1)!
+                .fire('message:created', message({ id: '01900000000010', channelId: 'c1' })),
+        );
+        await waitFor(() => expect(shown).toHaveLength(2));
+        expect(shown[0]!.options).toMatchObject({
+            icon: expect.stringMatching(/\/api\/files\/june\.png$/),
+            renotify: true,
+        });
+        expect(shown[1]!.title).toBe('June in #general (Garden)');
+        expect(shown[1]!.options?.icon).toMatch(/apple-touch-icon\.png$/);
+    });
+
+    it('hides message content when asked to', async () => {
+        updatePrefs({ notificationContent: false });
+        setup();
+        await ready();
+        act(() => sockets.at(-1)!.fire('message:created', message()));
+        await waitFor(() => expect(shown).toHaveLength(1));
+        expect(shown[0]!.options?.body).toBe(strings.alerts.hiddenBody);
+        updatePrefs({ notificationContent: true });
     });
 
     it('rings through a notification and stays quiet in do not disturb', async () => {

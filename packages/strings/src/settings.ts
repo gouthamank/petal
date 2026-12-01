@@ -124,6 +124,7 @@ export const settings = {
         desktop: 'Desktop notifications',
         desktopNote: 'Direct messages, mentions, calls and nudges while Petal is in the background',
         dnd: 'Do not disturb silences them.',
+        content: 'Show message content',
         blocked: 'Notifications are blocked by the browser',
         blockedHelp:
             "Your browser is blocking Petal's notifications. Allow them in the site settings, then come back.",

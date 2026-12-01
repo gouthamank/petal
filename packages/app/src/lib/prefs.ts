@@ -23,6 +23,7 @@ export interface Prefs {
     gateAuto: boolean;
     gateThreshold: number;
     notifications: boolean;
+    notificationContent: boolean;
     pushToTalk: boolean;
     pttKey: string;
     callLayout: CallLayout;
@@ -50,6 +51,7 @@ const defaults: Prefs = {
     gateAuto: true,
     gateThreshold: 0.4,
     notifications: true,
+    notificationContent: true,
     pushToTalk: false,
     pttKey: 'Backquote',
     callLayout: 'grid',

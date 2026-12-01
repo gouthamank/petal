@@ -40,6 +40,7 @@ export interface RoomEvents {
     speakers(speakers: Array<{ userId: string; volume: number }>): void;
     consumerClosed(socketId: string, consumerId: string): void;
     producerPaused(producerId: string, paused: boolean): void;
+    transportState?(userId: string, direction: string, kind: 'ice' | 'dtls', state: string): void;
 }
 
 export class VoiceRoom {
@@ -211,6 +212,12 @@ export class VoiceRoom {
         if (direction === 'send') await transport.setMaxIncomingBitrate(SEND_MAX_INCOMING_BITRATE);
         peer.transports.set(transport.id, transport);
         transport.observer.on('close', () => peer.transports.delete(transport.id));
+        transport.on('icestatechange', (state) =>
+            this.events.transportState?.(userId, direction, 'ice', state),
+        );
+        transport.on('dtlsstatechange', (state) =>
+            this.events.transportState?.(userId, direction, 'dtls', state),
+        );
         return {
             id: transport.id,
             iceParameters: transport.iceParameters as unknown as Record<string, unknown>,

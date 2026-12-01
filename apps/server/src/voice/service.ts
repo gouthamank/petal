@@ -35,6 +35,10 @@ const moderationPatch: Record<ModerationAction, Partial<Moderation>> = {
     undeafen: { serverDeafened: false },
 };
 
+export interface VoiceLog {
+    info(data: Record<string, unknown>, msg: string): void;
+}
+
 export function createVoiceService(deps: {
     pool: WorkerPool;
     permissions: PermissionService;
@@ -47,8 +51,10 @@ export function createVoiceService(deps: {
         set(serverId: string, userId: string, patch: Partial<Moderation>): Promise<Moderation>;
     };
     resumeGraceMs: number;
+    log?: VoiceLog;
 }) {
     const { pool, permissions, io, realtime } = deps;
+    const log = (msg: string, data: Record<string, unknown>) => deps.log?.info(data, msg);
     const roomsById = new Map<string, Promise<VoiceRoom>>();
     const sessions = new Map<string, Session>();
     const audiences = new Map<string, string[]>();
@@ -79,6 +85,8 @@ export function createVoiceService(deps: {
                     io
                         .to(rooms.voice(channelId))
                         .emit('voice:producer:paused', { producerId, paused }),
+                transportState: (userId, direction, kind, state) =>
+                    log(`voice transport ${kind} ${state}`, { userId, channelId, direction }),
             });
             roomsById.set(channelId, room);
             room.catch(() => roomsById.delete(channelId));
@@ -132,6 +140,7 @@ export function createVoiceService(deps: {
         clearTimeout(dropped.get(userId));
         dropped.delete(userId);
         if (!session) return;
+        log('voice leave', { userId, channelId: session.channelId, reason: reason ?? 'left' });
         sessions.delete(userId);
         const room = await roomsById.get(session.channelId);
         io.in(session.socketId).socketsLeave(rooms.voice(session.channelId));
@@ -184,6 +193,7 @@ export function createVoiceService(deps: {
             audiences.set(channelId, audienceOf(channelId, info));
             room.addPeer(userId, socketId, moderation);
             sessions.set(userId, { channelId, socketId });
+            log('voice join', { userId, channelId, socketId });
             await io.in(socketId).socketsJoin(rooms.voice(channelId));
             broadcast(room);
             return {
@@ -203,6 +213,11 @@ export function createVoiceService(deps: {
         // The peer and its media stay up for a while so the same person can resume on a new socket.
         socketDropped(userId: string, socketId: string) {
             if (sessions.get(userId)?.socketId !== socketId) return;
+            log('voice socket dropped, holding the peer', {
+                userId,
+                socketId,
+                graceMs: deps.resumeGraceMs,
+            });
             clearTimeout(dropped.get(userId));
             dropped.set(
                 userId,
@@ -216,8 +231,11 @@ export function createVoiceService(deps: {
         async resume(userId: string, socketId: string, channelId: string) {
             const session = sessions.get(userId);
             const room = session && (await roomsById.get(session.channelId)?.catch(() => null));
-            if (!session || session.channelId !== channelId || !room?.peers.has(userId))
+            if (!session || session.channelId !== channelId || !room?.peers.has(userId)) {
+                log('voice resume refused', { userId, channelId, socketId });
                 throw new AppError('NOT_FOUND', 'That call has ended');
+            }
+            log('voice resume', { userId, channelId, socketId });
             clearTimeout(dropped.get(userId));
             dropped.delete(userId);
             io.in(session.socketId).socketsLeave(rooms.voice(channelId));
@@ -232,6 +250,7 @@ export function createVoiceService(deps: {
 
         async restartIce(userId: string, socketId: string, transportId: string) {
             const room = await current(userId, socketId);
+            log('voice ice restart', { userId, transportId });
             const iceParameters = await room.restartIce(userId, transportId);
             return { iceParameters: iceParameters as unknown as Record<string, unknown> };
         },

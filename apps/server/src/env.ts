@@ -41,7 +41,7 @@ const envSchema = z.object({
         .string()
         .default('./storage')
         .transform((p) => resolve(p)),
-    RTC_ANNOUNCED_IP: z.string().default('127.0.0.1'),
+    RTC_ANNOUNCED_IP: z.string().optional(),
     RTC_PORT: z.coerce.number().int().default(40000),
     TURN_URLS: z
         .string()

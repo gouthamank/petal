@@ -27,6 +27,7 @@ export interface SocketDeps {
     realtime: Realtime;
     storage: Storage;
     voice: VoiceService;
+    log?: { info(data: Record<string, unknown>, msg: string): void };
 }
 
 export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
@@ -53,7 +54,11 @@ export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
             await presence.setIdle(id, socket.id, idle);
             return {};
         });
-        socket.on('disconnect', () => void presence.disconnect(id, socket.id));
+        deps.log?.info({ userId: id, socketId: socket.id }, 'socket connect');
+        socket.on('disconnect', (reason) => {
+            deps.log?.info({ userId: id, socketId: socket.id, reason }, 'socket disconnect');
+            void presence.disconnect(id, socket.id);
+        });
 
         const visible = await snapshot.visibleFor(id);
         await socket.join([

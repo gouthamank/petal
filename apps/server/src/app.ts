@@ -30,7 +30,7 @@ import { createSnapshotService } from './services/snapshot';
 import { createUsernames } from './services/users';
 import { createVoiceService, type VoiceService } from './voice/service';
 import { turnCredentials } from './voice/turn';
-import { createWorkerPool } from './voice/workers';
+import { createWorkerPool, lanAddress } from './voice/workers';
 import type { AppServer } from './socket/register';
 
 export interface App {
@@ -124,7 +124,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     const presence = createPresenceService({ db: database.db, io, servers, dms, friends });
     const pool = await createWorkerPool({
         count: env.RTC_WORKERS,
-        announcedIp: env.RTC_ANNOUNCED_IP,
+        announcedIp: env.RTC_ANNOUNCED_IP ?? lanAddress(),
         portBase: env.NODE_ENV === 'test' ? undefined : env.RTC_PORT,
         onDied: () => {
             http.log.fatal('mediasoup worker died');
@@ -134,6 +134,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     const voice = createVoiceService({
         pool,
         resumeGraceMs: env.VOICE_RESUME_GRACE_MS,
+        log: http.log,
         iceServers: (userId) =>
             turnCredentials(
                 { urls: env.TURN_URLS, secret: env.TURN_SECRET, ttl: env.TURN_TTL },
@@ -213,6 +214,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         realtime,
         storage,
         voice,
+        log: http.log,
     });
 
     const sweepOrphans = async () => {

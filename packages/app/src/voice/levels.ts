@@ -139,8 +139,8 @@ export function meter(track: MediaStreamTrack, listener: Listener): () => void {
 }
 
 // Hysteresis keeps the highlight from flickering between words.
-const SPEAK_ON = 0.12;
-const SPEAK_OFF = 0.04;
+export const SPEAK_ON = 0.12;
+export const SPEAK_OFF = 0.04;
 
 export function watchSpeaking(
     userId: string,

@@ -36,6 +36,10 @@ async function loadRNNoise() {
   return instance.exports;
 }
 
+// RNNoise works on 16-bit sample values; Web Audio hands over floats in -1..1.
+const SCALE = 32768;
+const OUT_CAPACITY = FRAME_SIZE * 4;
+
 class DenoiseProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -44,8 +48,12 @@ class DenoiseProcessor extends AudioWorkletProcessor {
     this._state = 0;
     this._inputPtr = 0;
     this._outputPtr = 0;
-    this._inBuf = [];
-    this._outBuf = [];
+    this._in = new Float32Array(FRAME_SIZE);
+    this._inLen = 0;
+    this._out = new Float32Array(OUT_CAPACITY);
+    this._outRead = 0;
+    this._outWrite = 0;
+    this._outLen = 0;
 
     this.port.onmessage = (e) => {
       if (e.data?.type === 'destroy') this._destroy();
@@ -76,6 +84,20 @@ class DenoiseProcessor extends AudioWorkletProcessor {
     this._exports = null;
   }
 
+  _frame() {
+    // The heap can grow and detach the old buffer, so the view is taken fresh per frame.
+    const heap = new Float32Array(this._memory.buffer);
+    heap.set(this._in, this._inputPtr >> 2);
+    this._exports.j(this._state, this._outputPtr, this._inputPtr); // _rnnoise_process_frame
+    const base = this._outputPtr >> 2;
+    for (let k = 0; k < FRAME_SIZE; k++) {
+      this._out[this._outWrite] = heap[base + k] / SCALE;
+      this._outWrite = (this._outWrite + 1) % OUT_CAPACITY;
+      if (this._outLen < OUT_CAPACITY) this._outLen++;
+      else this._outRead = (this._outRead + 1) % OUT_CAPACITY;
+    }
+  }
+
   process(inputs, outputs) {
     const input = inputs[0]?.[0];
     const output = outputs[0]?.[0];
@@ -86,20 +108,22 @@ class DenoiseProcessor extends AudioWorkletProcessor {
       return true;
     }
 
-    for (let i = 0; i < input.length; i++) this._inBuf.push(input[i]);
-
-    while (this._inBuf.length >= FRAME_SIZE) {
-      const frame = this._inBuf.splice(0, FRAME_SIZE);
-      const HEAPF32 = new Float32Array(this._memory.buffer);
-      HEAPF32.set(frame, this._inputPtr >> 2);
-      this._exports.j(this._state, this._outputPtr, this._inputPtr); // _rnnoise_process_frame
-      const denoised = new Float32Array(this._memory.buffer)
-        .subarray(this._outputPtr >> 2, (this._outputPtr >> 2) + FRAME_SIZE);
-      for (const s of denoised) this._outBuf.push(s);
+    for (let i = 0; i < input.length; i++) {
+      this._in[this._inLen++] = input[i] * SCALE;
+      if (this._inLen === FRAME_SIZE) {
+        this._frame();
+        this._inLen = 0;
+      }
     }
 
     for (let i = 0; i < output.length; i++) {
-      output[i] = this._outBuf.length > 0 ? this._outBuf.shift() : 0;
+      if (this._outLen > 0) {
+        output[i] = this._out[this._outRead];
+        this._outRead = (this._outRead + 1) % OUT_CAPACITY;
+        this._outLen--;
+      } else {
+        output[i] = 0;
+      }
     }
 
     return true;

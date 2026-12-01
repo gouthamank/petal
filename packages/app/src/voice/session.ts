@@ -351,6 +351,7 @@ export class VoiceSession {
             return this.denoised.processedTrack;
         } catch (err) {
             logSignal('·', 'rnnoise', `unavailable: ${(err as Error).message}`, true);
+            await raw.applyConstraints(micConstraints(deviceId, false)).catch(() => {});
             return raw;
         }
     }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { strings } from '@petal/strings';
-import { Button, Check } from '@petal/ui';
+import { Button } from '@petal/ui';
 import { createDenoisedStream } from '#app/audio/denoiseAudio';
 import { prefs } from '#app/lib/prefs';
 import { useServices } from '#app/lib/services';
@@ -8,7 +8,7 @@ import type { PrivacyPane } from '#app/platform/types';
 import { meter } from '#app/voice/levels';
 import { cameraConstraints, isDenied, micConstraints } from '#app/voice/session';
 import { reloadDevices } from '#app/features/voice/devices';
-import { AudioSink } from '#app/features/voice/RemoteAudio';
+import { createMicClip, type ClipPhase } from './micClip';
 
 const s = strings.settings.voice.test;
 
@@ -52,8 +52,8 @@ function Problem({ failure }: { failure: Failure }) {
 function MicTest() {
     const { micId, speakerId, noiseSuppression } = prefs.use();
     const [on, setOn] = useState(false);
-    const [hear, setHear] = useState(false);
-    const [track, setTrack] = useState<MediaStreamTrack | null>(null);
+    const [phase, setPhase] = useState<ClipPhase | null>(null);
+    const [fallback, setFallback] = useState(false);
     const [error, setError] = useState<Failure>(null);
     const bar = useRef<HTMLDivElement>(null);
 
@@ -68,20 +68,26 @@ function MicTest() {
                 });
                 const raw = stream.getAudioTracks()[0]!;
                 const denoised = noiseSuppression
-                    ? await createDenoisedStream(raw).catch(() => null)
+                    ? await createDenoisedStream(raw).catch(async () => {
+                          await raw.applyConstraints(micConstraints(micId, false)).catch(() => {});
+                          setFallback(true);
+                          return null;
+                      })
                     : null;
                 const processed = denoised?.processedTrack ?? raw;
+                const clip = createMicClip(processed, { sinkId: speakerId, onPhase: setPhase });
                 const stopMeter = meter(processed, (level) => {
                     if (bar.current) bar.current.style.width = `${Math.round(level * 100)}%`;
+                    clip.feed(level);
                 });
                 stop = () => {
                     stopMeter();
+                    clip.stop();
                     denoised?.cleanup();
                     raw.stop();
                 };
                 if (cancelled) return stop();
                 setError(null);
-                setTrack(processed);
                 reloadDevices();
             } catch (err) {
                 if (cancelled) return;
@@ -92,17 +98,15 @@ function MicTest() {
         return () => {
             cancelled = true;
             stop();
-            setTrack(null);
+            setPhase(null);
+            setFallback(false);
         };
-    }, [on, micId, noiseSuppression]);
+    }, [on, micId, noiseSuppression, speakerId]);
 
     return (
         <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-[2ch] gap-y-1">
+            <div>
                 <Button onClick={() => setOn(!on)}>{on ? s.stopMicrophone : s.microphone}</Button>
-                <Check checked={hear} onChange={setHear}>
-                    {s.hearYourself} <span className="text-dim">· {s.hearYourselfNote}</span>
-                </Check>
             </div>
             {on && (
                 <div
@@ -113,11 +117,12 @@ function MicTest() {
                     <div ref={bar} className="h-full w-0 bg-accent" />
                 </div>
             )}
-            {track && hear && (
-                <div hidden>
-                    <AudioSink track={track} muted={false} sinkId={speakerId} />
-                </div>
+            {phase && (
+                <p className={phase === 'listening' ? 'text-dim' : 'text-fg'} role="status">
+                    {s.clip[phase]}
+                </p>
             )}
+            {fallback && <p className="text-warn">{s.suppressionFallback}</p>}
             <Problem failure={error} />
         </div>
     );

@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { parseInviteCode, type ServerSummary } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { Button, cn, Dialog, DialogFooter, Field, Input, Notice } from '@petal/ui';
 import { upsertBy } from '#app/lib/channels';
 import { errorMessage } from '#app/lib/errors';
-import { keys } from '#app/lib/queries';
+import { configQuery, keys } from '#app/lib/queries';
 import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
@@ -28,6 +29,9 @@ export function CreateServerDialog({
     const { api, queryClient } = useServices();
     const navigate = useNavigate();
     const [step, setStep] = useState<CreateStep>(initialStep);
+    const appUrl =
+        useQuery({ ...configQuery(api), enabled: open && step === 'join' }).data?.appUrl ??
+        window.location.origin;
     const [value, setValue] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -162,7 +166,7 @@ export function CreateServerDialog({
                         <Field
                             label={s.inviteLink}
                             hint={rich(s.inviteHint, {
-                                link: <Content>https://petal.app/invite/aBc12345</Content>,
+                                link: <Content>{`${appUrl}/invite/aBc12345`}</Content>,
                                 code: <Content>aBc12345</Content>,
                             })}
                         >

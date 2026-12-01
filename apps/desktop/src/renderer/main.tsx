@@ -20,6 +20,7 @@ const platform: Platform = {
         onAction: (listener) => window.petal.onTrayAction(listener),
     },
     onIdleChange: (listener) => window.petal.onIdleChange(listener),
+    onMenuAction: (listener) => window.petal.onMenuAction(listener),
     updates: {
         onReady: (listener) => window.petal.onUpdateReady(listener),
         install: () => window.petal.installUpdate(),

@@ -1,5 +1,6 @@
 export { mount } from './Root';
 export type {
+    MenuAction,
     Platform,
     PrivacyPane,
     ScreenPick,

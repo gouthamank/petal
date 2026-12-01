@@ -9,7 +9,13 @@ import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
 import { status } from '#app/lib/status';
 import { updateReady } from '#app/lib/updates';
-import type { Platform, ScreenPick, ScreenPickRequest, TrayAction } from '#app/platform/types';
+import type {
+    MenuAction,
+    Platform,
+    ScreenPick,
+    ScreenPickRequest,
+    TrayAction,
+} from '#app/platform/types';
 import { inspectorPopped, popOutInspector } from '#app/voice/ui';
 import {
     ada,
@@ -71,6 +77,7 @@ interface Hooks {
     tray?: (a: TrayAction) => void;
     idle?: (idle: boolean) => void;
     update?: (version: string) => void;
+    menu?: (action: MenuAction) => void;
 }
 
 function setup(routes: Routes = {}) {
@@ -92,6 +99,10 @@ function setup(routes: Routes = {}) {
                 hooks.tray = l;
                 return () => {};
             },
+        },
+        onMenuAction: (l) => {
+            hooks.menu = l;
+            return () => {};
         },
         onIdleChange: (l) => {
             hooks.idle = l;
@@ -189,6 +200,17 @@ it('syncs call state to the tray and runs tray actions', async () => {
     act(() => hooks.tray!('leave'));
     expect(controller.toggleMute).toHaveBeenCalled();
     expect(controller.leaveVoice).toHaveBeenCalled();
+});
+
+it('opens settings and about from the app menu', async () => {
+    const { hooks, router } = setup();
+    await ready();
+    act(() => hooks.menu!('about'));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ settings: 'about' }));
+    act(() => hooks.menu!('settings'));
+    await waitFor(() =>
+        expect(router.state.location.search).toMatchObject({ settings: 'profile' }),
+    );
 });
 
 it('reports os idle to the server', async () => {

@@ -137,6 +137,59 @@ async function rejoin(socket: PetalSocket) {
     }
 }
 
+const CALL_KEY = 'petal.call';
+interface SavedCall {
+    channelId: string;
+    serverId: string | null;
+    muted: boolean;
+    deafened: boolean;
+    since: number | null;
+}
+
+// Session storage, so a reload rejoins the call but a fresh launch or a second tab does not.
+function rememberCalls() {
+    voice.subscribe(() => {
+        const v = voice.get();
+        try {
+            if (v.status === 'connected' && v.channelId) {
+                const call: SavedCall = {
+                    channelId: v.channelId,
+                    serverId: v.serverId,
+                    muted: v.muted,
+                    deafened: v.deafened,
+                    since: v.since,
+                };
+                sessionStorage.setItem(CALL_KEY, JSON.stringify(call));
+            } else if (v.status === 'idle' || v.status === 'error') {
+                sessionStorage.removeItem(CALL_KEY);
+            }
+        } catch {
+            // Without storage a reload simply leaves the call.
+        }
+    });
+}
+let remembering = false;
+
+export async function restoreCall(socket: PetalSocket) {
+    if (!remembering) {
+        remembering = true;
+        rememberCalls();
+    }
+    let saved: SavedCall | null = null;
+    try {
+        saved = JSON.parse(sessionStorage.getItem(CALL_KEY) ?? 'null') as SavedCall | null;
+    } catch {
+        saved = null;
+    }
+    if (!saved || voice.get().status !== 'idle') return;
+    await joinVoice(socket, saved.channelId, saved.serverId);
+    if (session && saved.since) patchVoice({ since: saved.since });
+    if (session && (saved.muted || saved.deafened)) {
+        await run(() => session!.setDeafened(saved.deafened));
+        await run(() => session!.setMuted(saved.muted));
+    }
+}
+
 async function run(fn: () => Promise<void>, denied?: string) {
     try {
         await fn();

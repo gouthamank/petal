@@ -32,6 +32,7 @@ export interface TrayState {
 }
 
 export type TrayAction = 'mute' | 'deafen' | 'leave';
+export type MenuAction = 'settings' | 'about';
 
 export type UpdateCheck = 'none' | 'downloading' | 'ready' | 'disabled' | 'error';
 
@@ -55,6 +56,7 @@ export interface Platform {
         onAction(listener: (action: TrayAction) => void): () => void;
     };
     onIdleChange?(listener: (idle: boolean) => void): () => void;
+    onMenuAction?(listener: (action: MenuAction) => void): () => void;
     updates?: {
         onReady(listener: (version: string) => void): () => void;
         install(): void;

@@ -5,6 +5,7 @@ import { DEEP_LINK_SCHEME, IPC, type PrivacyPane, type TrayState } from '#deskto
 import { watchSystemIdle } from './idle';
 import { installPermissions, openPrivacySettings } from './permissions';
 import { appUrl, registerAppScheme, serveRenderer } from './protocol';
+import { installMenu } from './menu';
 import { installScreenPicker } from './screen';
 import { devIcon, resource } from './resources';
 import { secureDelete, secureGet, secureSet } from './secure-store';
@@ -59,11 +60,14 @@ function createWindow(): void {
             preload: join(__dirname, '../preload/index.cjs'),
             contextIsolation: true,
             sandbox: true,
+            devTools: !app.isPackaged,
             nodeIntegration: false,
             additionalArguments: [`--petal-version=${app.getVersion()}`],
         },
     });
 
+    // Windows and Linux keep the menu for its shortcuts but never show the bar.
+    if (process.platform !== 'darwin') mainWindow.setMenuBarVisibility(false);
     mainWindow.once('ready-to-show', () => mainWindow?.show());
     // Closing hides to the tray so calls and notifications keep running.
     mainWindow.on('close', (event) => {
@@ -77,6 +81,7 @@ function createWindow(): void {
             return {
                 action: 'allow',
                 overrideBrowserWindowOptions: {
+                    webPreferences: { devTools: !app.isPackaged },
                     width: 560,
                     height: 780,
                     minWidth: 420,
@@ -166,6 +171,10 @@ if (!app.requestSingleInstanceLock()) {
         serveRenderer(join(__dirname, '../renderer'));
         installPermissions(session.defaultSession);
         installScreenPicker(session.defaultSession, () => mainWindow?.webContents);
+        installMenu((action) => {
+            showWindow();
+            mainWindow?.webContents.send(IPC.menuAction, action);
+        });
         watchSystemIdle();
         const tray = createTray({
             show: showWindow,

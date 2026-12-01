@@ -22,6 +22,7 @@ import { findCommand, matchCommands } from './commands';
 import { fileSize, plainText } from './format';
 import { openOverlay } from '#app/lib/overlays';
 import { apply, format, formatForKey, type Format } from './formatting';
+import { readDraft, saveDraft } from '#app/lib/drafts';
 
 const TYPING_INTERVAL_MS = 3000;
 const s = strings.chat.composer;
@@ -67,7 +68,7 @@ export function Composer({
     registerFileDrop,
 }: ComposerProps) {
     const services = useServices();
-    const [value, setValue] = useState('');
+    const [value, setValue] = useState(() => readDraft(target.channelId, threadId));
     const [sel, setSel] = useState(0);
     const [uploads, setUploads] = useState<Upload[]>([]);
     const [caret, setCaret] = useState(0);
@@ -119,6 +120,10 @@ export function Composer({
         input.current?.setSelectionRange(from, to);
         pendingCaret.current = null;
     });
+
+    useEffect(() => {
+        if (!editing) saveDraft(target.channelId, threadId, value);
+    }, [value, editing, target.channelId, threadId]);
 
     useEffect(() => {
         if (editing) {

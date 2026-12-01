@@ -6,6 +6,7 @@ import {
     configureVoice,
     joinVoice,
     leaveVoice,
+    restoreCall,
     voiceDisconnected,
     voiceReconnected,
 } from './controller';
@@ -66,4 +67,32 @@ it('rejoins from scratch when the server no longer holds the call', async () => 
     await voiceReconnected(socket as unknown as PetalSocket);
     expect(voice.get().status).toBe('connected');
     expect(joins(socket)).toBe(2);
+});
+
+it('rejoins the call from before a reload, deafened as it was', async () => {
+    const socket = setup();
+    sessionStorage.setItem(
+        'petal.call',
+        JSON.stringify({
+            channelId: 'v1',
+            serverId: 's1',
+            muted: true,
+            deafened: true,
+            since: 1_000,
+        }),
+    );
+    await restoreCall(socket as unknown as PetalSocket);
+    expect(joins(socket)).toBe(1);
+    expect(voice.get()).toMatchObject({
+        status: 'connected',
+        channelId: 'v1',
+        deafened: true,
+        since: 1_000,
+    });
+    expect(JSON.parse(sessionStorage.getItem('petal.call')!)).toMatchObject({ channelId: 'v1' });
+
+    await leaveVoice();
+    expect(sessionStorage.getItem('petal.call')).toBeNull();
+    await restoreCall(socket as unknown as PetalSocket);
+    expect(joins(socket)).toBe(1);
 });

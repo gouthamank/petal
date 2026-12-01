@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { strings } from '@petal/strings';
 import { dmsQuery, isDmUnread } from '#app/lib/dms';
 import { serversQuery } from '#app/lib/queries';
 import { readsQuery } from '#app/lib/reads';
 import { useServices } from '#app/lib/services';
+import { useSettingsLayer } from '#app/lib/settings';
 import { updateReady } from '#app/lib/updates';
 import { leaveVoice, toggleDeafen, toggleMute } from '#app/voice/controller';
 import { voice } from '#app/voice/store';
@@ -47,6 +48,17 @@ export function PlatformSync() {
     );
 
     useEffect(() => platform.updates?.onReady((version) => updateReady.set(version)), [platform]);
+
+    const openSettings = useSettingsLayer().open;
+    const openRef = useRef(openSettings);
+    openRef.current = openSettings;
+    useEffect(
+        () =>
+            platform.onMenuAction?.((action) =>
+                openRef.current(action === 'about' ? 'about' : 'profile'),
+            ),
+        [platform],
+    );
 
     return null;
 }

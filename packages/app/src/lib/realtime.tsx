@@ -23,6 +23,7 @@ import { clearTyping, noteTyping } from './typing';
 import {
     endVoice,
     moveVoice,
+    restoreCall,
     syncModeration,
     voiceDisconnected,
     voiceReconnected,
@@ -112,6 +113,7 @@ export function RealtimeProvider({ meId, children }: { meId: string; children: R
 
         socket.on('ready', (ready) => {
             applyReady(qc, ready);
+            if (!connectedOnce) void restoreCall(socket);
             if (connectedOnce) {
                 void qc.invalidateQueries({
                     predicate: (q) => !isSnapshotKey(q.queryKey) && !isTimelineKey(q.queryKey),

@@ -1,4 +1,5 @@
 import type {
+    MenuAction,
     PrivacyPane,
     ScreenPick,
     ScreenPickRequest,
@@ -7,7 +8,15 @@ import type {
     UpdateCheck,
 } from '@petal/app';
 
-export type { PrivacyPane, ScreenPick, ScreenPickRequest, TrayAction, TrayState, UpdateCheck };
+export type {
+    MenuAction,
+    PrivacyPane,
+    ScreenPick,
+    ScreenPickRequest,
+    TrayAction,
+    TrayState,
+    UpdateCheck,
+};
 
 export interface PetalBridge {
     os: 'mac' | 'windows' | 'linux' | 'unknown';
@@ -27,6 +36,7 @@ export interface PetalBridge {
     setTrayState(state: TrayState): void;
     onTrayAction(listener: (action: TrayAction) => void): () => void;
     onIdleChange(listener: (idle: boolean) => void): () => void;
+    onMenuAction(listener: (action: MenuAction) => void): () => void;
     onUpdateReady(listener: (version: string) => void): () => void;
     installUpdate(): void;
     checkForUpdates(): Promise<UpdateCheck>;
@@ -47,6 +57,7 @@ export const IPC = {
     screenPicked: 'petal:screen-picked',
     trayState: 'petal:tray-state',
     trayAction: 'petal:tray-action',
+    menuAction: 'petal:menu-action',
     idle: 'petal:idle',
     updateReady: 'petal:update-ready',
     installUpdate: 'petal:install-update',

@@ -205,6 +205,33 @@ it('drops a failed copy once the server copy with its nonce arrives', async () =
     expect(within(log()).getAllByText('slow')).toHaveLength(1);
 });
 
+it('keeps an unsent draft per channel across a channel switch and clears it on send', async () => {
+    const { router, socket } = setup([]);
+    await screen.findByRole('log');
+    const box = () => screen.getByRole('textbox', { name: s.composer.messageLabel('general') });
+    await userEvent.type(box(), 'half a thought');
+    await router.navigate({
+        to: '/servers/$serverId/$channelId',
+        params: { serverId: 's1', channelId: 'c2' },
+    });
+    expect(
+        await screen.findByRole('textbox', { name: s.composer.messageLabel('random') }),
+    ).toHaveValue('');
+    await router.navigate({
+        to: '/servers/$serverId/$channelId',
+        params: { serverId: 's1', channelId: 'c1' },
+    });
+    expect(
+        await screen.findByRole('textbox', { name: s.composer.messageLabel('general') }),
+    ).toHaveValue('half a thought');
+
+    socket().acks['message:send'] = (input: { content: string }) =>
+        message('u1', 'Ada', input.content, new Date().toISOString());
+    await userEvent.type(box(), '{Enter}');
+    await waitFor(() => expect(box()).toHaveValue(''));
+    expect(sessionStorage.getItem('petal.draft.c1')).toBeNull();
+});
+
 it('offers slash commands and renders /me as an action', async () => {
     const { socket } = setup([]);
     await screen.findByRole('log');

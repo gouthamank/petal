@@ -43,6 +43,7 @@ const bridge: PetalBridge = {
     setTrayState: (state) => ipcRenderer.send(IPC.trayState, state),
     onTrayAction: (listener) => listen(IPC.trayAction, listener),
     onIdleChange: (listener) => listen(IPC.idle, listener),
+    onMenuAction: (listener) => listen(IPC.menuAction, listener),
     onUpdateReady: (listener) => listen(IPC.updateReady, listener),
     installUpdate: () => ipcRenderer.send(IPC.installUpdate),
     checkForUpdates: () => ipcRenderer.invoke(IPC.checkUpdate),

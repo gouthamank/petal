@@ -40,7 +40,7 @@ In `.env.prod`:
 - `BETTER_AUTH_SECRET`: 32+ random characters (`openssl rand -base64 32`).
 - `BETTER_AUTH_URL`, `APP_URL`: `https://<your domain>`.
 - `CORS_ORIGINS`: `https://<your domain>,app://petal` (the second entry lets the desktop app in).
-- `RTC_ANNOUNCED_IP`: the server's public IP. mediasoup puts it in ICE candidates; a wrong value means calls connect but carry no media.
+- `RTC_ANNOUNCED_IP`: the server's public IP. mediasoup puts it in ICE candidates; a wrong value means calls connect but carry no media. Always set it here: left unset, the server announces its first network address, which inside Docker is the container's internal IP.
 - `RTC_WORKERS`: keep it in sync with the port range published in `docker-compose.prod.yml`.
 - `SMTP_URL`, `MAIL_FROM`: a real mail provider; sign-up needs email verification.
 - Storage: `STORAGE_DRIVER=local` keeps uploads in a Docker volume. For S3 (or R2, B2, MinIO) set `STORAGE_DRIVER=s3` and the `S3_*` values; `S3_FORCE_PATH_STYLE=true` for most non-AWS providers.

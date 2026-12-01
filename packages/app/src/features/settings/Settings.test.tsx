@@ -298,6 +298,54 @@ describe('device test', () => {
         await waitFor(() => expect(stop).toHaveBeenCalledTimes(2));
     });
 
+    const withMics = () =>
+        Object.defineProperty(navigator, 'mediaDevices', {
+            configurable: true,
+            value: {
+                getUserMedia: vi.fn(),
+                enumerateDevices: vi.fn(async () => [
+                    { kind: 'audioinput', deviceId: 'mic-1', label: 'Desk Mic', groupId: 'g' },
+                    { kind: 'audioinput', deviceId: 'mic-2', label: 'Headset', groupId: 'g' },
+                ]),
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+            },
+        });
+
+    it('picks a device from the dropdown list', async () => {
+        withMics();
+        const user = userEvent.setup();
+        setup('/?settings=voice');
+
+        const picker = await screen.findByRole('combobox', { name: s.voice.microphone });
+        expect(picker).toHaveTextContent(s.voice.systemDefault);
+        await user.click(picker);
+        await user.click(await screen.findByRole('option', { name: 'Headset' }));
+        expect(prefs.get().micId).toBe('mic-2');
+        expect(picker).toHaveTextContent('Headset');
+    });
+
+    it('opens a bottom sheet on touch screens', async () => {
+        withMics();
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query.includes('pointer: coarse'),
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        }));
+        const user = userEvent.setup();
+        setup('/?settings=voice');
+
+        await user.click(await screen.findByRole('combobox', { name: s.voice.microphone }));
+        const sheet = await screen.findByRole('dialog', { name: s.voice.microphone });
+        await user.click(within(sheet).getByRole('option', { name: 'Desk Mic' }));
+        expect(prefs.get().micId).toBe('mic-1');
+        await waitFor(() =>
+            expect(screen.queryByRole('dialog', { name: s.voice.microphone })).toBeNull(),
+        );
+        vi.unstubAllGlobals();
+    });
+
     it('picks a noise suppression level and a manual sensitivity threshold', async () => {
         const user = userEvent.setup();
         setup('/?settings=voice');

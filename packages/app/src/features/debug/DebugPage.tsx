@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { strings } from '@petal/strings';
 import { presenceGlyph, presenceStatuses } from '@petal/protocol';
 import {
@@ -23,6 +23,7 @@ import {
     Notice,
     PetalMark,
     Select,
+    type SelectProps,
     Spinner,
     Tabs,
     Tooltip,
@@ -113,7 +114,7 @@ function useTokenValues() {
     return values;
 }
 
-function Compact(props: ComponentProps<typeof Select>) {
+function Compact<T extends string>(props: SelectProps<T>) {
     return (
         <span className="w-[16ch] shrink-0">
             <Select {...props} />
@@ -126,25 +127,13 @@ function Controls() {
     const set = (patch: Partial<Prefs>) => updatePrefs(patch);
     const themeSelect = (scheme: Scheme) => (
         <Compact
-            className="w-auto"
-            aria-label={`${scheme} theme`}
+            label={`${scheme} theme`}
             value={scheme === 'dark' ? p.darkTheme : p.lightTheme}
-            onChange={(e) =>
-                set(
-                    scheme === 'dark'
-                        ? { darkTheme: e.target.value }
-                        : { lightTheme: e.target.value },
-                )
-            }
-        >
-            {themes
+            onValueChange={(id) => set(scheme === 'dark' ? { darkTheme: id } : { lightTheme: id })}
+            options={themes
                 .filter((t) => t.scheme === scheme)
-                .map((t) => (
-                    <option key={t.id} value={t.id}>
-                        {strings.settings.theme.names[t.id]}
-                    </option>
-                ))}
-        </Compact>
+                .map((t) => ({ value: t.id, label: strings.settings.theme.names[t.id] }))}
+        />
     );
     const root = document.documentElement.dataset;
     return (
@@ -175,28 +164,24 @@ function Controls() {
                 {themeSelect('light')}
                 <span className="text-dim">density</span>
                 <Compact
-                    className="w-auto"
-                    aria-label="Density"
+                    label="Density"
                     value={p.density}
-                    onChange={(e) => set({ density: e.target.value as Prefs['density'] })}
-                >
-                    <option value="cozy">cozy</option>
-                    <option value="compact">compact</option>
-                    <option value="dense">dense</option>
-                </Compact>
+                    onValueChange={(density) => set({ density })}
+                    options={(['cozy', 'compact', 'dense'] as const).map((d) => ({
+                        value: d,
+                        label: d,
+                    }))}
+                />
                 <span className="text-dim">font</span>
                 <Compact
-                    className="w-auto"
-                    aria-label="Font"
+                    label="Font"
                     value={p.font}
-                    onChange={(e) => set({ font: e.target.value as Prefs['font'] })}
-                >
-                    {fonts.map((f) => (
-                        <option key={f} value={f}>
-                            {strings.settings.text.fonts[f]}
-                        </option>
-                    ))}
-                </Compact>
+                    onValueChange={(font) => set({ font })}
+                    options={fonts.map((f) => ({
+                        value: f,
+                        label: strings.settings.text.fonts[f],
+                    }))}
+                />
                 <span className="ml-auto text-dim">
                     skin={root.skin} theme={root.theme} scheme={root.scheme}
                     {root.glow !== undefined && ' glow'}
@@ -284,6 +269,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 function Widgets({ disabled }: { disabled: boolean }) {
     const [choice, setChoice] = useState<'a' | 'b' | 'c'>('a');
+    const [picked, setPicked] = useState('two');
     const [tab, setTab] = useState<'one' | 'two' | 'three'>('one');
     const [checked, setChecked] = useState(true);
     const [open, setOpen] = useState(false);
@@ -322,10 +308,16 @@ function Widgets({ disabled }: { disabled: boolean }) {
                 </div>
             </Row>
             <Row label="select">
-                <Compact disabled={disabled} defaultValue="two">
-                    <option value="one">one</option>
-                    <option value="two">two</option>
-                </Compact>
+                <Compact
+                    label="Sample select"
+                    disabled={disabled}
+                    value={picked}
+                    onValueChange={setPicked}
+                    options={[
+                        { value: 'one', label: 'one' },
+                        { value: 'two', label: 'two' },
+                    ]}
+                />
             </Row>
             <Row label="choice">
                 <Choice

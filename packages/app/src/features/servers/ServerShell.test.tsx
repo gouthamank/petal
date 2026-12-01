@@ -506,7 +506,8 @@ it('saves channel permission overrides', async () => {
     expect(
         screen.queryByRole('radiogroup', { name: strings.servers.roles.perms.speak }),
     ).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText(p.add), 'everyone');
+    await user.click(screen.getByRole('combobox', { name: p.add }));
+    await user.click(await screen.findByRole('option', { name: '@everyone' }));
     const send = screen.getByRole('radiogroup', { name: strings.servers.roles.perms.sendMessages });
     expect(within(send).getByRole('radio', { name: new RegExp(p.defaultOn) })).toHaveAttribute(
         'aria-checked',

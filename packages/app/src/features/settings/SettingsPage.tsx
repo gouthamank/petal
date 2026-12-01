@@ -390,17 +390,14 @@ function DevicesBox() {
     ) => {
         const select = (
             <Select
+                label={label}
                 value={value ?? ''}
-                aria-label={labelled ? undefined : label}
-                onChange={(e) => updatePrefs({ [key]: e.target.value || null })}
-            >
-                <option value="">{s.voice.systemDefault}</option>
-                {list.map((d) => (
-                    <option key={d.id} value={d.id} className="petal-content">
-                        {d.label}
-                    </option>
-                ))}
-            </Select>
+                onValueChange={(id) => updatePrefs({ [key]: id || null })}
+                options={[
+                    { value: '', label: s.voice.systemDefault },
+                    ...list.map((d) => ({ value: d.id, label: d.label, content: true })),
+                ]}
+            />
         );
         return labelled ? <Field label={label}>{select}</Field> : select;
     };

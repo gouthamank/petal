@@ -223,16 +223,15 @@ export function ChannelPermissionsTab({
                         </div>
                     ))}
                     <Field label={s.add}>
-                        <Select value="" onChange={(e) => e.target.value && add(e.target.value)}>
-                            <option value="">{s.choose}</option>
-                            {roles
+                        <Select
+                            label={s.add}
+                            value={null}
+                            placeholder={s.choose}
+                            onValueChange={add}
+                            options={roles
                                 .filter((r) => !taken.has(r.id) && !isAdmin(r.id))
-                                .map((r) => (
-                                    <option key={r.id} value={r.id}>
-                                        {r.name}
-                                    </option>
-                                ))}
-                        </Select>
+                                .map((r) => ({ value: r.id, label: r.name, content: true }))}
+                        />
                     </Field>
                 </div>
                 <div className="flex min-w-0 flex-col gap-3">

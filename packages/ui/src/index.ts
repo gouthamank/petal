@@ -23,7 +23,7 @@ export { Notice } from './Notice';
 export { PetalMark } from './PetalMark';
 export { Popover, PopoverContent, PopoverTrigger } from './Popover';
 export { Screen } from './Screen';
-export { Select } from './Select';
+export { Select, type SelectOption, type SelectProps } from './Select';
 export { Spinner } from './Spinner';
 export { Tabs } from './Tabs';
 export { Tooltip, TooltipProvider } from './Tooltip';

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, vi } from 'vitest';
@@ -478,4 +478,19 @@ it('starts with a skip link that jumps to the message box', async () => {
     expect(document.activeElement).toHaveAccessibleName(strings.shell.skip);
     await user.keyboard('{Enter}');
     expect(document.activeElement).toHaveAttribute('data-composer');
+});
+
+it('says who reacted on a chip and lists them on a long press', async () => {
+    setup([
+        message('olive', 'Olive Hart', 'flowers', '2026-11-28T09:00:00Z', {
+            reactions: [{ emoji: '🌸', userIds: ['olive', 'u1'] }],
+        }),
+    ]);
+    const chip = await screen.findByRole('button', { name: /🌸 2/ });
+    expect(chip).toHaveAccessibleName('🌸 2, Olive Hart and you reacted with 🌸');
+
+    fireEvent.pointerDown(chip, { pointerType: 'touch' });
+    const sheet = await screen.findByRole('dialog', { name: s.message.reactedWith('🌸') });
+    expect(within(sheet).getByText('Olive Hart')).toBeInTheDocument();
+    expect(within(sheet).getByText(s.message.reactionYouRow)).toBeInTheDocument();
 });

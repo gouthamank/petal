@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Dialog, Select as RadixSelect } from 'radix-ui';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Select as RadixSelect } from 'radix-ui';
 import { cn } from './cn';
+import { Sheet } from './Sheet';
 
 export interface SelectOption<T extends string> {
     value: T;
@@ -28,7 +29,6 @@ const toRadix = (v: string) => (v === '' ? EMPTY : v);
 const fromRadix = (v: string) => (v === EMPTY ? '' : v);
 
 const SHEET_QUERY = '(pointer: coarse), (max-width: 640px)';
-const DISMISS_PX = 80;
 
 function useSheet() {
     const query = () =>
@@ -145,118 +145,55 @@ function SheetSelect<T extends string>({
     ...aria
 }: SelectProps<T>) {
     const [open, setOpen] = useState(false);
-    const [drag, setDrag] = useState(0);
-    const [dragging, setDragging] = useState(false);
-    // A drag that dismisses slides the sheet off from where it was let go instead of replaying the close animation.
-    const [leaving, setLeaving] = useState(false);
-    const start = useRef<number | null>(null);
     const current = options.find((o) => o.value === value);
-
-    const down = (e: PointerEvent<HTMLDivElement>) => {
-        start.current = e.clientY;
-        setDragging(true);
-        e.currentTarget.setPointerCapture(e.pointerId);
-    };
-    const move = (e: PointerEvent<HTMLDivElement>) => {
-        if (start.current !== null) setDrag(Math.max(0, e.clientY - start.current));
-    };
-    const up = () => {
-        start.current = null;
-        setDragging(false);
-        if (drag > DISMISS_PX) setLeaving(true);
-        else setDrag(0);
-    };
-    const openChange = (next: boolean) => {
-        setOpen(next);
-        if (next) {
-            setLeaving(false);
-            setDrag(0);
-        }
-    };
-
     return (
-        <Dialog.Root open={open} onOpenChange={openChange}>
-            <Dialog.Trigger
-                type="button"
-                role="combobox"
-                aria-expanded={open}
-                aria-label={label}
-                disabled={disabled}
-                data-state={open ? 'open' : 'closed'}
-                className={cn(triggerClass, className)}
-                {...aria}
-            >
-                <TriggerBody text={current?.label ?? placeholder} content={current?.content} />
-            </Dialog.Trigger>
-            <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-[60] bg-bg/70 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
-                <Dialog.Content
-                    aria-describedby={undefined}
-                    style={{
-                        transform: leaving
-                            ? 'translateY(100%)'
-                            : drag
-                              ? `translateY(${drag}px)`
-                              : undefined,
-                        transition: dragging ? 'none' : 'transform 160ms ease-out',
-                    }}
-                    onTransitionEnd={(e) => {
-                        if (leaving && e.propertyName === 'transform') setOpen(false);
-                    }}
-                    className={cn(
-                        'petal-sheet fixed inset-x-0 bottom-0 z-[60] flex max-h-[70vh] flex-col rounded-t-box border-t border-accent bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] outline-none data-[state=open]:animate-sheet-up',
-                        leaving
-                            ? 'data-[state=closed]:animate-none'
-                            : 'data-[state=closed]:animate-sheet-down',
-                    )}
+        <Sheet
+            open={open}
+            onOpenChange={setOpen}
+            title={label}
+            trigger={
+                <button
+                    type="button"
+                    role="combobox"
+                    aria-expanded={open}
+                    aria-label={label}
+                    disabled={disabled}
+                    data-state={open ? 'open' : 'closed'}
+                    className={cn(triggerClass, className)}
+                    {...aria}
                 >
-                    <div
-                        onPointerDown={down}
-                        onPointerMove={move}
-                        onPointerUp={up}
-                        onPointerCancel={up}
-                        className="flex touch-none flex-col items-center gap-2 px-[2ch] pt-2 pb-3"
-                    >
-                        <span aria-hidden className="h-1 w-10 rounded-full bg-line" />
-                        <Dialog.Title className="self-start font-bold text-accent">
-                            {label}
-                        </Dialog.Title>
-                    </div>
-                    <div role="listbox" aria-label={label} className="overflow-y-auto">
-                        {options.map((o) => {
-                            const on = o.value === value;
-                            return (
-                                <button
-                                    key={o.value}
-                                    type="button"
-                                    role="option"
-                                    aria-selected={on}
-                                    onClick={() => {
-                                        onValueChange(o.value);
-                                        setOpen(false);
-                                    }}
-                                    className={cn(
-                                        'flex min-h-12 w-full items-center gap-[1ch] px-[2ch] text-left outline-none active:bg-select focus-visible:bg-select',
-                                        on ? 'text-fg' : 'text-dim',
-                                    )}
-                                >
-                                    <span aria-hidden className="w-[2ch] text-center text-accent">
-                                        {on ? '●' : ''}
-                                    </span>
-                                    <span
-                                        className={cn(
-                                            'min-w-0 truncate',
-                                            o.content && 'petal-content',
-                                        )}
-                                    >
-                                        {o.label}
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                </Dialog.Content>
-            </Dialog.Portal>
-        </Dialog.Root>
+                    <TriggerBody text={current?.label ?? placeholder} content={current?.content} />
+                </button>
+            }
+        >
+            <div role="listbox" aria-label={label}>
+                {options.map((o) => {
+                    const on = o.value === value;
+                    return (
+                        <button
+                            key={o.value}
+                            type="button"
+                            role="option"
+                            aria-selected={on}
+                            onClick={() => {
+                                onValueChange(o.value);
+                                setOpen(false);
+                            }}
+                            className={cn(
+                                'flex min-h-12 w-full items-center gap-[1ch] px-[2ch] text-left outline-none active:bg-select focus-visible:bg-select',
+                                on ? 'text-fg' : 'text-dim',
+                            )}
+                        >
+                            <span aria-hidden className="w-[2ch] text-center text-accent">
+                                {on ? '●' : ''}
+                            </span>
+                            <span className={cn('min-w-0 truncate', o.content && 'petal-content')}>
+                                {o.label}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+        </Sheet>
     );
 }

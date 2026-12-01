@@ -24,6 +24,7 @@ export { PetalMark } from './PetalMark';
 export { Popover, PopoverContent, PopoverTrigger } from './Popover';
 export { Screen } from './Screen';
 export { Select, type SelectOption, type SelectProps } from './Select';
+export { Sheet, type SheetProps } from './Sheet';
 export { Spinner } from './Spinner';
 export { Tabs } from './Tabs';
 export { Tooltip, TooltipProvider } from './Tooltip';

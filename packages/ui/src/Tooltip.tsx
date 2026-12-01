@@ -2,7 +2,12 @@ import type { ReactNode } from 'react';
 import { Tooltip as RadixTooltip } from 'radix-ui';
 
 export function TooltipProvider({ children }: { children: ReactNode }) {
-    return <RadixTooltip.Provider delayDuration={300}>{children}</RadixTooltip.Provider>;
+    // Tooltips hold no controls; a hoverable tooltip lingers while the pointer crosses neighbouring buttons.
+    return (
+        <RadixTooltip.Provider delayDuration={300} disableHoverableContent>
+            {children}
+        </RadixTooltip.Provider>
+    );
 }
 
 export function Tooltip({

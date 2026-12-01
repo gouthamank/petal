@@ -18,6 +18,7 @@ import { ago, fileSize, plainText, QUICK_REACTIONS, time } from './format';
 import { decodeMentions } from '#app/lib/mentions';
 import { Content } from '#app/lib/rich';
 import { viewer, viewerScope } from '#app/lib/viewer';
+import { ReactionChip } from './ReactionChip';
 import { Markdown } from './Markdown';
 import { UserName } from '#app/features/profile/UserName';
 
@@ -157,26 +158,16 @@ export const MessageLine = memo(function MessageLine({
             })}
             {m.reactions.length > 0 && (
                 <div className="mt-1 flex flex-wrap gap-[1ch]">
-                    {m.reactions.map((r) => {
-                        const reacted = r.userIds.includes(meId);
-                        return (
-                            <button
-                                key={r.emoji}
-                                type="button"
-                                aria-pressed={reacted}
-                                disabled={!canReact}
-                                onClick={() => actions.react(m, r.emoji)}
-                                className={cn(
-                                    'animate-fade-in rounded-[4px] border px-[0.5ch] outline-none',
-                                    reacted
-                                        ? 'border-accent text-accent'
-                                        : 'border-line text-dim hover:text-fg',
-                                )}
-                            >
-                                {r.emoji} {r.userIds.length}
-                            </button>
-                        );
-                    })}
+                    {m.reactions.map((r) => (
+                        <ReactionChip
+                            key={r.emoji}
+                            reaction={r}
+                            meId={meId}
+                            disabled={!canReact}
+                            nameOf={label}
+                            onToggle={() => actions.react(m, r.emoji)}
+                        />
+                    ))}
                 </div>
             )}
             {m.thread && actions.thread && !m.deletedAt && (
@@ -225,7 +216,10 @@ export const MessageLine = memo(function MessageLine({
         <div
             className={cn(
                 'absolute top-0 right-[2ch] flex items-center gap-[0.5ch] bg-bg-2 px-[0.5ch]',
-                confirming ? 'flex' : 'hidden group-focus-within:flex group-hover:flex',
+                // An open menu takes focus and the pointer out of the row; the toolbar must stay as its anchor.
+                confirming
+                    ? 'flex'
+                    : 'hidden group-focus-within:flex group-hover:flex has-[[aria-expanded=true]]:flex',
             )}
         >
             {confirming ? (

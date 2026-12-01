@@ -1,3 +1,5 @@
+import { plural } from './format';
+
 export const chat = {
     dropFiles: 'Drop files to attach',
     notConnected: 'Not connected yet',
@@ -65,6 +67,12 @@ export const chat = {
         replyInThread: 'Reply in thread',
         react: 'React',
         reactWith: (emoji: string) => `React ${emoji}`,
+        reactedBy: (names: string, emoji: string) => `${names} reacted with ${emoji}`,
+        reactedWith: (emoji: string) => `Reacted with ${emoji}`,
+        reactedByYou: (emoji: string) => `You reacted with ${emoji}`,
+        reactionYou: 'you',
+        reactionYouRow: 'You',
+        reactionOthers: (count: number) => plural(count, { one: '# other', other: '# others' }),
         deleteHint: 'Delete (shift-click to skip confirm)',
         failed: { timeout: 'Not sent, the connection timed out' },
     },

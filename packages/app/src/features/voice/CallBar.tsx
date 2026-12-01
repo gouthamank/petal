@@ -12,7 +12,6 @@ import { MIC_BLOCKED } from '#app/voice/session';
 import { participants, voice } from '#app/voice/store';
 import { useServices } from '#app/lib/services';
 import { inspectorOpen, inspectorPopped, toggleInspector } from '#app/voice/ui';
-import { DevicesMenu } from './DevicesMenu';
 import { prefs } from '#app/lib/prefs';
 import { Content, rich } from '#app/lib/rich';
 import { callShortcuts, shortcutLabel, type CallAction } from './shortcuts';
@@ -227,7 +226,6 @@ export function CallBar() {
                 {canShare &&
                     toggle(!!v.local.screen, s.screen, 'screen', () => void toggleScreen())}
                 {!phone && toggle(inspecting, s.inspect, 'inspect', toggleInspector)}
-                <DevicesMenu />
                 <span className={cn(phone && 'col-span-full')}>
                     <Button variant="danger" onClick={() => void leaveVoice()}>
                         {s.leave}

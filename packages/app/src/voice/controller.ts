@@ -20,12 +20,24 @@ export function configureVoice(options: typeof sessionOptions) {
 }
 
 let lastMic = JSON.stringify(micSettings(prefs.get()));
+let { micId: lastMicId, cameraId: lastCameraId } = prefs.get();
+// Settings is the only place to pick devices, so a live call follows whatever is chosen there.
 prefs.subscribe(() => {
-    const mic = micSettings(prefs.get());
+    const p = prefs.get();
+    const mic = micSettings(p);
     const key = JSON.stringify(mic);
-    if (key === lastMic) return;
-    lastMic = key;
-    void session?.configureMic(mic).catch(() => {});
+    if (key !== lastMic) {
+        lastMic = key;
+        void session?.configureMic(mic).catch(() => {});
+    }
+    if (p.micId !== lastMicId) {
+        lastMicId = p.micId;
+        void switchMic(p.micId);
+    }
+    if (p.cameraId !== lastCameraId) {
+        lastCameraId = p.cameraId;
+        void switchCamera(p.cameraId);
+    }
 });
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));

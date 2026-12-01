@@ -48,11 +48,6 @@ export const voice = {
         voice: 'Voice',
     },
     devices: {
-        title: 'Devices',
-        microphone: 'Microphone',
-        camera: 'Camera',
-        speaker: 'Speaker',
-        noiseSuppression: 'Noise suppression',
         fallback: {
             audioinput: (n: number) => `Microphone ${n}`,
             videoinput: (n: number) => `Camera ${n}`,

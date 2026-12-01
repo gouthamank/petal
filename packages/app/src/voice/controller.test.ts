@@ -2,8 +2,10 @@ import { Device, FakeHandler } from 'mediasoup-client';
 import * as fakeParameters from 'mediasoup-client/fakeParameters';
 import { FakeSocket } from '#app/test/fakes';
 import type { PetalSocket } from '#app/lib/socket';
+import { updatePrefs } from '#app/lib/prefs';
 import {
     configureVoice,
+    currentSession,
     joinVoice,
     leaveVoice,
     restoreCall,
@@ -95,4 +97,13 @@ it('rejoins the call from before a reload, deafened as it was', async () => {
     expect(sessionStorage.getItem('petal.call')).toBeNull();
     await restoreCall(socket as unknown as PetalSocket);
     expect(joins(socket)).toBe(1);
+});
+
+it('follows a microphone picked in settings during a call', async () => {
+    const socket = setup();
+    await joinVoice(socket as unknown as PetalSocket, 'v1', 's1');
+    const switchMic = vi.spyOn(currentSession()!, 'switchMic').mockResolvedValue();
+    updatePrefs({ micId: 'mic-2' });
+    expect(switchMic).toHaveBeenCalledWith('mic-2');
+    updatePrefs({ micId: null });
 });

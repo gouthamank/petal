@@ -47,5 +47,10 @@ it('labels keys', () => {
         keyLabel('KeyV'),
         keyLabel('Digit4'),
         keyLabel('ShiftLeft'),
-    ]).toEqual(['`', 'v', '4', 'shift']);
+        keyLabel('BracketLeft'),
+        keyLabel('Slash'),
+        keyLabel('NumpadAdd'),
+        keyLabel('Space'),
+        keyLabel('F13'),
+    ]).toEqual(['`', 'V', '4', 'Shift', '[', '/', 'Num +', 'Space', 'F13']);
 });

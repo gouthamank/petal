@@ -30,7 +30,7 @@ function tracksByUser(): Map<string, MediaStreamTrack> {
     const v = voice.get();
     const out = new Map<string, MediaStreamTrack>();
     if (v.status !== 'connected') return out;
-    if (v.local.mic) for (const id of selves) out.set(id, v.local.mic);
+    if (v.local.mic && !v.pttIdle) for (const id of selves) out.set(id, v.local.mic);
     for (const [userId, media] of Object.entries(v.remotes)) {
         if (media.mic) out.set(userId, media.mic.track);
     }

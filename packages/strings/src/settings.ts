@@ -85,7 +85,7 @@ export const settings = {
         layouts: { tree: 'Tree', grouped: 'Avatars', boxed: 'Boxed', inline: 'Inline' },
     },
     voice: {
-        title: 'Voice & Video',
+        sections: { input: 'Input', output: 'Output', camera: 'Camera' },
         microphone: 'Microphone',
         camera: 'Camera',
         speaker: 'Speaker',
@@ -101,7 +101,6 @@ export const settings = {
         key: 'Key: {key}',
         devicesHint: 'Device names appear after you allow microphone access once.',
         test: {
-            title: 'Test devices',
             microphone: 'Test microphone',
             speaker: 'Play test sound',
             camera: 'Preview camera',

@@ -21,7 +21,7 @@ const track = (kind: 'audio' | 'video', id = `${kind}-1`) =>
         },
     }) as unknown as MediaStreamTrack;
 
-function setup(extra: { onTransportLost?: () => void } = {}) {
+function setup(extra: { onTransportLost?: () => void; pushToTalk?: boolean } = {}) {
     const socket = new FakeSocket();
     let produced = 0;
     socket.acks = {
@@ -109,6 +109,27 @@ it('mutes through the producer and the server, and drops remote media when a pro
 
     socket.fire('voice:producer:closed', { producerId: 'remote-mic' });
     expect(voice.get().remotes.olive).toBeUndefined();
+});
+
+it('holds the mic back for push to talk without telling anyone it is muted', async () => {
+    const { socket, session } = setup({ pushToTalk: true });
+    await session.join('v1', 's1');
+    const mic = session.producers.get('mic')!;
+    const states = () => socket.emitted.filter(([e]) => e === 'voice:state');
+    expect(mic.paused).toBe(true);
+    expect(voice.get()).toMatchObject({ muted: false, pttIdle: true });
+
+    await session.setPushToTalkIdle(false);
+    expect(mic.paused).toBe(false);
+    expect(socket.emitted.filter(([e]) => e === 'voice:producer:pause').at(-1)?.[1]).toMatchObject({
+        paused: false,
+    });
+    expect(states()).toEqual([]);
+
+    await session.setMuted(true);
+    await session.setPushToTalkIdle(false);
+    expect(mic.paused).toBe(true);
+    expect(states().at(-1)?.[1]).toEqual({ muted: true, deafened: false });
 });
 
 it('consumes producers announced later and cleans up on leave', async () => {

@@ -17,6 +17,8 @@ export interface VoiceState {
     error: string | null;
     since: number | null;
     muted: boolean;
+    // Push to talk with the key up: nothing is sent, but nobody is told you muted.
+    pttIdle: boolean;
     deafened: boolean;
     serverMuted: boolean;
     serverDeafened: boolean;
@@ -32,6 +34,7 @@ export const idleVoice: VoiceState = {
     error: null,
     since: null,
     muted: false,
+    pttIdle: false,
     deafened: false,
     serverMuted: false,
     serverDeafened: false,

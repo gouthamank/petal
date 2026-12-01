@@ -11,7 +11,7 @@ const moderation = strings.voice.moderation;
 
 let session: VoiceSession | null = null;
 let socketRef: PetalSocket | null = null;
-let sessionOptions: Omit<SessionOptions, 'mic' | 'micId' | 'cameraId'> = {};
+let sessionOptions: Omit<SessionOptions, 'mic' | 'pushToTalk' | 'micId' | 'cameraId'> = {};
 
 export const currentSession = () => session;
 
@@ -38,6 +38,7 @@ export async function joinVoice(socket: PetalSocket, channelId: string, serverId
     const s = new VoiceSession(socket, {
         ...sessionOptions,
         mic: micSettings(p),
+        pushToTalk: p.pushToTalk,
         micId: p.micId,
         cameraId: p.cameraId,
         onTransportLost: () => {
@@ -50,7 +51,6 @@ export async function joinVoice(socket: PetalSocket, channelId: string, serverId
     session = s;
     try {
         await s.join(channelId, serverId);
-        if (session === s && prefs.get().pushToTalk) await s.setMuted(true);
     } catch (err) {
         if (session === s) {
             await s.leave(false);
@@ -211,7 +211,6 @@ async function run(fn: () => Promise<void>, denied?: string) {
 export const toggleMute = () =>
     run(async () => {
         if (silenced()) return flashSilenced();
-        if (prefs.get().pushToTalk) return;
         await session?.setMuted(!voice.get().muted);
     });
 
@@ -219,15 +218,15 @@ let talking = false;
 
 export function pushToTalk(held: boolean) {
     if (held === talking || !session || voice.get().status !== 'connected') return;
-    if (held && (voice.get().deafened || silenced())) return;
+    if (held && (voice.get().muted || voice.get().deafened || silenced())) return;
     talking = held;
-    void run(async () => session?.setMuted(!held));
+    void run(async () => session?.setPushToTalkIdle(!held));
 }
 
 export const setPushToTalk = (on: boolean) =>
     run(async () => {
         talking = false;
-        if (session && voice.get().status === 'connected') await session.setMuted(on || silenced());
+        if (session && voice.get().status === 'connected') await session.setPushToTalkIdle(on);
     });
 
 export const toggleDeafen = () =>

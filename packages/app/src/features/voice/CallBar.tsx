@@ -138,12 +138,12 @@ export function CallBar() {
                 </span>
             )}
             <span className={cn('ml-auto flex flex-wrap items-center gap-x-[2ch]')}>
-                {ptt && !silenced ? (
+                {ptt && !silenced && !v.muted && !v.deafened && (
                     <span
                         aria-live="polite"
-                        className={cn('px-[1ch]', v.muted ? 'text-dim' : 'bg-ok/20 text-ok')}
+                        className={cn('px-[1ch]', v.pttIdle ? 'text-dim' : 'bg-ok/20 text-ok')}
                     >
-                        {v.muted ? (
+                        {v.pttIdle ? (
                             rich(s.holdToTalk, { key: <Content>{keyLabel(pttKey)}</Content> })
                         ) : (
                             <>
@@ -151,15 +151,14 @@ export function CallBar() {
                             </>
                         )}
                     </span>
-                ) : (
-                    toggle(
-                        v.muted,
-                        v.muted ? s.unmute : s.mute,
-                        'mute',
-                        () => void toggleMute(),
-                        true,
-                        silenced,
-                    )
+                )}
+                {toggle(
+                    v.muted,
+                    v.muted ? s.unmute : s.mute,
+                    'mute',
+                    () => void toggleMute(),
+                    true,
+                    silenced,
                 )}
                 {toggle(
                     v.deafened,

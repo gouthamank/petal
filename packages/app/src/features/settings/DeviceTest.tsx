@@ -32,16 +32,6 @@ const failure = (err: unknown, pane: PrivacyPane): Failure => {
     return { text: err instanceof Error ? err.message : String(err) };
 };
 
-export function DeviceTest() {
-    return (
-        <div className="flex flex-col gap-4">
-            <MicTest />
-            <SpeakerTest />
-            <CameraTest />
-        </div>
-    );
-}
-
 function Problem({ failure }: { failure: Failure }) {
     const { platform } = useServices();
     if (!failure) return null;
@@ -60,7 +50,7 @@ function Problem({ failure }: { failure: Failure }) {
     );
 }
 
-function MicTest() {
+export function MicTest() {
     const { micId, speakerId, noiseSuppression, gateAuto, gateThreshold } = prefs.use();
     const [on, setOn] = useState(false);
     const [phase, setPhase] = useState<ClipPhase | null>(null);
@@ -211,7 +201,7 @@ export function Sensitivity() {
     );
 }
 
-function SpeakerTest() {
+export function SpeakerTest() {
     const { speakerId } = prefs.use();
     const [playing, setPlaying] = useState(false);
 
@@ -254,7 +244,7 @@ function SpeakerTest() {
     );
 }
 
-function CameraTest() {
+export function CameraTest() {
     const { cameraId } = prefs.use();
     const [on, setOn] = useState(false);
     const [error, setError] = useState<Failure>(null);

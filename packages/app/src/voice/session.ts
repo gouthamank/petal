@@ -55,6 +55,7 @@ export interface SessionOptions {
     createDevice?: () => Promise<Device>;
     // Without it the raw mic is sent as is, which tests rely on.
     mic?: MicSettings;
+    pushToTalk?: boolean;
     micId?: string | null;
     cameraId?: string | null;
     // Called when ICE restart could not bring a transport back, so the caller can rejoin from scratch.
@@ -139,7 +140,13 @@ export class VoiceSession {
     }
 
     async join(channelId: string, serverId: string | null) {
-        patchVoice({ ...idleVoice, status: 'joining', channelId, serverId });
+        patchVoice({
+            ...idleVoice,
+            status: 'joining',
+            channelId,
+            serverId,
+            pttIdle: !!this.opts.pushToTalk,
+        });
         const ack = await this.request('voice:join', { channelId });
         this.iceServers = ack.iceServers;
         this.device = await (this.opts.createDevice ?? (() => Device.factory()))();
@@ -392,6 +399,22 @@ export class VoiceSession {
         this.producers.set('mic', producer);
         patchVoice((s) => ({ local: { ...s.local, mic: track } }));
         if (voice.get().muted) await this.setMuted(true);
+        else await this.syncMicPause();
+    }
+
+    async setPushToTalkIdle(idle: boolean) {
+        patchVoice({ pttIdle: idle });
+        await this.syncMicPause();
+    }
+
+    private async syncMicPause() {
+        const producer = this.producers.get('mic');
+        if (!producer) return;
+        const paused = voice.get().muted || voice.get().pttIdle;
+        if (producer.paused === paused) return;
+        if (paused) producer.pause();
+        else producer.resume();
+        await this.request('voice:producer:pause', { producerId: producer.id, paused });
     }
 
     async switchMic(deviceId: string | null) {
@@ -410,12 +433,9 @@ export class VoiceSession {
                 patchVoice({ muted: true });
                 throw err;
             });
-        } else if (producer) {
-            if (muted) producer.pause();
-            else producer.resume();
-            await this.request('voice:producer:pause', { producerId: producer.id, paused: muted });
         }
         patchVoice({ muted });
+        await this.syncMicPause();
         await this.request('voice:state', { muted, deafened: voice.get().deafened });
     }
 

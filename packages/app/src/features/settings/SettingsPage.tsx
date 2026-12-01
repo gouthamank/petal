@@ -35,7 +35,7 @@ import {
     Spinner,
 } from '@petal/ui';
 import { useMediaDevices } from '#app/features/voice/devices';
-import { DeviceTest, Sensitivity } from './DeviceTest';
+import { CameraTest, MicTest, Sensitivity, SpeakerTest } from './DeviceTest';
 import { keyLabel } from '#app/features/voice/usePushToTalk';
 import { setPushToTalk } from '#app/voice/controller';
 import type { UpdateCheck } from '#app/platform/types';
@@ -386,10 +386,12 @@ function DevicesBox() {
         list: Array<{ id: string; label: string }>,
         value: string | null,
         key: 'micId' | 'cameraId' | 'speakerId',
-    ) => (
-        <Field label={label}>
+        labelled = true,
+    ) => {
+        const select = (
             <Select
                 value={value ?? ''}
+                aria-label={labelled ? undefined : label}
                 onChange={(e) => updatePrefs({ [key]: e.target.value || null })}
             >
                 <option value="">{s.voice.systemDefault}</option>
@@ -399,14 +401,14 @@ function DevicesBox() {
                     </option>
                 ))}
             </Select>
-        </Field>
-    );
+        );
+        return labelled ? <Field label={label}>{select}</Field> : select;
+    };
     return (
         <>
-            <Section title={s.voice.title} className="flex flex-col gap-3">
+            <Section title={s.voice.sections.input} className="flex flex-col gap-3">
                 {picker(s.voice.microphone, mics, p.micId, 'micId')}
-                {picker(s.voice.camera, cameras, p.cameraId, 'cameraId')}
-                {speakers.length > 0 && picker(s.voice.speaker, speakers, p.speakerId, 'speakerId')}
+                <MicTest />
                 <Field label={s.voice.noiseSuppression}>
                     <Choice
                         label={s.voice.noiseSuppression}
@@ -424,8 +426,13 @@ function DevicesBox() {
                 <PushToTalk />
                 {!mics.length && <p className="text-dim">{s.voice.devicesHint}</p>}
             </Section>
-            <Section title={s.voice.test.title}>
-                <DeviceTest />
+            <Section title={s.voice.sections.output} className="flex flex-col gap-3">
+                {speakers.length > 0 && picker(s.voice.speaker, speakers, p.speakerId, 'speakerId')}
+                <SpeakerTest />
+            </Section>
+            <Section title={s.voice.sections.camera} className="flex flex-col gap-3">
+                {picker(s.voice.camera, cameras, p.cameraId, 'cameraId', false)}
+                <CameraTest />
             </Section>
         </>
     );

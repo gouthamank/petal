@@ -119,6 +119,14 @@ describe('on a phone', () => {
         await waitFor(() => expect(writeText).toHaveBeenCalledWith('tomatoes **soon**'));
     });
 
+    it('opens the message sheet from the hover button for a mouse at phone width', async () => {
+        const user = userEvent.setup();
+        setup([message('olive', 'Olive Hart', 'tomatoes soon')]);
+        await within(await screen.findByRole('log')).findByText('tomatoes soon');
+        await user.click(within(log()).getByRole('button', { name: s.message.actions }));
+        expect(await screen.findByRole('dialog', { name: /Olive Hart/ })).toBeInTheDocument();
+    });
+
     it('selects a message from its sheet and leaves links to the browser', async () => {
         const user = userEvent.setup();
         setup([message('olive', 'Olive Hart', 'seeds at https://example.com/seeds')]);

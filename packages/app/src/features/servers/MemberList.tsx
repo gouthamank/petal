@@ -163,7 +163,7 @@ export function MemberList() {
                         onClick={() => setInviting(true)}
                         className={cn(
                             phone
-                                ? 'mx-[2ch] mt-1 mb-3 flex min-h-[48px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-dashed border-line px-[1.5ch] text-accent outline-none focus-visible:border-accent'
+                                ? 'mx-[2ch] mt-1 mb-3 flex min-h-[48px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-dashed border-line px-[1.5ch] text-accent outline-none hover:bg-bg-2 focus-visible:border-accent'
                                 : cn(rowClass, 'mb-2 w-full'),
                         )}
                     >
@@ -198,7 +198,7 @@ export function MemberList() {
                                             type="button"
                                             onClick={() => setViewing(member)}
                                             className={cn(
-                                                'flex min-h-[52px] w-full animate-slide-in items-center gap-[1.5ch] px-[2ch] py-1 text-left outline-none active:bg-select focus-visible:bg-select',
+                                                'flex min-h-[52px] w-full animate-slide-in items-center gap-[1.5ch] px-[2ch] py-1 text-left outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select',
                                                 away.status === 'offline' && 'opacity-55',
                                             )}
                                         >

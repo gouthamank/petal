@@ -383,9 +383,9 @@ function PhoneCallBar({
     const toggleClass = (on: boolean, filled = false) =>
         on
             ? filled
-                ? 'border-accent bg-accent text-accent-ink'
-                : 'border-accent bg-bg text-accent'
-            : 'border-line bg-bg text-fg';
+                ? 'border-accent bg-accent text-accent-ink hover:brightness-110'
+                : 'border-accent bg-bg text-accent hover:bg-bg-2'
+            : 'border-line bg-bg text-fg hover:bg-bg-2';
 
     return (
         <div
@@ -439,7 +439,7 @@ function PhoneCallBar({
                         type="button"
                         onClick={onOpen}
                         aria-label={s.open(title)}
-                        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-[1ch] text-left outline-none focus-visible:bg-accent/15"
+                        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-[1ch] rounded-[6px] text-left outline-none hover:bg-accent/10 focus-visible:bg-accent/15"
                     >
                         <span aria-hidden data-call-origin className="text-ok">
                             {glyph}
@@ -485,7 +485,9 @@ function PhoneCallBar({
                     className={cn(
                         control,
                         size,
-                        silenced ? 'border-warn text-warn' : toggleClass(expanded ? v.muted : off),
+                        silenced
+                            ? 'border-warn text-warn hover:bg-bg-2'
+                            : toggleClass(expanded ? v.muted : off),
                     )}
                 >
                     <Icon
@@ -546,7 +548,7 @@ function PhoneCallBar({
                     type="button"
                     onClick={(e) => leave(e.currentTarget)}
                     aria-label={s.leave}
-                    className={cn(control, size, 'border-err bg-err text-bg')}
+                    className={cn(control, size, 'border-err bg-err text-bg hover:brightness-110')}
                 >
                     <Icon name="leave" className={expanded ? 'text-[22px]' : 'text-[18px]'} />
                 </button>

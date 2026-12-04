@@ -85,7 +85,7 @@ export function useStatusControls() {
                 <p className="text-[0.9em] text-dim">{s.dialogDescription}</p>
                 <button
                     type="submit"
-                    className="min-h-[48px] rounded-box bg-accent font-bold text-accent-ink outline-none focus-visible:ring-2 focus-visible:ring-fg"
+                    className="min-h-[48px] rounded-box bg-accent font-bold text-accent-ink outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-fg"
                 >
                     {strings.common.save}
                 </button>
@@ -123,7 +123,7 @@ export function StatusMenu({ compact = false }: { compact?: boolean }) {
             <button
                 type="button"
                 onClick={() => openSettings()}
-                className="relative -mr-[1ch] grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[4px] outline-none focus-visible:bg-select"
+                className="relative -mr-[1ch] grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[4px] outline-none hover:bg-bg-2 focus-visible:bg-select"
             >
                 <span aria-hidden className="contents">
                     <Avatar name={me.name} src={api.assetUrl(me.image)} size={28} />

@@ -14,6 +14,7 @@ export const home = {
         noServers: "You're not in any servers yet.",
         noDms: 'No conversations yet.',
         inVoice: '{count} in {channel}',
+        actionsFor: (name: string) => `Actions for ${name}`,
         mine: 'You: {text}',
         theirs: '{name}: {text}',
         attachment: 'Attachment',

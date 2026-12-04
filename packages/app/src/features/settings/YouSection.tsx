@@ -12,7 +12,7 @@ const s = strings.settings;
 const sm = strings.dms.statusMenu;
 
 const row =
-    'flex min-h-[48px] w-full items-center gap-[1.5ch] px-[1.5ch] text-left outline-none active:bg-select focus-visible:bg-select';
+    'flex min-h-[48px] w-full items-center gap-[1.5ch] px-[1.5ch] text-left outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select';
 
 // The top of settings on a phone: who you are and your status, before the sections.
 export function YouSection({ onProfile }: { onProfile(): void }) {
@@ -24,7 +24,7 @@ export function YouSection({ onProfile }: { onProfile(): void }) {
             <button
                 type="button"
                 onClick={onProfile}
-                className="flex w-full items-center gap-[1.5ch] px-[2ch] py-3 text-left outline-none active:bg-select focus-visible:bg-select"
+                className="flex w-full items-center gap-[1.5ch] px-[2ch] py-3 text-left outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select"
             >
                 <span className="relative shrink-0">
                     <Avatar

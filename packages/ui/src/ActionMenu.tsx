@@ -50,7 +50,7 @@ export function ActionSheet({
                                     a.onSelect();
                                 }}
                                 className={cn(
-                                    'flex min-h-[48px] items-center gap-[1.5ch] px-[2ch] text-left outline-none active:bg-select focus-visible:bg-select',
+                                    'flex min-h-[48px] items-center gap-[1.5ch] px-[2ch] text-left outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select',
                                     a.tone === 'danger' ? 'text-err' : 'text-fg',
                                 )}
                             >

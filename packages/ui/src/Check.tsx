@@ -26,7 +26,7 @@ export function Check({
                 'petal-check text-left outline-none hover:text-fg focus-visible:text-accent disabled:pointer-events-none disabled:opacity-50',
                 checked ? 'text-fg' : 'text-dim',
                 phone &&
-                    'flex min-h-[48px] w-full items-center gap-[1ch] rounded-box border border-line px-[1.5ch] py-2.5 active:bg-select',
+                    'flex min-h-[48px] w-full items-center gap-[1ch] rounded-box border border-line px-[1.5ch] py-2.5 hover:bg-bg-2 active:bg-select',
             )}
         >
             <span aria-hidden className={cn('tui-only text-accent', phone && 'shrink-0')}>

@@ -10,6 +10,7 @@ import {
     MenuGridItem,
     MenuTrigger,
     nameColor,
+    RowMore,
     Tooltip,
 } from '@petal/ui';
 import type { ChatMessage } from '#app/lib/messages';
@@ -226,6 +227,13 @@ export const MessageLine = memo(function MessageLine({
             <Content>{decodeMentions(m.content!.slice(4), label)}</Content>
         </span>
     );
+    const more = phone && live && !selecting && actions.sheet && (
+        <RowMore
+            label={t.actions}
+            onOpen={() => actions.sheet?.(m)}
+            className="absolute -top-3 right-[2ch] z-10 border border-line bg-bg px-[1ch] hover:bg-bg-2"
+        />
+    );
     const toolbar = live && !phone && (
         <div
             className={cn(
@@ -347,6 +355,7 @@ export const MessageLine = memo(function MessageLine({
                     )}
                 </div>
                 {toolbar}
+                {more}
             </div>
         );
     }
@@ -381,6 +390,7 @@ export const MessageLine = memo(function MessageLine({
                 </span>
             )}
             {toolbar}
+            {more}
         </div>
     );
 });

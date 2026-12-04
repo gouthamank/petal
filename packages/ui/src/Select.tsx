@@ -162,7 +162,7 @@ function SheetSelect<T extends string>({
                                 setOpen(false);
                             }}
                             className={cn(
-                                'flex min-h-[48px] w-full items-center gap-[1ch] px-[2ch] text-left outline-none active:bg-select focus-visible:bg-select',
+                                'flex min-h-[48px] w-full items-center gap-[1ch] px-[2ch] text-left outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select',
                                 on ? 'text-fg' : 'text-dim',
                             )}
                         >

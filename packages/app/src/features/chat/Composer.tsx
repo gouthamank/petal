@@ -350,7 +350,7 @@ export function Composer({
                             className={cn(
                                 'grid cursor-default grid-cols-[2ch_18ch_1fr] px-[1ch]',
                                 touch
-                                    ? 'min-h-[44px] items-center active:bg-select'
+                                    ? 'min-h-[44px] items-center hover:bg-bg-2 active:bg-select'
                                     : i === current && 'bg-select',
                             )}
                         >
@@ -391,7 +391,7 @@ export function Composer({
                             className={cn(
                                 'flex cursor-default gap-[1ch] px-[1ch]',
                                 touch
-                                    ? 'min-h-[44px] items-center gap-[1.5ch] active:bg-select'
+                                    ? 'min-h-[44px] items-center gap-[1.5ch] hover:bg-bg-2 active:bg-select'
                                     : i === currentMention && 'bg-select',
                                 touch && i === currentMention && 'bg-select',
                             )}
@@ -572,7 +572,7 @@ export function Composer({
                         // Keeps focus in the box, so the keyboard stays up for the next message.
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => void submit()}
-                        className="grid h-[44px] w-[44px] shrink-0 animate-fade-in place-items-center rounded-box bg-accent text-lg text-accent-ink outline-none focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-50"
+                        className="grid h-[44px] w-[44px] shrink-0 animate-fade-in place-items-center rounded-box bg-accent text-lg text-accent-ink hover:brightness-110 outline-none focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-50"
                     >
                         {editing ? <Icon name="check" large /> : <span aria-hidden>↑</span>}
                     </button>

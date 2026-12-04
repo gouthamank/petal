@@ -182,6 +182,9 @@
         .petal-reveal {
             opacity: 1 !important;
         }
+        .petal-hover-only {
+            display: none !important;
+        }
     }
     .petal-touch-only {
         display: none;

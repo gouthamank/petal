@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { dmTitle, type Dm } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
-import { ActionSheet, Avatar, Button, cn, Icon } from '@petal/ui';
+import { ActionSheet, Avatar, Button, cn, Icon, RowMore } from '@petal/ui';
 import { dmsQuery, isDmUnread } from '#app/lib/dms';
 import { friendsQuery } from '#app/lib/friends';
 import { openOverlay } from '#app/lib/overlays';
@@ -28,7 +28,7 @@ const s = strings.home.phone;
 const activity = strings.nav.activity;
 
 const rowClass =
-    'flex min-h-[56px] items-center gap-[1.5ch] px-[2ch] py-1.5 outline-none active:bg-select focus-visible:bg-select';
+    'group flex min-h-[56px] items-center gap-[1.5ch] px-[2ch] py-1.5 outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select';
 
 function Badge({ count, unread, label }: { count: number; unread: boolean; label?: string }) {
     if (count > 0) {
@@ -120,6 +120,10 @@ function ServersTab() {
                             )}
                         </span>
                         <Badge count={mentions} unread={unread} />
+                        <RowMore
+                            label={s.actionsFor(server.name)}
+                            onOpen={() => setSheetFor(server.id)}
+                        />
                         <Chevron />
                     </ServerLink>
                 </li>
@@ -316,7 +320,7 @@ export function RootList() {
                 <button
                     type="button"
                     onClick={() => openOverlay('palette')}
-                    className="mx-[2ch] mt-3 flex h-[44px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-line px-[1.5ch] text-left text-dim outline-none focus-visible:border-accent"
+                    className="mx-[2ch] mt-3 flex h-[44px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-line px-[1.5ch] text-left text-dim outline-none hover:border-dim focus-visible:border-accent"
                 >
                     <span aria-hidden className="text-accent">
                         ⌕
@@ -339,7 +343,9 @@ export function RootList() {
                             onClick={() => pick(t)}
                             className={cn(
                                 'flex flex-1 items-center justify-center gap-[1ch] outline-none focus-visible:text-accent',
-                                t === tab ? 'bg-select font-bold text-fg' : 'text-dim',
+                                t === tab
+                                    ? 'bg-select font-bold text-fg'
+                                    : 'text-dim hover:bg-bg-2 hover:text-fg',
                             )}
                         >
                             {s.tabs[t]}
@@ -372,7 +378,7 @@ export function RootList() {
                 type="button"
                 onClick={add[tab].run}
                 className={cn(
-                    'absolute right-[2ch] bottom-4 h-[48px] animate-rise rounded-box bg-accent px-[2ch] font-bold text-accent-ink shadow-lg transition-transform duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fg',
+                    'absolute right-[2ch] bottom-4 h-[48px] animate-rise rounded-box bg-accent px-[2ch] font-bold text-accent-ink shadow-lg hover:brightness-110 transition-transform duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fg',
                     // A toast rises from the same corner, so the button steps up out of its way.
                     toast && '-translate-y-16',
                 )}

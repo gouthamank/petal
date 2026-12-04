@@ -145,6 +145,7 @@ export function FriendsSection({ addButton = true }: { addButton?: boolean }) {
                 key={f.user.userId}
                 className={cn(
                     'flex min-h-[56px] items-center gap-[1.5ch] px-[2ch] py-1',
+                    open && 'hover:bg-bg-2',
                     f.status === 'friend' &&
                         presenceOf(online, f.user.userId).status === 'offline' &&
                         'opacity-55',
@@ -231,7 +232,10 @@ export function FriendsSection({ addButton = true }: { addButton?: boolean }) {
                                 <IconButton
                                     label={s.accept}
                                     onClick={run(() => actions.accept(f.user.userId))}
-                                    className={cn(square, 'bg-ok !text-bg')}
+                                    className={cn(
+                                        square,
+                                        'bg-ok !text-bg hover:!bg-ok hover:brightness-110',
+                                    )}
                                 >
                                     <Icon name="check" large />
                                 </IconButton>

@@ -144,7 +144,7 @@ export function MessageSheet({
                                         onClose();
                                     }}
                                     className={cn(
-                                        'grid h-[44px] w-[40px] place-items-center rounded-box text-xl outline-none active:bg-select focus-visible:bg-select',
+                                        'grid h-[44px] w-[40px] place-items-center rounded-box text-xl outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select',
                                         reacted.has(emoji) && 'bg-select',
                                     )}
                                 >

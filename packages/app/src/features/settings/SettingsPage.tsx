@@ -108,7 +108,7 @@ function SettingsBody({
                                     type="button"
                                     onClick={close}
                                     aria-label={s.close}
-                                    className="-ml-[1.5ch] grid h-[44px] w-[44px] place-items-center text-lg text-accent outline-none focus-visible:text-fg"
+                                    className="-ml-[1.5ch] grid h-[44px] w-[44px] place-items-center rounded-box text-lg text-accent outline-none hover:bg-bg-2 focus-visible:text-fg"
                                 >
                                     <span aria-hidden>‹</span>
                                 </button>
@@ -157,7 +157,7 @@ function SettingsBody({
                                     rowClass,
                                     'w-full',
                                     phone
-                                        ? 'min-h-[48px] gap-[1.5ch] px-[1.5ch] active:bg-select'
+                                        ? 'min-h-[48px] gap-[1.5ch] px-[1.5ch] hover:bg-bg-2 active:bg-select'
                                         : t === tab && activeRowClass,
                                 )}
                             >
@@ -189,7 +189,7 @@ function SettingsBody({
                                 type="button"
                                 onClick={() => setListing(true)}
                                 aria-label={s.back}
-                                className="-ml-[1.5ch] grid h-[44px] w-[44px] place-items-center text-lg text-accent outline-none focus-visible:text-fg"
+                                className="-ml-[1.5ch] grid h-[44px] w-[44px] place-items-center rounded-box text-lg text-accent outline-none hover:bg-bg-2 focus-visible:text-fg"
                             >
                                 <span aria-hidden>‹</span>
                             </button>

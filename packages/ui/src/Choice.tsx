@@ -45,7 +45,7 @@ export function Choice<T extends string>({
                             'petal-radio outline-none hover:text-fg focus-visible:text-accent disabled:pointer-events-none disabled:opacity-50',
                             on ? 'text-fg' : 'text-dim',
                             phone &&
-                                'flex min-h-[48px] items-center px-[1.5ch] text-left active:bg-select',
+                                'flex min-h-[48px] items-center px-[1.5ch] text-left hover:bg-bg-2 active:bg-select',
                         )}
                     >
                         {phone ? (

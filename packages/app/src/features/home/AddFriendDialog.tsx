@@ -76,7 +76,7 @@ export function AddFriendDialog({
                     <button
                         type="submit"
                         disabled={busy || !username.trim()}
-                        className="min-h-[48px] rounded-box bg-accent font-bold text-accent-ink outline-none focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-50"
+                        className="min-h-[48px] rounded-box bg-accent font-bold text-accent-ink outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-50"
                     >
                         {s.send}
                     </button>

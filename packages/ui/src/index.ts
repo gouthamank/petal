@@ -9,6 +9,7 @@ export { Dialog, DialogFooter, type DialogProps } from './Dialog';
 export { Field, type FieldProps } from './Field';
 export { Icon, type IconName } from './Icon';
 export { IconButton, type IconButtonProps } from './IconButton';
+export { RowMore } from './RowMore';
 export { Input, type InputProps } from './Input';
 export { CloseKey, Kbd } from './Kbd';
 export {

@@ -139,7 +139,7 @@ function RingingBanner({ call }: { call: IncomingCall }) {
                 type="button"
                 onClick={decline}
                 aria-label={s.decline}
-                className="grid h-[48px] w-[48px] shrink-0 place-items-center rounded-full bg-err text-bg outline-none focus-visible:ring-2 focus-visible:ring-fg"
+                className="grid h-[48px] w-[48px] shrink-0 place-items-center rounded-full bg-err text-bg outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-fg"
             >
                 <Icon name="leave" large />
             </button>
@@ -148,7 +148,7 @@ function RingingBanner({ call }: { call: IncomingCall }) {
                 onClick={accept}
                 aria-label={s.accept}
                 autoFocus
-                className="grid h-[48px] w-[48px] shrink-0 place-items-center rounded-full bg-ok text-bg outline-none focus-visible:ring-2 focus-visible:ring-fg"
+                className="grid h-[48px] w-[48px] shrink-0 place-items-center rounded-full bg-ok text-bg outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-fg"
             >
                 <Icon name="call" large />
             </button>

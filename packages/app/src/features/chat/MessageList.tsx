@@ -311,7 +311,7 @@ export function MessageList({
                         const el = scroller.current;
                         el?.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
                     }}
-                    className="absolute bottom-2 left-1/2 min-h-[32px] -translate-x-1/2 animate-rise rounded-full bg-accent px-[1.5ch] font-bold text-accent-ink shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-fg"
+                    className="absolute bottom-2 left-1/2 min-h-[32px] -translate-x-1/2 animate-rise rounded-full bg-accent px-[1.5ch] font-bold text-accent-ink shadow-lg hover:brightness-110 outline-none focus-visible:ring-2 focus-visible:ring-fg"
                 >
                     <span aria-hidden>↓ </span>
                     {s.jumpNew(unseen)}

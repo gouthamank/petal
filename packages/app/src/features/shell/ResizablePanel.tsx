@@ -118,7 +118,7 @@ export function ResizablePanel({
                             type="button"
                             onClick={onClose}
                             aria-label={strings.shell.panel.close(label)}
-                            className="-ml-[1.5ch] grid h-[44px] w-[44px] shrink-0 place-items-center text-lg text-accent outline-none focus-visible:bg-select"
+                            className="-ml-[1.5ch] grid h-[44px] w-[44px] shrink-0 place-items-center rounded-box text-lg text-accent outline-none hover:bg-bg-2 focus-visible:bg-select"
                         >
                             <span aria-hidden>‹</span>
                         </button>

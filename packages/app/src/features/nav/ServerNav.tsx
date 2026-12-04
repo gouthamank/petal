@@ -31,6 +31,7 @@ import {
     Icon,
     IconButton,
     nameColor,
+    RowMore,
     Sheet,
     type Action,
 } from '@petal/ui';
@@ -236,7 +237,7 @@ export function ServerNav() {
                         <button
                             type="button"
                             onClick={() => setReordering(false)}
-                            className="-mr-[1ch] min-h-[44px] px-[1ch] font-bold text-accent outline-none focus-visible:bg-select"
+                            className="-mr-[1ch] min-h-[44px] rounded-box px-[1ch] font-bold text-accent outline-none hover:bg-bg-2 focus-visible:bg-select"
                         >
                             {s.reorder.done}
                         </button>
@@ -259,7 +260,7 @@ export function ServerNav() {
                         <button
                             type="button"
                             onClick={menu.invite}
-                            className="mx-[2ch] mt-3 flex min-h-[48px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-dashed border-line px-[1.5ch] text-left text-accent outline-none focus-visible:border-accent"
+                            className="mx-[2ch] mt-3 flex min-h-[48px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-dashed border-line px-[1.5ch] text-left text-accent outline-none hover:bg-bg-2 focus-visible:border-accent"
                         >
                             <span aria-hidden>+</span>
                             {s.server.invite}
@@ -439,6 +440,9 @@ function ChannelRow({
                         ⚙
                     </span>
                 )}
+                {onLongPress && !handle && (
+                    <RowMore label={s.channel.actionsFor(channel.name)} onOpen={onLongPress} />
+                )}
             </Link>
             {handle && (
                 <button
@@ -504,7 +508,7 @@ function VoiceParticipant({
             {...press}
             className={cn(
                 'petal-voice-row group flex animate-slide-in items-center gap-[1ch] py-[calc(var(--row-pad)/2)] pr-[1ch] pl-[3ch] text-dim',
-                phone && 'select-none [-webkit-touch-callout:none] active:bg-select',
+                phone && 'select-none [-webkit-touch-callout:none] hover:bg-bg-2 active:bg-select',
             )}
         >
             <Avatar
@@ -549,6 +553,12 @@ function VoiceParticipant({
                     participant={p}
                     name={name ?? s.channel.someone}
                     className="petal-reveal opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                />
+            )}
+            {phone && person && !isMe && (
+                <RowMore
+                    label={strings.servers.members.actionsFor(person.name)}
+                    onOpen={() => setSheet(true)}
                 />
             )}
             {person && sheet && (

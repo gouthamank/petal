@@ -1,4 +1,5 @@
 import { expect, type Browser, type Page } from '@playwright/test';
+import { PROTOCOL, PROTOCOL_HEADER } from '@petal/protocol';
 import { strings } from '@petal/strings';
 
 const a = strings.auth;
@@ -31,7 +32,10 @@ export interface Person {
 }
 
 export async function signUp(browser: Browser, name: string): Promise<Person> {
-    const context = await browser.newContext();
+    // The test calls the API directly too, and the server refuses requests without a protocol.
+    const context = await browser.newContext({
+        extraHTTPHeaders: { [PROTOCOL_HEADER]: String(PROTOCOL) },
+    });
     const page = await context.newPage();
     const email = `${name.toLowerCase()}-${Date.now()}@e2e.test`;
     await page.goto('/sign-up');

@@ -9,7 +9,7 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
     const ada = await signUp(browser, 'Ada');
     const june = await signUp(browser, 'June');
 
-    await ada.page.getByRole('button', { name: nav.switcher.label(strings.nav.home) }).click();
+    await ada.page.getByRole('button', { name: new RegExp(nav.switcher.action) }).click();
     await ada.page.getByRole('menuitem', { name: nav.switcher.addServer }).click();
     await ada.page.getByText(servers.createServer.create).click();
     await ada.page.getByLabel(servers.createServer.name).fill('Garden');
@@ -160,7 +160,7 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
         await expect(ring).toBeVisible();
         await ring.getByRole('button', { name: dms.incoming.accept }).click();
         for (const p of [ada, june])
-            await expect(p.page.getByText(voice.call.direct)).toBeVisible();
+            await expect(p.page.getByText(voice.call.direct).first()).toBeVisible();
         await expect(june.page.getByRole('heading', { name: 'Ada' })).toBeVisible();
     });
 });

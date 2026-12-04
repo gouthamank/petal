@@ -8,6 +8,7 @@ export const sidePanel = createStore(
 );
 
 export const toggleSidePanel = () => sidePanel.set(!sidePanel.get());
+export const closeSidePanel = () => sidePanel.set(false);
 
 export type PanelId = 'nav' | 'members' | 'thread' | 'inspector';
 

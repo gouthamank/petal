@@ -315,7 +315,7 @@ export function Composer({
                             }}
                             className="-my-2 ml-auto h-[40px] w-[40px] shrink-0"
                         >
-                            ✕
+                            <Icon name="cross" large />
                         </IconButton>
                     ) : (
                         <span className="ml-auto shrink-0">{s.escCancel}</span>

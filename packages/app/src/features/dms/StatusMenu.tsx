@@ -10,6 +10,7 @@ import {
     Dialog,
     DialogFooter,
     Field,
+    Icon,
     Input,
     Menu,
     MenuContent,
@@ -201,7 +202,7 @@ export function StatusMenu({ compact = false }: { compact?: boolean }) {
                     </MenuItem>
                     {me.statusText && (
                         <MenuItem
-                            icon="×"
+                            icon={<Icon name="cross" />}
                             onSelect={() => void set({ status: me.status, text: null })}
                         >
                             {s.clearText}

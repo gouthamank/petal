@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import type { Channel } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { ActionMenu, cn, IconButton, Tooltip } from '@petal/ui';
+import { ActionMenu, IconButton, PaneHeader, Tooltip } from '@petal/ui';
 import { membersQuery } from '#app/lib/queries';
 import { channelBits } from '#app/lib/permissions';
 import { sidePanel } from '#app/lib/panels';
@@ -81,7 +81,6 @@ function ChannelView({ channel }: { channel: Channel }) {
         if (docked) inspectorOpen.set(false);
         sidePanel.set(true);
     };
-    const toggleMembers = () => (membersShown ? sidePanel.set(false) : openMembers());
     const menu = (
         <ActionMenu
             title={channelMenu.title}
@@ -99,12 +98,7 @@ function ChannelView({ channel }: { channel: Channel }) {
     return (
         <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
-                <header
-                    className={cn(
-                        'flex shrink-0 gap-[1ch] overflow-hidden border-b border-line px-[2ch] whitespace-nowrap',
-                        phone ? 'min-h-[52px] items-center' : 'items-baseline py-1.5',
-                    )}
-                >
+                <PaneHeader as="header">
                     <PhoneBack
                         to={server.name}
                         onBack={() =>
@@ -166,24 +160,22 @@ function ChannelView({ channel }: { channel: Channel }) {
                             )}
                         </>
                     )}
-                    <div className="ml-auto shrink-0 self-center">
-                        {phone ? (
-                            menu
-                        ) : (
-                            <Tooltip content={membersShown ? s.hideMembers : s.showMembers}>
-                                <IconButton
-                                    label={`${s.members}${members ? `: ${members.length}` : ''}`}
-                                    aria-pressed={membersShown}
-                                    onClick={toggleMembers}
-                                    className={cn(membersShown && 'text-fg')}
-                                >
-                                    {s.members}
-                                    {members ? `: ${members.length}` : ''}
-                                </IconButton>
-                            </Tooltip>
-                        )}
+                    <div className="ml-auto shrink-0">
+                        {phone
+                            ? menu
+                            : !membersShown && (
+                                  <Tooltip content={s.showMembers}>
+                                      <IconButton
+                                          label={`${s.members}${members ? `: ${members.length}` : ''}`}
+                                          onClick={openMembers}
+                                      >
+                                          {s.members}
+                                          {members ? `: ${members.length}` : ''}
+                                      </IconButton>
+                                  </Tooltip>
+                              )}
                     </div>
-                </header>
+                </PaneHeader>
                 {topicFor === channel.id && channel.topic && (
                     <p className="petal-content shrink-0 animate-fade-in border-b border-line px-[2ch] py-1.5 break-words whitespace-pre-wrap text-dim">
                         {channel.topic}

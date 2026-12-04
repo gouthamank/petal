@@ -7,12 +7,14 @@ import {
     ActionMenu,
     ActionSheet,
     Avatar,
+    CloseKey,
     cn,
     Icon,
     IconButton,
     nameColor,
     type Action,
 } from '@petal/ui';
+import { useEscape } from '#app/features/shell/useEscape';
 import { presence, presenceOf } from '#app/lib/presence';
 import { errorMessage } from '#app/lib/errors';
 import { memberRoles, rolesHighestFirst } from '#app/lib/permissions';
@@ -22,9 +24,8 @@ import { flash } from '#app/lib/status';
 import { openDm } from '#app/features/dms/openDm';
 import { PresenceGlyph } from '#app/features/dms/PresenceGlyph';
 import { useMe } from '#app/features/shell/useMe';
-import { toggleSidePanel } from '#app/lib/panels';
+import { closeSidePanel, toggleSidePanel } from '#app/lib/panels';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
-import { rowClass } from '#app/features/nav/NavPane';
 import { InviteDialog } from './dialogs/InviteDialog';
 import { MemberRolesDialog } from './dialogs/MemberRolesDialog';
 import { usePermissions } from './useServer';
@@ -45,6 +46,7 @@ export function MemberList() {
     const { detail } = perms;
     const { server } = detail;
     const me = useMe();
+    useEscape(closeSidePanel);
     const { data: members = [] } = useQuery(membersQuery(api, server.id));
     const [assigning, setAssigning] = useState<Member | null>(null);
     const [inviting, setInviting] = useState(false);
@@ -139,6 +141,11 @@ export function MemberList() {
             (c) => c.type === 'voice' && calls[c.id]?.some((p) => p.userId === userId),
         );
 
+    const canInvite = perms.can('createInvites');
+    const shown = groups
+        .map((g) => ({ ...g, list: g.list.sort(byPresence) }))
+        .filter((g) => g.list.length > 0);
+
     return (
         <PeopleProvider people={members}>
             <ResizablePanel
@@ -155,17 +162,39 @@ export function MemberList() {
                     </>
                 }
                 className="petal-sidebar border-l border-line"
+                headerClassName="!px-[1ch]"
+                header={
+                    <>
+                        <span className="min-w-0 flex-1 truncate font-bold">
+                            {s.title} <span className="font-normal text-dim">{members.length}</span>
+                        </span>
+                        {canInvite && (
+                            <button
+                                type="button"
+                                onClick={() => setInviting(true)}
+                                aria-label={s.invite}
+                                className="shrink-0 rounded-[3px] px-[0.5ch] text-accent outline-none hover:bg-bg-2 focus-visible:bg-select"
+                            >
+                                <span aria-hidden>+ </span>
+                                {s.inviteShort}
+                            </button>
+                        )}
+                        <IconButton
+                            label={strings.shell.panel.close(s.title)}
+                            onClick={closeSidePanel}
+                            className="-mr-[0.5ch]"
+                        >
+                            <CloseKey>{strings.common.keys.esc}</CloseKey>
+                        </IconButton>
+                    </>
+                }
                 bodyClassName="petal-sidebar-body overflow-y-auto py-2"
             >
-                {perms.can('createInvites') && (
+                {phone && canInvite && (
                     <button
                         type="button"
                         onClick={() => setInviting(true)}
-                        className={cn(
-                            phone
-                                ? 'mx-[2ch] mt-1 mb-3 flex min-h-[48px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-dashed border-line px-[1.5ch] text-accent outline-none hover:bg-bg-2 focus-visible:border-accent'
-                                : cn(rowClass, 'mb-2 w-full'),
-                        )}
+                        className="mx-[2ch] mt-1 mb-3 flex min-h-[48px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-dashed border-line px-[1.5ch] text-accent outline-none hover:bg-bg-2 focus-visible:border-accent"
                     >
                         <span aria-hidden className="w-[1ch] text-accent">
                             +
@@ -173,20 +202,21 @@ export function MemberList() {
                         {s.invite}
                     </button>
                 )}
-                {groups.map((group) => {
-                    const list = group.list.sort(byPresence);
-                    if (!list.length) return null;
+                {shown.map((group) => {
+                    const list = group.list;
                     return (
                         <section key={group.key} className="mb-3">
-                            <h2
-                                className={cn(
-                                    'petal-section-head text-dim',
-                                    phone ? 'mb-1 px-[2ch]' : 'px-[1ch]',
-                                )}
-                            >
-                                <span className="tui-only">── </span>
-                                {group.title} {list.length}
-                            </h2>
+                            {(phone || shown.length > 1) && (
+                                <h2
+                                    className={cn(
+                                        'petal-section-head text-dim',
+                                        phone ? 'mb-1 px-[2ch]' : 'px-[1ch]',
+                                    )}
+                                >
+                                    <span className="tui-only">── </span>
+                                    {group.title} {list.length}
+                                </h2>
+                            )}
                             {list.map((member) => {
                                 const isMe = member.userId === me.id;
                                 const away = presenceOf(online, member.userId);

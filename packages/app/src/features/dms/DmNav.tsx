@@ -89,7 +89,7 @@ export function DmNav() {
                             onClick={() => void close(dm.id)}
                             className="absolute right-[1ch] petal-reveal opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                         >
-                            ×
+                            <Icon name="cross" />
                         </IconButton>
                     </div>
                 );

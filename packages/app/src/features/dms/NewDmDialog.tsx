@@ -3,7 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { GROUP_DM_MAX } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { Avatar, Button, Check, Dialog, DialogFooter, Field, Input, Spinner } from '@petal/ui';
+import {
+    Avatar,
+    Button,
+    Check,
+    Dialog,
+    DialogFooter,
+    Field,
+    Icon,
+    Input,
+    Spinner,
+} from '@petal/ui';
 import { PageHeader, PhoneScreen } from '#app/features/servers/dialogs/phone';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { contactsQuery } from '#app/lib/dms';
@@ -102,7 +112,7 @@ export function NewDmDialog({
                                     aria-label={s.remove(nameOf(id))}
                                     className="petal-content min-h-[32px] rounded-full border border-accent px-[1.5ch] text-accent outline-none focus-visible:bg-select"
                                 >
-                                    {nameOf(id)} <span aria-hidden>×</span>
+                                    {nameOf(id)} <Icon name="cross" />
                                 </button>
                             ))}
                         </div>

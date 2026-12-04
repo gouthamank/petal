@@ -8,7 +8,7 @@ import {
     type ReactNode,
 } from 'react';
 import { strings } from '@petal/strings';
-import { cn } from '@petal/ui';
+import { cn, PaneHeader } from '@petal/ui';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { panelWidths, setPanelWidth, type PanelId } from '#app/lib/panels';
 
@@ -31,6 +31,9 @@ export interface ResizablePanelProps {
     // Phones: the header's title (defaults to the label) and a line of context under it.
     title?: ReactNode;
     subtitle?: ReactNode;
+    // Desktop: the row above the body; phones build theirs from title and subtitle.
+    header?: ReactNode;
+    headerClassName?: string;
     children: ReactNode;
 }
 
@@ -47,6 +50,8 @@ export function ResizablePanel({
     onClose,
     title,
     subtitle,
+    header,
+    headerClassName,
     children,
 }: ResizablePanelProps) {
     const phone = useMediaQuery(PHONE);
@@ -113,7 +118,7 @@ export function ResizablePanel({
                 )}
             >
                 {onClose && (
-                    <div className="flex min-h-[52px] shrink-0 items-center gap-[1ch] border-b border-line px-[2ch]">
+                    <PaneHeader>
                         <button
                             type="button"
                             onClick={onClose}
@@ -130,7 +135,7 @@ export function ResizablePanel({
                                 </span>
                             )}
                         </span>
-                    </div>
+                    </PaneHeader>
                 )}
                 <div className={cn('min-h-0 flex-1', bodyClassName)}>{children}</div>
             </Tag>
@@ -144,6 +149,7 @@ export function ResizablePanel({
             style={style}
             className={cn('relative flex shrink-0 flex-col', className)}
         >
+            {header && <PaneHeader className={headerClassName}>{header}</PaneHeader>}
             <div className={cn('min-h-0 flex-1', bodyClassName)}>{children}</div>
             <div
                 role="separator"

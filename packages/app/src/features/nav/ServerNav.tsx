@@ -23,7 +23,6 @@ import { useMe } from '#app/features/shell/useMe';
 import { sidePanel } from '#app/lib/panels';
 import { SectionHead } from './NavPane';
 import { ChannelRow } from './ChannelRow';
-import { ServerSwitcher } from './ServerSwitcher';
 import { useChannelDrag } from './useChannelDrag';
 import { VoiceParticipant } from './VoiceParticipant';
 
@@ -199,9 +198,7 @@ export function ServerNav() {
                         </button>
                     )}
                 </>
-            ) : (
-                <ServerSwitcher aside={serverMenu} />
-            )}
+            ) : null}
             {section('text')}
             {section('voice')}
 

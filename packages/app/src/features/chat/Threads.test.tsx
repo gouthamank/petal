@@ -126,3 +126,18 @@ it('routes live thread replies to the thread and updates the summary', async () 
     ).toBeInTheDocument();
     expect(within(log).queryByText('peppers')).not.toBeInTheDocument();
 });
+
+it('closes the thread on Esc once the reply box has let go of it', async () => {
+    const router = setup();
+    const log = await screen.findByRole('log', { name: s.list.label('general') });
+    const user = userEvent.setup();
+    await user.click(within(log).getByRole('button', { name: new RegExp(plural(1, s.replies)) }));
+    const panel = await screen.findByRole('complementary', { name: s.thread.label });
+    const box = within(panel).getByRole('textbox', { name: s.composer.replyInThread });
+    await user.click(box);
+    await user.keyboard('{Escape}');
+    expect(box).not.toHaveFocus();
+    expect(router.state.location.search).toEqual({ thread: root.id });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+});

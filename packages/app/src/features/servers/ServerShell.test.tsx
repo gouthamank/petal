@@ -164,22 +164,26 @@ it('shows the active server in the switcher and switches from its menu', async (
     ).toBeInTheDocument();
 });
 
-it('toggles the member list from the header and shows the count', async () => {
+it('closes the member list from its own header and reopens it from the channel header', async () => {
     setup();
     await screen.findByRole('heading', { name: 'general' });
-    const toggle = await screen.findByRole('button', {
-        name: new RegExp(strings.servers.channel.members),
+    const pane = await screen.findByRole('complementary', {
+        name: strings.servers.members.title,
     });
-    await waitFor(() => expect(toggle).toHaveTextContent(`${strings.servers.channel.members}: 4`));
-    expect(
-        screen.getByRole('complementary', { name: strings.servers.members.title }),
-    ).toBeInTheDocument();
-    await userEvent.setup().click(toggle);
+    await waitFor(() => expect(pane).toHaveTextContent(`${strings.servers.members.title} 4`));
+    const open = new RegExp(strings.servers.channel.members);
+    expect(screen.queryByRole('button', { name: open })).not.toBeInTheDocument();
+    await userEvent.click(
+        within(pane).getByRole('button', {
+            name: strings.shell.panel.close(strings.servers.members.title),
+        }),
+    );
     expect(
         screen.queryByRole('complementary', { name: strings.servers.members.title }),
     ).not.toBeInTheDocument();
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.setup().click(toggle);
+    const toggle = screen.getByRole('button', { name: open });
+    expect(toggle).toHaveTextContent(`${strings.servers.channel.members}: 4`);
+    await userEvent.click(toggle);
     expect(
         screen.getByRole('complementary', { name: strings.servers.members.title }),
     ).toBeInTheDocument();
@@ -673,4 +677,15 @@ describe('keyboard', () => {
         await userEvent.setup().keyboard('j');
         await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
     });
+});
+
+it('closes the member list on Esc', async () => {
+    setup();
+    await screen.findByRole('complementary', { name: strings.servers.members.title });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+        expect(
+            screen.queryByRole('complementary', { name: strings.servers.members.title }),
+        ).not.toBeInTheDocument(),
+    );
 });

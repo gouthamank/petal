@@ -112,7 +112,7 @@ export function YouSection({ onProfile }: { onProfile(): void }) {
                         className={row}
                     >
                         <span aria-hidden className="w-[2ch] text-center text-dim">
-                            ×
+                            <Icon name="cross" />
                         </span>
                         <span className="flex-1">{sm.clearText}</span>
                     </button>

@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import type { MediaSource, TransportStats } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { CloseKey, cn, Icon, IconButton, nameColor } from '@petal/ui';
+import { CloseKey, cn, Icon, IconButton, nameColor, PaneHeader } from '@petal/ui';
+import { useEscape } from '#app/features/shell/useEscape';
 import { currentSession, voiceSocket } from '#app/voice/controller';
 import {
     formatKbps,
@@ -86,15 +87,20 @@ function Stream({ stream, who }: { stream: StreamStats; who?: string }) {
     );
 }
 
+const closeDocked = () => inspectorOpen.set(false);
+const closePopped = () => inspectorPopped.set(false);
+
 export function Inspector({ popped = false }: { popped?: boolean }) {
     useSampler();
+    const close = popped ? closePopped : closeDocked;
+    useEscape(close);
     const snap = inspector.use();
     const log = signalingLog.use();
     const { name } = useCallInfo();
 
     const body = (
         <>
-            <div className="flex items-center gap-[2ch] border-b border-line px-[1ch] py-1">
+            <PaneHeader className="gap-[2ch]">
                 <span className="mr-auto">
                     <span className="text-accent" aria-hidden>
                         ⌁
@@ -110,13 +116,10 @@ export function Inspector({ popped = false }: { popped?: boolean }) {
                         {s.popOut}
                     </IconButton>
                 )}
-                <IconButton
-                    label={s.closeLabel}
-                    onClick={() => (popped ? inspectorPopped.set(false) : inspectorOpen.set(false))}
-                >
+                <IconButton label={s.closeLabel} onClick={close}>
                     <CloseKey>{strings.common.keys.esc}</CloseKey>
                 </IconButton>
-            </div>
+            </PaneHeader>
             <div className="min-h-0 flex-1 overflow-y-auto py-2">
                 {!snap ? (
                     <p className="px-[1ch] text-dim">{s.empty}</p>

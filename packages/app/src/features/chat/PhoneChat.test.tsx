@@ -323,12 +323,11 @@ it('opens members over an open thread on desktop', async () => {
     });
     expect(await screen.findByRole('complementary', { name: s.thread.label })).toBeInTheDocument();
     const toggle = screen.getByRole('button', { name: /Members/ });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(toggle);
     expect(
         await screen.findByRole('complementary', { name: strings.servers.members.title }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('complementary', { name: s.thread.label })).toBeNull();
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).not.toBeInTheDocument();
 });

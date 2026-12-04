@@ -140,7 +140,7 @@ export function UploadChips({
                         onClick={() => onRemove(u)}
                         className="hover:text-fg"
                     >
-                        ×
+                        <Icon name="cross" />
                     </button>
                 </span>
             ))}

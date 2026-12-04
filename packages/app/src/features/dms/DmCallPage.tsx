@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
-import { Avatar, cn, Icon, IconButton, Tooltip } from '@petal/ui';
+import { Avatar, cn, Icon, IconButton, PaneHeader, Tooltip } from '@petal/ui';
 import { dmsQuery } from '#app/lib/dms';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { useServices } from '#app/lib/services';
@@ -42,12 +42,7 @@ export function DmCallPage() {
         <PeopleProvider people={dm.participants}>
             <main className="flex min-h-0 flex-1">
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <header
-                        className={cn(
-                            'flex shrink-0 items-center gap-[1ch] overflow-hidden border-b border-line px-[2ch] whitespace-nowrap',
-                            phone ? 'min-h-[52px]' : 'py-1.5',
-                        )}
-                    >
+                    <PaneHeader as="header">
                         <PhoneBack to={target.name} onBack={openChat} />
                         {phone && other && (
                             <span className="relative shrink-0">
@@ -100,7 +95,7 @@ export function DmCallPage() {
                                 <Icon name="message" large />
                             </IconButton>
                         </Tooltip>
-                    </header>
+                    </PaneHeader>
                     <div className="flex min-h-0 flex-1 animate-view-in flex-col">
                         <VoiceStage target={target} />
                     </div>

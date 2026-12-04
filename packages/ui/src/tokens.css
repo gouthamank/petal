@@ -22,6 +22,7 @@
     --petal-blue: #2f5fbf;
     --petal-cyan: #157087;
     --petal-magenta: #8649bd;
+    --pane-head: 44px;
     color-scheme: light;
 }
 
@@ -397,6 +398,9 @@ html[data-skin='modern'] {
 
 /* Unlayered so it beats the buttons' own utilities: on phones a dialog's actions stack full width, the main one on top. */
 @media (max-width: 640px) {
+    :root {
+        --pane-head: 52px;
+    }
     .petal-dialog-footer {
         flex-direction: column-reverse;
         gap: 10px;
@@ -607,6 +611,15 @@ html[data-skin='luna'] {
     .petal-sidebar {
         background: var(--xp-sidebar);
         border-color: var(--xp-sidebar-border);
+    }
+    .petal-sidebar > .petal-pane-head {
+        --petal-fg: #fff;
+        --petal-dim: #dbe6f7;
+        --petal-accent: #fff;
+        --petal-bg-2: rgb(255 255 255 / 0.15);
+        border-color: var(--xp-sidebar-border);
+        color: var(--petal-fg);
+        text-shadow: 1px 1px var(--xp-title-shadow);
     }
     .petal-sidebar-body {
         --petal-fg: var(--xp-panel-fg);

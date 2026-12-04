@@ -1,12 +1,14 @@
 import { Suspense, type ReactNode } from 'react';
 import { useParams } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
+import { ActionMenu, IconButton } from '@petal/ui';
 import { DmNav } from '#app/features/dms/DmNav';
 import { Pending } from '#app/features/shell/Pending';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { usePortal } from '#app/features/shell/usePortal';
 import { ServerNav } from './ServerNav';
 import { ServerSwitcher } from './ServerSwitcher';
+import { reorderingServer, useServerMenu } from './useServerMenu';
 
 export const rowClass =
     'petal-row group flex items-center gap-[1ch] px-[1ch] py-[var(--row-pad)] whitespace-nowrap text-dim outline-none hover:bg-bg-2 hover:text-fg focus-visible:bg-select';
@@ -24,22 +26,31 @@ export function SectionHead({ children, aside }: { children: ReactNode; aside?: 
     );
 }
 
+function ServerHeader({ serverId }: { serverId: string }) {
+    const menu = useServerMenu({ onReorder: () => reorderingServer.set(serverId) });
+    return (
+        <>
+            <ServerSwitcher
+                aside={
+                    <ActionMenu
+                        title={menu.title}
+                        groups={menu.groups}
+                        trigger={<IconButton label={strings.nav.server.menu}>⋯</IconButton>}
+                    />
+                }
+            />
+            {menu.dialogs}
+        </>
+    );
+}
+
 export function NavPane() {
     const { serverId } = useParams({ strict: false });
     const section = usePortal();
     const body = (
         <Suspense fallback={<Pending variant="nav" />}>
             <div key={section.startsWith('server:') ? section : 'home'} className="animate-nav-in">
-                {serverId ? (
-                    <Suspense fallback={<ServerSwitcher />}>
-                        <ServerNav />
-                    </Suspense>
-                ) : (
-                    <>
-                        <ServerSwitcher />
-                        <DmNav />
-                    </>
-                )}
+                {serverId ? <ServerNav /> : <DmNav />}
             </div>
         </Suspense>
     );
@@ -54,6 +65,18 @@ export function NavPane() {
             min={200}
             max={480}
             className="petal-sidebar border-r border-line"
+            header={
+                <Suspense fallback={null}>
+                    {serverId ? (
+                        <Suspense fallback={<ServerSwitcher />}>
+                            <ServerHeader serverId={serverId} />
+                        </Suspense>
+                    ) : (
+                        <ServerSwitcher />
+                    )}
+                </Suspense>
+            }
+            headerClassName="!px-0"
             bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
             {body}

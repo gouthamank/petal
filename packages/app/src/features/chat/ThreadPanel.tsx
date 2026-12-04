@@ -5,12 +5,12 @@ import { threadQuery } from '#app/lib/messages';
 import { useServices } from '#app/lib/services';
 import type { ChatTarget } from '#app/lib/target';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
+import { useEscape } from '#app/features/shell/useEscape';
 import { Composer } from './Composer';
 import { ImageViewer } from './ImageViewer';
 import { MessageList } from './MessageList';
 import { useConversation } from './useConversation';
 import { PeopleProvider } from '#app/features/profile/UserName';
-import { PHONE, useMediaQuery } from '#app/lib/media';
 import { Content } from '#app/lib/rich';
 import { targetLabel } from '#app/lib/target';
 
@@ -28,8 +28,8 @@ export function ThreadPanel({
     const { api } = useServices();
     const chat = useConversation(target, rootId);
     const { data } = useQuery(threadQuery(api, rootId));
-    const phone = useMediaQuery(PHONE);
     const replies = data?.root?.thread && plural(data.root.thread.replyCount, s.replies);
+    useEscape(onClose);
 
     return (
         <ResizablePanel
@@ -41,6 +41,17 @@ export function ThreadPanel({
             max={900}
             className="border-l border-line"
             bodyClassName="flex flex-col"
+            header={
+                <>
+                    <span className="min-w-0 flex-1 truncate">
+                        <span className="text-accent">↳</span> {s.thread.title}
+                        {replies && <span className="text-dim"> · {replies}</span>}
+                    </span>
+                    <IconButton label={s.thread.close} onClick={onClose} className="-mr-[1ch]">
+                        <CloseKey>{s.thread.closeKey}</CloseKey>
+                    </IconButton>
+                </>
+            }
             onClose={onClose}
             title={
                 <>
@@ -54,22 +65,6 @@ export function ThreadPanel({
                 </>
             }
         >
-            {!phone && (
-                <div className="flex items-center justify-between border-b border-line px-[1ch] py-1.5">
-                    <span>
-                        <span className="text-accent">↳</span> {s.thread.title}
-                        {data?.root?.thread && (
-                            <span className="text-dim">
-                                {' '}
-                                · {plural(data.root.thread.replyCount, s.replies)}
-                            </span>
-                        )}
-                    </span>
-                    <IconButton label={s.thread.close} onClick={onClose}>
-                        <CloseKey>{s.thread.closeKey}</CloseKey>
-                    </IconButton>
-                </div>
-            )}
             <PeopleProvider people={target.members}>
                 <MessageList
                     key={`list-${rootId}`}

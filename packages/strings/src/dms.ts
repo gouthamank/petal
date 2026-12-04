@@ -42,7 +42,6 @@ export const dms = {
         people: 'People',
         peopleHeading: (count: number) => `People ${count}`,
         showPeople: 'Show people',
-        hidePeople: 'Hide people',
         togglePeople: 'Toggle people',
         callInProgress: 'Call in progress',
         someone: 'Someone',

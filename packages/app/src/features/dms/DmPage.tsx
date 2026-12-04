@@ -3,9 +3,20 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { dmTitle, type Dm } from '@petal/protocol';
 import { list, strings } from '@petal/strings';
-import { Avatar, Button, cn, Icon, IconButton, nameColor, Tooltip } from '@petal/ui';
+import {
+    Avatar,
+    Button,
+    CloseKey,
+    cn,
+    Icon,
+    IconButton,
+    nameColor,
+    PaneHeader,
+    Tooltip,
+} from '@petal/ui';
+import { useEscape } from '#app/features/shell/useEscape';
 import { dmsQuery } from '#app/lib/dms';
-import { sidePanel, toggleSidePanel } from '#app/lib/panels';
+import { closeSidePanel, sidePanel, toggleSidePanel } from '#app/lib/panels';
 import { useRealtime } from '#app/lib/realtime';
 import { Content } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
@@ -37,7 +48,9 @@ function CustomStatus({ userId, fallback }: { userId: string; fallback?: string 
 
 function People({ dm }: { dm: Dm }) {
     const { api } = useServices();
+    const phone = useMediaQuery(PHONE);
     const me = useMe();
+    useEscape(closeSidePanel);
     return (
         <ResizablePanel
             id="members"
@@ -48,12 +61,30 @@ function People({ dm }: { dm: Dm }) {
             max={420}
             onClose={toggleSidePanel}
             className="petal-sidebar border-l border-line"
+            headerClassName="!px-[1ch]"
+            header={
+                <>
+                    <span className="min-w-0 flex-1 truncate font-bold">
+                        {s.people}{' '}
+                        <span className="font-normal text-dim">{dm.participants.length}</span>
+                    </span>
+                    <IconButton
+                        label={strings.shell.panel.close(s.people)}
+                        onClick={closeSidePanel}
+                        className="-mr-[0.5ch]"
+                    >
+                        <CloseKey>{strings.common.keys.esc}</CloseKey>
+                    </IconButton>
+                </>
+            }
             bodyClassName="petal-sidebar-body overflow-y-auto py-2"
         >
-            <h2 className="petal-section-head px-[1ch] text-dim">
-                <span className="tui-only">── </span>
-                {s.peopleHeading(dm.participants.length)}
-            </h2>
+            {phone && (
+                <h2 className="petal-section-head px-[1ch] text-dim">
+                    <span className="tui-only">── </span>
+                    {s.peopleHeading(dm.participants.length)}
+                </h2>
+            )}
             {dm.participants.map((p) => (
                 <div
                     key={p.userId}
@@ -120,12 +151,7 @@ export function DmPage() {
         <PeopleProvider people={dm.participants}>
             <main className="flex min-h-0 flex-1">
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <header
-                        className={cn(
-                            'flex shrink-0 gap-[1ch] overflow-hidden border-b border-line px-[2ch] whitespace-nowrap',
-                            phone ? 'min-h-[52px] items-center' : 'items-baseline py-1.5',
-                        )}
-                    >
+                    <PaneHeader as="header">
                         <RootBack />
                         {phone ? (
                             <>
@@ -210,7 +236,7 @@ export function DmPage() {
                                         </span>
                                     )}
                                 </span>
-                                <div className="ml-auto flex shrink-0 items-baseline gap-[2ch]">
+                                <div className="ml-auto flex shrink-0 items-center gap-[2ch]">
                                     <Button
                                         variant={inCall || live ? 'primary' : 'default'}
                                         disabled={!socket || v.status === 'joining'}
@@ -219,15 +245,11 @@ export function DmPage() {
                                         <Icon name="call" />{' '}
                                         {inCall ? s.openCall : live ? s.joinCall : s.call}
                                     </Button>
-                                    {dm.kind === 'group' && (
-                                        <Tooltip
-                                            content={peopleShown ? s.hidePeople : s.showPeople}
-                                        >
+                                    {dm.kind === 'group' && !peopleShown && (
+                                        <Tooltip content={s.showPeople}>
                                             <IconButton
                                                 label={s.togglePeople}
-                                                aria-pressed={peopleShown}
                                                 onClick={togglePeople}
-                                                className={cn(peopleShown && 'text-fg')}
                                             >
                                                 {s.people}
                                             </IconButton>
@@ -236,7 +258,7 @@ export function DmPage() {
                                 </div>
                             </>
                         )}
-                    </header>
+                    </PaneHeader>
                     {!inCall && live && (
                         <div className="flex shrink-0 animate-fade-in items-center gap-[1ch] border-b border-line bg-ok/10 px-[2ch] py-1.5 text-dim">
                             <span className="min-w-0 flex-1 truncate">

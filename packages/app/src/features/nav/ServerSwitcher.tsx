@@ -71,12 +71,12 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
     const elsewhereUnread = elsewhere.some((a) => a.unread) || (!!serverId && dmUnread);
 
     return (
-        <div className="mx-[0.5ch] mb-2 flex items-center rounded-[4px] border border-line has-[[data-state=open]]:border-accent">
+        <div className="flex min-w-0 flex-1 items-center self-stretch">
             <Menu>
                 <MenuTrigger asChild>
                     <button
                         type="button"
-                        className="flex min-w-0 flex-1 items-center gap-[1ch] px-[0.5ch] py-1 text-left font-bold text-fg outline-none hover:bg-bg-2 focus-visible:bg-select"
+                        className="flex min-w-0 flex-1 items-center gap-[1ch] self-stretch px-[1ch] text-left font-bold text-fg outline-none hover:bg-bg-2 focus-visible:bg-select data-[state=open]:bg-bg-2"
                     >
                         <span aria-hidden className="contents">
                             {current ? (
@@ -155,7 +155,7 @@ export function ServerSwitcher({ aside }: { aside?: ReactNode }) {
                     </MenuItem>
                 </MenuContent>
             </Menu>
-            {aside && <span className="shrink-0 pr-[0.5ch]">{aside}</span>}
+            {aside && <span className="shrink-0 px-[0.5ch]">{aside}</span>}
         </div>
     );
 }

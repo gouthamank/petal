@@ -23,6 +23,7 @@ export {
 } from './Menu';
 export { nameColor } from './nameColor';
 export { Notice } from './Notice';
+export { PaneHeader, type PaneHeaderProps } from './PaneHeader';
 export { PetalMark } from './PetalMark';
 export { Popover, PopoverContent, PopoverTrigger } from './Popover';
 export { Screen } from './Screen';

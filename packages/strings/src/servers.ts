@@ -4,7 +4,6 @@ export const servers = {
     channel: {
         missing: 'This channel no longer exists.',
         showMembers: 'Show members',
-        hideMembers: 'Hide members',
         members: 'Members',
         showTopic: 'Show full topic',
     },
@@ -16,6 +15,7 @@ export const servers = {
     members: {
         title: 'Members',
         invite: 'Invite people',
+        inviteShort: 'Invite',
         everyone: 'Members',
         owner: 'Server owner',
         you: 'You',

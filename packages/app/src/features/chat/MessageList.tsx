@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { list, strings } from '@petal/strings';
+import { isAfter } from '@petal/protocol';
 import { Spinner } from '@petal/ui';
 import { systemLines, type SystemLine } from '#app/lib/ephemeral';
 import { errorMessage } from '#app/lib/errors';
@@ -21,6 +22,9 @@ import { targetLabel, type ChatTarget } from '#app/lib/target';
 import { buildTimeline, toRuns, type TimelineBlock, type TimelineItem } from '#app/lib/timeline';
 import { MessageLine, type LineActions } from './MessageLine';
 import { MessageRun } from './MessageRun';
+import { MessageSheet } from './MessageSheet';
+import { PHONE, useMediaQuery } from '#app/lib/media';
+import type { ChatMessage } from '#app/lib/messages';
 
 const NEAR_BOTTOM_PX = 120;
 
@@ -96,6 +100,12 @@ export function MessageList({
     const stick = useRef(true);
     const anchor = useRef<{ height: number; top: number } | null>(null);
     const [loadingOlder, setLoadingOlder] = useState(false);
+    const phone = useMediaQuery(PHONE);
+    const [sheetFor, setSheetFor] = useState<ChatMessage | null>(null);
+    const lineActions = useMemo(() => ({ ...actions, sheet: setSheetFor }), [actions]);
+    const [atBottom, setAtBottom] = useState(true);
+    // The newest message seen while at the bottom; anything newer from someone else counts as unseen.
+    const [seenId, setSeenId] = useState<string | null>(null);
 
     const timeline = useMemo(
         () =>
@@ -112,9 +122,24 @@ export function MessageList({
         () => (layout === 'inline' ? timeline : toRuns(timeline)),
         [timeline, layout],
     );
-    const lineProps = { meId, permissions: target.permissions, displayName, showPreviews, actions };
+    const lineProps = {
+        meId,
+        permissions: target.permissions,
+        displayName,
+        showPreviews,
+        actions: lineActions,
+        phone,
+    };
 
     const last = data?.messages.at(-1);
+    useEffect(() => {
+        if (atBottom && last && !last.pending) setSeenId(last.id);
+    }, [atBottom, last]);
+    const unseen = atBottom
+        ? 0
+        : (data?.messages ?? []).filter(
+              (m) => !m.pending && m.authorId !== meId && isAfter(m.id, seenId),
+          ).length;
     useLayoutEffect(() => {
         const el = scroller.current;
         if (!el) return;
@@ -145,11 +170,13 @@ export function MessageList({
         const el = scroller.current;
         if (!el) return;
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
+        setAtBottom(stick.current);
         if (el.scrollTop < 80) void older();
     };
 
     useEffect(() => {
         stick.current = true;
+        setAtBottom(true);
     }, [target.channelId, scope.threadId]);
 
     if (isLoading) {
@@ -162,95 +189,121 @@ export function MessageList({
     if (error) return <div className="m-auto text-err">✗ {errorMessage(error)}</div>;
 
     return (
-        <div
-            ref={scroller}
-            onScroll={onScroll}
-            role="log"
-            aria-label={inThread ? s.threadLabel : s.label(target.name)}
-            tabIndex={0}
-            onFocus={(e) => {
-                if (e.target === e.currentTarget) rows(e.currentTarget).at(-1)?.focus();
-            }}
-            onKeyDown={(e) => moveFocus(e)}
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2"
-        >
-            <div className="flex-1" />
-            {data?.hasMore ? (
-                <div className="py-1 text-center text-dim">
-                    {loadingOlder ? (
-                        <>
-                            <Spinner /> {s.loadingOlder}
-                        </>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={() => void older()}
-                            className="hover:text-fg"
-                        >
-                            <span aria-hidden>↑</span> {s.loadOlder}
-                        </button>
-                    )}
-                </div>
-            ) : data?.root ? (
-                <div className="border-b border-line pb-2">
-                    {layout === 'inline' ? (
-                        <MessageLine message={data.root} layout={layout} {...lineProps} />
-                    ) : (
-                        <MessageRun messages={[data.root]} layout={layout} {...lineProps} />
-                    )}
-                    <p className="mt-1 px-[2ch] text-dim">
-                        ── {data.messages.length ? s.replies : s.noReplies} ──
-                    </p>
-                </div>
-            ) : (
-                <p className="py-2 text-center text-dim">── {startOf(target, meId)} ──</p>
-            )}
-            {blocks.map((item) => {
-                switch (item.kind) {
-                    case 'day':
-                        return (
-                            <p key={item.key} className="mt-3 mb-1 text-center text-dim">
-                                ── {item.label} ──
-                            </p>
-                        );
-                    case 'new':
-                        return (
-                            <p
-                                key={item.key}
-                                className="my-1 flex items-center gap-[1ch] px-[2ch] text-accent"
+        <div className="relative flex min-h-0 flex-1 flex-col">
+            <div
+                ref={scroller}
+                onScroll={onScroll}
+                role="log"
+                aria-label={inThread ? s.threadLabel : s.label(target.name)}
+                tabIndex={0}
+                onFocus={(e) => {
+                    if (e.target === e.currentTarget) rows(e.currentTarget).at(-1)?.focus();
+                }}
+                onKeyDown={(e) => moveFocus(e)}
+                className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2"
+            >
+                <div className="flex-1" />
+                {data?.hasMore ? (
+                    <div className="py-1 text-center text-dim">
+                        {loadingOlder ? (
+                            <>
+                                <Spinner /> {s.loadingOlder}
+                            </>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => void older()}
+                                className="hover:text-fg"
                             >
-                                <span className="h-px flex-1 bg-accent/50" />
-                                {s.new}
-                                <span className="h-px flex-1 bg-accent/50" />
-                            </p>
-                        );
-                    case 'system':
-                        return (
-                            <p key={item.key} className="my-1 animate-fade-in text-center text-dim">
-                                ── {systemText(item.line)} ──
-                            </p>
-                        );
-                    case 'message':
-                        return (
-                            <div key={item.key} className="animate-slide-in">
-                                <MessageLine
-                                    message={item.message}
-                                    layout="inline"
+                                <span aria-hidden>↑</span> {s.loadOlder}
+                            </button>
+                        )}
+                    </div>
+                ) : data?.root ? (
+                    <div className="border-b border-line pb-2">
+                        {layout === 'inline' ? (
+                            <MessageLine message={data.root} layout={layout} {...lineProps} />
+                        ) : (
+                            <MessageRun messages={[data.root]} layout={layout} {...lineProps} />
+                        )}
+                        <p className="mt-1 px-[2ch] text-dim">
+                            ── {data.messages.length ? s.replies : s.noReplies} ──
+                        </p>
+                    </div>
+                ) : (
+                    <p className="py-2 text-center text-dim">── {startOf(target, meId)} ──</p>
+                )}
+                {blocks.map((item) => {
+                    switch (item.kind) {
+                        case 'day':
+                            return (
+                                <p key={item.key} className="mt-3 mb-1 text-center text-dim">
+                                    ── {item.label} ──
+                                </p>
+                            );
+                        case 'new':
+                            return (
+                                <p
+                                    key={item.key}
+                                    className="my-1 flex items-center gap-[1ch] px-[2ch] text-accent"
+                                >
+                                    <span className="h-px flex-1 bg-accent/50" />
+                                    {s.new}
+                                    <span className="h-px flex-1 bg-accent/50" />
+                                </p>
+                            );
+                        case 'system':
+                            return (
+                                <p
+                                    key={item.key}
+                                    className="my-1 animate-fade-in text-center text-dim"
+                                >
+                                    ── {systemText(item.line)} ──
+                                </p>
+                            );
+                        case 'message':
+                            return (
+                                <div key={item.key} className="animate-slide-in">
+                                    <MessageLine
+                                        message={item.message}
+                                        layout="inline"
+                                        {...lineProps}
+                                    />
+                                </div>
+                            );
+                        case 'run':
+                            return (
+                                <MessageRun
+                                    key={item.key}
+                                    messages={item.messages}
+                                    layout={layout === 'inline' ? 'tree' : layout}
                                     {...lineProps}
                                 />
-                            </div>
-                        );
-                    case 'run':
-                        return (
-                            <MessageRun
-                                key={item.key}
-                                messages={item.messages}
-                                layout={layout === 'inline' ? 'tree' : layout}
-                                {...lineProps}
-                            />
-                        );
-                }
-            })}
+                            );
+                    }
+                })}
+            </div>
+            {unseen > 0 && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        const el = scroller.current;
+                        el?.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+                    }}
+                    className="absolute bottom-2 left-1/2 min-h-[32px] -translate-x-1/2 animate-rise rounded-full bg-accent px-[1.5ch] font-bold text-accent-ink shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-fg"
+                >
+                    <span aria-hidden>↓ </span>
+                    {s.jumpNew(unseen)}
+                </button>
+            )}
+            <MessageSheet
+                message={sheetFor}
+                onClose={() => setSheetFor(null)}
+                meId={meId}
+                permissions={target.permissions}
+                displayName={displayName}
+                actions={actions}
+            />
         </div>
     );
 }

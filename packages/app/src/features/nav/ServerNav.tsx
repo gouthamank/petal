@@ -64,7 +64,7 @@ import { sidePanel } from '#app/lib/panels';
 import { Content } from '#app/lib/rich';
 import { openDm } from '#app/features/dms/openDm';
 import { ProfileCard, type Person } from '#app/features/profile/UserName';
-import { actions, useCopyChannelLink, useMarkRead } from './serverActions';
+import { actions, channelActions, useCopyChannelLink, useMarkRead } from './serverActions';
 import { activeRowClass, rowClass, SectionHead } from './NavPane';
 import { ServerSwitcher } from './ServerSwitcher';
 
@@ -235,48 +235,14 @@ export function ServerNav() {
         />
     );
 
-    const channelGroups = (c: Channel): Action[][] => {
-        const editable = can(perms.channel(c.id), 'manageChannels');
-        return [
-            actions(
-                isUnread(readOf(c.id)) && {
-                    key: 'read',
-                    icon: '✓',
-                    label: s.channel.markRead,
-                    onSelect: () => markRead([c.id]),
-                },
-                {
-                    key: 'copy',
-                    icon: <Icon name="link" />,
-                    label: s.channel.copyLink,
-                    onSelect: () => void copyLink(c),
-                },
-                editable && {
-                    key: 'edit',
-                    icon: '⚙',
-                    label: s.channel.editChannel,
-                    onSelect: () => setDialog({ kind: 'edit-channel', channel: c }),
-                },
-                editable && {
-                    key: 'permissions',
-                    icon: '◎',
-                    label: s.channel.permissions,
-                    onSelect: () =>
-                        setDialog({ kind: 'edit-channel', channel: c, initial: 'permissions' }),
-                },
-            ),
-            actions(
-                editable && {
-                    key: 'delete',
-                    icon: '✗',
-                    tone: 'danger',
-                    label: s.channel.delete,
-                    onSelect: () =>
-                        setDialog({ kind: 'edit-channel', channel: c, initial: 'delete' }),
-                },
-            ),
-        ];
-    };
+    const channelGroups = (c: Channel): Action[][] =>
+        channelActions({
+            unread: isUnread(readOf(c.id)),
+            editable: can(perms.channel(c.id), 'manageChannels'),
+            markRead: () => markRead([c.id]),
+            copyLink: () => void copyLink(c),
+            edit: (initial) => setDialog({ kind: 'edit-channel', channel: c, initial }),
+        });
 
     const joinIfEmpty = (channelId: string) => {
         const current = voice.get();

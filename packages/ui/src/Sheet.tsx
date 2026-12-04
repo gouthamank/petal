@@ -75,7 +75,7 @@ export function Sheet({ open, onOpenChange, title, trigger, children }: SheetPro
                         className="flex touch-none flex-col items-center gap-2 px-[2ch] pt-2 pb-3"
                     >
                         <span aria-hidden className="h-1 w-10 rounded-full bg-line" />
-                        <Dialog.Title className="self-start font-bold text-accent">
+                        <Dialog.Title className="w-full min-w-0 font-bold text-accent">
                             {title}
                         </Dialog.Title>
                     </div>

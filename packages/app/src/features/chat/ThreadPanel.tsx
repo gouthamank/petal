@@ -31,10 +31,10 @@ export function ThreadPanel({
             id="thread"
             side="right"
             label={s.thread.label}
-            defaultWidth="min(56ch, 45%)"
+            defaultWidth="min(56ch, 40vw)"
             min={300}
             max={900}
-            className="animate-slide-in border-l border-line"
+            className="border-l border-line"
             bodyClassName="flex flex-col"
         >
             <div className="flex items-center justify-between border-b border-line px-[1ch] py-1.5">

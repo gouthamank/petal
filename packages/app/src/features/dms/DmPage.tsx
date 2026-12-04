@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { dmTitle, type Dm } from '@petal/protocol';
@@ -19,7 +20,7 @@ import { useMe } from '#app/features/shell/useMe';
 import { Inspector } from '#app/features/voice/Inspector';
 import { VoiceStage } from '#app/features/voice/VoiceStage';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
-import { SlidePanel } from '#app/features/shell/SlidePanel';
+import { SideSlot } from '#app/features/shell/SlidePanel';
 import { PhoneBack } from '#app/features/shell/PhoneBack';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { PresenceGlyph } from './PresenceGlyph';
@@ -90,6 +91,9 @@ export function DmPage() {
     const inspecting = inspectorOpen.use();
     const phone = useMediaQuery(PHONE);
     const showPeople = sidePanel.use();
+    // Kept after the thread closes, so the panel can slide shut with it still inside.
+    const lastThread = useRef(thread);
+    if (thread) lastThread.current = thread;
 
     if (!dm) return <div className="m-auto text-dim">{s.closed}</div>;
 
@@ -104,6 +108,15 @@ export function DmPage() {
         members: dmMembers(dm),
     };
     const inCall = v.channelId === dm.id && v.status !== 'idle' && v.status !== 'error';
+    const docked = inspecting && !phone && inCall;
+    const peopleShown = showPeople && !docked && !thread;
+    // The side area holds one panel; asking for people replaces whatever is there.
+    const togglePeople = () => {
+        if (peopleShown) return sidePanel.set(false);
+        if (thread) setThread();
+        if (docked) inspectorOpen.set(false);
+        sidePanel.set(true);
+    };
     const live = here.length > 0;
 
     return (
@@ -150,11 +163,12 @@ export function DmPage() {
                                 </Button>
                             )}
                             {dm.kind === 'group' && (
-                                <Tooltip content={showPeople ? s.hidePeople : s.showPeople}>
+                                <Tooltip content={peopleShown ? s.hidePeople : s.showPeople}>
                                     <IconButton
                                         label={s.togglePeople}
-                                        onClick={toggleSidePanel}
-                                        className={cn(showPeople && 'text-fg')}
+                                        aria-pressed={peopleShown}
+                                        onClick={togglePeople}
+                                        className={cn(peopleShown && 'text-fg')}
                                     >
                                         {s.people}
                                     </IconButton>
@@ -189,16 +203,27 @@ export function DmPage() {
                         />
                     </div>
                 </div>
-                {inspecting && !phone && inCall ? (
+                {docked ? (
                     <Inspector />
-                ) : thread ? (
-                    <ThreadPanel target={target} rootId={thread} onClose={() => setThread()} />
                 ) : (
-                    dm.kind === 'group' && (
-                        <SlidePanel open={showPeople}>
-                            <People dm={dm} />
-                        </SlidePanel>
-                    )
+                    <SideSlot
+                        active={
+                            thread ? 'thread' : dm.kind === 'group' && peopleShown ? 'people' : null
+                        }
+                        render={(panel) =>
+                            panel === 'people' ? (
+                                <People dm={dm} />
+                            ) : (
+                                lastThread.current && (
+                                    <ThreadPanel
+                                        target={target}
+                                        rootId={lastThread.current}
+                                        onClose={() => setThread()}
+                                    />
+                                )
+                            )
+                        }
+                    />
                 )}
             </main>
         </PeopleProvider>

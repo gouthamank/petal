@@ -8,7 +8,7 @@ import {
 } from 'react';
 import type { Attachment, Member } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { cn, IconButton, Spinner } from '@petal/ui';
+import { Avatar, cn, IconButton, Spinner } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
 import type { ChatMessage } from '#app/lib/messages';
 import { decodeMentions, encodeMentions, mentionQuery } from '#app/lib/mentions';
@@ -23,7 +23,7 @@ import { fileSize, plainText } from './format';
 import { openOverlay } from '#app/lib/overlays';
 import { apply, format, formatForKey, type Format } from './formatting';
 import { readDraft, saveDraft } from '#app/lib/drafts';
-import { NO_KEYS, useMediaQuery } from '#app/lib/media';
+import { NO_KEYS, PHONE, useMediaQuery } from '#app/lib/media';
 
 const TYPING_INTERVAL_MS = 3000;
 const s = strings.chat.composer;
@@ -70,6 +70,7 @@ export function Composer({
 }: ComposerProps) {
     const services = useServices();
     const touch = useMediaQuery(NO_KEYS);
+    const phone = useMediaQuery(PHONE);
     const [value, setValue] = useState(() => readDraft(target.channelId, threadId));
     const [sel, setSel] = useState(0);
     const [uploads, setUploads] = useState<Upload[]>([]);
@@ -342,9 +343,15 @@ export function Composer({
                                 setValue(`${c.name} `);
                                 input.current?.focus();
                             }}
+                            onTouchEnd={(e) => {
+                                e.preventDefault();
+                                setValue(`${c.name} `);
+                            }}
                             className={cn(
                                 'grid cursor-default grid-cols-[2ch_18ch_1fr] px-[1ch]',
-                                touch ? 'py-2 active:bg-select' : i === current && 'bg-select',
+                                touch
+                                    ? 'min-h-[44px] items-center active:bg-select'
+                                    : i === current && 'bg-select',
                             )}
                         >
                             <span className="text-accent">
@@ -376,25 +383,55 @@ export function Composer({
                                 e.preventDefault();
                                 insertMention(m);
                             }}
+                            // Ending the touch here keeps focus in the box, so the keyboard stays up.
+                            onTouchEnd={(e) => {
+                                e.preventDefault();
+                                insertMention(m);
+                            }}
                             className={cn(
                                 'flex cursor-default gap-[1ch] px-[1ch]',
                                 touch
-                                    ? 'py-2 active:bg-select'
+                                    ? 'min-h-[44px] items-center gap-[1.5ch] active:bg-select'
                                     : i === currentMention && 'bg-select',
+                                touch && i === currentMention && 'bg-select',
                             )}
                         >
-                            <span className="w-[1ch] text-accent">
-                                {!touch && i === currentMention ? '›' : ''}
-                            </span>
-                            <span className="petal-content text-accent">@{m.name}</span>
-                            <span className="petal-content ml-auto truncate text-dim">
-                                @{m.username}
-                            </span>
+                            {touch ? (
+                                <>
+                                    <span aria-hidden className="contents">
+                                        <Avatar
+                                            name={m.name}
+                                            src={services.api.assetUrl(m.image)}
+                                            size={28}
+                                        />
+                                    </span>
+                                    <span className="min-w-0 leading-tight">
+                                        <span className="petal-content block truncate text-fg">
+                                            {m.name}
+                                        </span>
+                                        <span className="petal-content block truncate text-[0.9em] text-dim">
+                                            @{m.username}
+                                        </span>
+                                    </span>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="w-[1ch] text-accent">
+                                        {i === currentMention ? '›' : ''}
+                                    </span>
+                                    <span className="petal-content text-accent">@{m.name}</span>
+                                    <span className="petal-content ml-auto truncate text-dim">
+                                        @{m.username}
+                                    </span>
+                                </>
+                            )}
                         </li>
                     ))}
-                    <li className="border-t border-line px-[1ch] pt-1 text-dim">
-                        {rich(s.mentionKeys, { arrows: '↑↓' })}
-                    </li>
+                    {!touch && (
+                        <li className="border-t border-line px-[1ch] pt-1 text-dim">
+                            {rich(s.mentionKeys, { arrows: '↑↓' })}
+                        </li>
+                    )}
                 </ul>
             )}
             {(replyTo || editing) && (
@@ -418,7 +455,20 @@ export function Composer({
                             })}
                         </span>
                     )}
-                    <span className="ml-auto shrink-0">{s.escCancel}</span>
+                    {touch ? (
+                        <IconButton
+                            label={strings.common.cancel}
+                            onClick={() => {
+                                onCancel();
+                                if (editing) reset();
+                            }}
+                            className="-my-2 ml-auto h-[40px] w-[40px] shrink-0"
+                        >
+                            ✕
+                        </IconButton>
+                    ) : (
+                        <span className="ml-auto shrink-0">{s.escCancel}</span>
+                    )}
                 </div>
             )}
             {uploads.length > 0 && (
@@ -459,49 +509,74 @@ export function Composer({
                     ))}
                 </div>
             )}
-            <div
-                className={cn(
-                    'flex items-start gap-[1ch] rounded-box border px-[1ch] py-1.5 transition-colors focus-within:border-accent',
-                    editing ? 'border-accent' : 'border-line',
-                )}
-            >
-                <span className="font-bold text-accent">{editing ? '✎' : '›'}</span>
-                <textarea
-                    ref={input}
-                    data-composer={threadId ? undefined : ''}
-                    rows={1}
-                    value={value}
-                    aria-label={threadId ? s.replyInThread : s.messageLabel(target.name)}
-                    placeholder={
-                        !canSend
-                            ? access.cannotSend
-                            : threadId
-                              ? s.replyInThread
-                              : s.placeholder(targetLabel(target))
-                    }
-                    disabled={!canSend && !editing}
-                    onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
-                    onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-                    onKeyDown={onKeyDown}
-                    onPaste={onPaste}
-                    className="min-h-[1.55em] flex-1 resize-none bg-transparent caret-accent outline-none placeholder:text-dim"
-                />
-                {canAttach && (
-                    <IconButton label={s.attach} onClick={() => fileInput.current?.click()}>
-                        <span aria-hidden>+&nbsp;</span>
-                        {s.file}
+            <div className="flex items-end gap-[1ch]">
+                {phone && canAttach && (
+                    <IconButton
+                        label={s.attach}
+                        onClick={() => fileInput.current?.click()}
+                        className="h-[44px] w-[44px] shrink-0 text-lg"
+                    >
+                        +
                     </IconButton>
                 )}
-                <input
-                    ref={fileInput}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => {
-                        addFiles(Array.from(e.target.files ?? []));
-                        e.target.value = '';
-                    }}
-                />
+                <div
+                    className={cn(
+                        'flex min-w-0 flex-1 items-start gap-[1ch] rounded-box border px-[1ch] transition-colors focus-within:border-accent',
+                        phone ? 'min-h-[44px] py-[9px]' : 'py-1.5',
+                        editing ? 'border-accent' : 'border-line',
+                    )}
+                >
+                    <span className="font-bold text-accent">{editing ? '✎' : '›'}</span>
+                    <textarea
+                        ref={input}
+                        data-composer={threadId ? undefined : ''}
+                        rows={1}
+                        value={value}
+                        aria-label={threadId ? s.replyInThread : s.messageLabel(target.name)}
+                        placeholder={
+                            !canSend
+                                ? access.cannotSend
+                                : threadId
+                                  ? s.replyInThread
+                                  : s.placeholder(targetLabel(target))
+                        }
+                        disabled={!canSend && !editing}
+                        onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
+                        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+                        onKeyDown={onKeyDown}
+                        onPaste={onPaste}
+                        className="min-h-[1.55em] flex-1 resize-none bg-transparent caret-accent outline-none placeholder:text-dim"
+                    />
+                    {canAttach && !phone && (
+                        <IconButton label={s.attach} onClick={() => fileInput.current?.click()}>
+                            <span aria-hidden>+&nbsp;</span>
+                            {s.file}
+                        </IconButton>
+                    )}
+                    <input
+                        ref={fileInput}
+                        type="file"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                            addFiles(Array.from(e.target.files ?? []));
+                            e.target.value = '';
+                        }}
+                    />
+                </div>
+                {phone && (value.trim() || uploads.some((u) => u.attachment)) && (
+                    <button
+                        type="button"
+                        aria-label={editing ? strings.common.save : s.send}
+                        disabled={uploading}
+                        // Keeps focus in the box, so the keyboard stays up for the next message.
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => void submit()}
+                        className="grid h-[44px] w-[44px] shrink-0 animate-fade-in place-items-center rounded-box bg-accent text-lg text-accent-ink outline-none focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-50"
+                    >
+                        <span aria-hidden>{editing ? '✓' : '↑'}</span>
+                    </button>
+                )}
             </div>
             {touch ? (
                 uploading && <div className="px-[0.5ch] pt-1 text-dim">{s.uploading}</div>

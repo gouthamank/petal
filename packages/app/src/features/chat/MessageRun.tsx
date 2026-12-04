@@ -14,6 +14,7 @@ export interface RunProps {
     displayName(userId: string | null, fallback: string): string;
     showPreviews: boolean;
     actions: LineActions;
+    phone?: boolean;
 }
 
 export function MessageRun({ messages, layout, ...line }: RunProps) {
@@ -69,7 +70,10 @@ export function MessageRun({ messages, layout, ...line }: RunProps) {
 
     return (
         <div className="mt-[var(--msg-gap)] animate-slide-in pl-[2ch]">
-            <div>{author}</div>
+            <div className="flex items-baseline gap-[1ch]">
+                {author}
+                {line.phone && stamp}
+            </div>
             <div className="ml-[0.5ch] border-l border-line has-[[data-mention]]:border-accent">
                 {lines}
             </div>

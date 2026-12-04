@@ -21,6 +21,7 @@ import { viewer, viewerScope } from '#app/lib/viewer';
 import { ReactionChip } from './ReactionChip';
 import { Markdown } from './Markdown';
 import { UserName } from '#app/features/profile/UserName';
+import { useLongPress } from '#app/lib/longPress';
 
 const s = strings.chat;
 const t = s.message;
@@ -34,6 +35,8 @@ export interface LineActions {
     discard(m: ChatMessage): void;
     open(url: string): string;
     thread?(m: ChatMessage): void;
+    // Phones: a long-press opens the message sheet in place of the hover toolbar.
+    sheet?(m: ChatMessage): void;
 }
 
 export interface MessageLineProps {
@@ -44,6 +47,7 @@ export interface MessageLineProps {
     displayName(userId: string | null, fallback: string): string;
     showPreviews: boolean;
     actions: LineActions;
+    phone?: boolean;
 }
 
 export const MessageLine = memo(function MessageLine({
@@ -54,6 +58,7 @@ export const MessageLine = memo(function MessageLine({
     displayName,
     showPreviews,
     actions,
+    phone = false,
 }: MessageLineProps) {
     const [confirming, setConfirming] = useState(false);
     const mine = m.authorId === meId;
@@ -66,6 +71,9 @@ export const MessageLine = memo(function MessageLine({
     const mentionsMe = !mine && !m.deletedAt && m.mentions.includes(meId);
     const label = (id: string) => displayName(id, s.unknownUser);
     const preview = (text: string) => plainText(decodeMentions(text, label));
+    const press = useLongPress(
+        phone && live && actions.sheet ? () => actions.sheet?.(m) : undefined,
+    );
 
     const onDelete = (e: MouseEvent) => {
         if (e.shiftKey) actions.remove(m);
@@ -212,7 +220,7 @@ export const MessageLine = memo(function MessageLine({
             <Content>{decodeMentions(m.content!.slice(4), label)}</Content>
         </span>
     );
-    const toolbar = live && (
+    const toolbar = live && !phone && (
         <div
             className={cn(
                 'absolute top-0 right-[2ch] flex items-center gap-[0.5ch] bg-bg-2 px-[0.5ch]',
@@ -297,11 +305,13 @@ export const MessageLine = memo(function MessageLine({
         'group relative border-l-2 border-transparent outline-none hover:bg-bg-2 focus-visible:border-accent focus-visible:bg-bg-2',
         mentionsMe && 'border-accent bg-accent/10',
         m.pending && 'opacity-60',
+        phone && 'select-none [-webkit-touch-callout:none] active:bg-bg-2',
     );
 
     if (layout === 'inline') {
         return (
             <div
+                {...press}
                 data-message-id={m.id}
                 tabIndex={-1}
                 data-mention={mentionsMe || undefined}
@@ -336,24 +346,33 @@ export const MessageLine = memo(function MessageLine({
 
     return (
         <div
+            {...press}
             data-message-id={m.id}
             tabIndex={-1}
             data-mention={mentionsMe || undefined}
-            className={cn(line, 'grid grid-cols-[minmax(0,1fr)_6ch] gap-x-[1ch] pr-[2ch] pl-[1ch]')}
+            className={cn(
+                line,
+                // Phones show the time beside the author instead of a column on every line.
+                phone
+                    ? 'py-0.5 pr-[2ch] pl-[1ch]'
+                    : 'grid grid-cols-[minmax(0,1fr)_6ch] gap-x-[1ch] pr-[2ch] pl-[1ch]',
+            )}
         >
             <div className="min-w-0">
                 {reply}
                 {action || details}
             </div>
-            <span
-                className={cn(
-                    'text-right',
-                    layout !== 'tree' &&
-                        'petal-reveal opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
-                )}
-            >
-                {stamp}
-            </span>
+            {!phone && (
+                <span
+                    className={cn(
+                        'text-right',
+                        layout !== 'tree' &&
+                            'petal-reveal opacity-0 group-focus-within:opacity-100 group-hover:opacity-100',
+                    )}
+                >
+                    {stamp}
+                </span>
+            )}
             {toolbar}
         </div>
     );

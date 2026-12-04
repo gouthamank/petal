@@ -17,3 +17,10 @@ textarea,
 label {
     -webkit-app-region: no-drag;
 }
+
+/* A phone keyboard leaves little room, so the call bar steps aside while you type. */
+@media (max-width: 640px) {
+    html:has(textarea:focus) [data-call-bar] {
+        display: none;
+    }
+}

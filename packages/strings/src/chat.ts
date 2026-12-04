@@ -48,6 +48,7 @@ export const chat = {
         escCancel: 'Esc cancel',
         removeFile: (name: string) => `Remove ${name}`,
         attach: 'Attach file',
+        send: 'Send',
         file: 'File',
         footer: '{slash} commands · {up} edit last · {newline} new line',
         shiftEnter: 'Shift+Enter',
@@ -74,6 +75,10 @@ export const chat = {
         reactionYouRow: 'You',
         reactionOthers: (count: number) => plural(count, { one: '# other', other: '# others' }),
         deleteHint: 'Delete (shift-click to skip confirm)',
+        actions: 'Message actions',
+        copy: 'Copy text',
+        copied: 'Copied',
+        deleteTitle: 'Delete this message?',
         failed: { timeout: 'Not sent, the connection timed out' },
     },
     list: {
@@ -85,6 +90,7 @@ export const chat = {
         replies: 'Replies',
         noReplies: 'No replies yet',
         new: 'New',
+        jumpNew: (n: number) => plural(n, { one: '# new message', other: '# new messages' }),
         start: {
             channel: 'This is the start of {channel}',
             dm: 'This is the start of your conversation with {name}',

@@ -19,13 +19,23 @@ export interface ActionSheetProps {
     title: ReactNode;
     groups: Action[][];
     trigger?: ReactNode;
+    // Shown above the actions, such as a row of quick reactions.
+    children?: ReactNode;
 }
 
 const nonEmpty = (groups: Action[][]) => groups.filter((g) => g.length > 0);
 
-export function ActionSheet({ open, onOpenChange, title, groups, trigger }: ActionSheetProps) {
+export function ActionSheet({
+    open,
+    onOpenChange,
+    title,
+    groups,
+    trigger,
+    children,
+}: ActionSheetProps) {
     return (
         <Sheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger}>
+            {children}
             <div role="menu" className="flex flex-col pb-1">
                 {nonEmpty(groups).map((group, i) => (
                     <Fragment key={group[0]!.key}>

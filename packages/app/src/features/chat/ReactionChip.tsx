@@ -72,7 +72,7 @@ export function ReactionChip({
                         onToggle();
                     }}
                     className={cn(
-                        'animate-fade-in rounded-[4px] border px-[0.5ch] outline-none select-none',
+                        'animate-fade-in rounded-[4px] border px-[0.5ch] outline-none select-none max-[640px]:min-h-[32px] max-[640px]:min-w-[44px] max-[640px]:rounded-full max-[640px]:px-[1.5ch]',
                         reacted
                             ? 'border-accent text-accent'
                             : 'border-line text-dim hover:text-fg',
@@ -87,7 +87,7 @@ export function ReactionChip({
                         <li
                             key={i}
                             className={cn(
-                                'flex min-h-12 items-center px-[2ch]',
+                                'flex min-h-[48px] items-center px-[2ch]',
                                 name !== t.reactionYouRow && 'petal-content',
                             )}
                         >

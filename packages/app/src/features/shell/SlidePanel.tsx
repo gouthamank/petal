@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@petal/ui';
 import { PHONE, useMediaQuery } from '#app/lib/media';
+
+const SLIDE_MS = 260;
 
 // Animates a side panel open and shut by easing its grid column between 0fr and 1fr.
 export function SlidePanel({ open, children }: { open: boolean; children: ReactNode }) {
@@ -15,7 +17,36 @@ export function SlidePanel({ open, children }: { open: boolean; children: ReactN
                 open ? 'grid-cols-[1fr] opacity-100' : 'grid-cols-[0fr] opacity-0',
             )}
         >
-            <div className="flex min-w-0 justify-end overflow-hidden">{children}</div>
+            <div className="flex min-w-0 overflow-hidden">{children}</div>
         </div>
+    );
+}
+
+// One side panel at a time: switching slides the old one out to the edge before the new one slides in,
+// so the two never cross while sharing the space.
+export function SideSlot<T extends string>({
+    active,
+    render,
+}: {
+    active: T | null;
+    render(name: T): ReactNode;
+}) {
+    const phone = useMediaQuery(PHONE);
+    const [shown, setShown] = useState<T | null>(active);
+    const swapping = shown !== null && shown !== active;
+
+    useEffect(() => {
+        if (shown === null && active !== null) return setShown(active);
+        if (!swapping) return;
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const t = setTimeout(() => setShown(active), reduced ? 0 : SLIDE_MS);
+        return () => clearTimeout(t);
+    }, [active, shown, swapping]);
+
+    if (phone) return active ? render(active) : null;
+    return (
+        <SlidePanel open={active !== null && shown === active}>
+            {shown !== null && render(shown)}
+        </SlidePanel>
     );
 }

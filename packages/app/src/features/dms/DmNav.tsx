@@ -2,7 +2,7 @@ import { Link, useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { dmTitle } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { cn, IconButton } from '@petal/ui';
+import { cn, Icon, IconButton } from '@petal/ui';
 import { dmsQuery, isDmUnread, removeDm } from '#app/lib/dms';
 import { errorMessage } from '#app/lib/errors';
 import { openOverlay } from '#app/lib/overlays';
@@ -72,9 +72,7 @@ export function DmNav() {
                                 {title}
                             </span>
                             {calls[dm.id]?.length ? (
-                                <span className="ml-auto text-ok" aria-label={s.inCall}>
-                                    ☏
-                                </span>
+                                <Icon name="call" label={s.inCall} className="ml-auto text-ok" />
                             ) : (
                                 unread && (
                                     <span

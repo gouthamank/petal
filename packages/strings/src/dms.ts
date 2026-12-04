@@ -37,6 +37,8 @@ export const dms = {
         count: (count: number) => plural(count, { one: '# person', other: '# people' }),
         call: 'Call',
         joinCall: 'Join call',
+        openCall: 'Open call',
+        openChat: 'Open conversation',
         people: 'People',
         peopleHeading: (count: number) => `People ${count}`,
         showPeople: 'Show people',

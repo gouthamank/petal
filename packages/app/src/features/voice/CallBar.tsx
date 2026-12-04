@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useNavigate, useParams, useRouterState } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
 import { Button, cn, Icon, Kbd, Spinner, Tooltip, type IconName } from '@petal/ui';
 import {
@@ -52,13 +52,14 @@ export function CallBar() {
     // Phone browsers have no screen capture, so the button would only ever fail there.
     const canShare = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
     const { channelId: viewing } = useParams({ strict: false });
+    const path = useRouterState({ select: (r) => r.location.pathname });
     const openCall = () => {
         const { channelId, serverId } = voice.get();
         if (!channelId) return;
         if (serverId) {
             void navigate({ to: '/servers/$serverId/$channelId', params: { serverId, channelId } });
         } else {
-            void navigate({ to: '/dm/$channelId', params: { channelId } });
+            void navigate({ to: '/dm/$channelId/call', params: { channelId } });
         }
     };
     if (v.status === 'idle' || v.status === 'error') return null;
@@ -110,7 +111,11 @@ export function CallBar() {
     if (phone) {
         return (
             <PhoneCallBar
-                expanded={viewing === v.channelId}
+                // A DM's conversation and its call share an id; only the call page counts.
+                glyph={call.glyph}
+                expanded={
+                    viewing === v.channelId && (v.serverId !== null || path.endsWith('/call'))
+                }
                 title={title}
                 titleIsContent={call.title !== null}
                 place={call.place}
@@ -339,6 +344,7 @@ function useMorph(expanded: boolean) {
 }
 
 function PhoneCallBar({
+    glyph,
     expanded,
     title,
     titleIsContent,
@@ -348,6 +354,7 @@ function PhoneCallBar({
     silenced,
     canShare,
 }: {
+    glyph: ReactNode;
     expanded: boolean;
     title: string;
     titleIsContent: boolean;
@@ -435,7 +442,7 @@ function PhoneCallBar({
                         className="flex min-h-[44px] min-w-0 flex-1 items-center gap-[1ch] text-left outline-none focus-visible:bg-accent/15"
                     >
                         <span aria-hidden data-call-origin className="text-ok">
-                            ♪
+                            {glyph}
                         </span>
                         <span className="min-w-0">
                             <span className="block truncate font-bold text-accent">

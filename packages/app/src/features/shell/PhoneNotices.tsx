@@ -1,5 +1,5 @@
 import { strings } from '@petal/strings';
-import { cn } from '@petal/ui';
+import { cn, Icon } from '@petal/ui';
 import { useRealtime } from '#app/lib/realtime';
 import { useServices } from '#app/lib/services';
 import { status } from '#app/lib/status';
@@ -26,7 +26,11 @@ export function PhoneBanner() {
             {state !== 'online' ? (
                 <>○ {state === 'offline' ? s.reconnecting : s.connecting}</>
             ) : (
-                calling && <>☏ {strings.voice.bar.status[call]}</>
+                calling && (
+                    <>
+                        <Icon name="call" /> {strings.voice.bar.status[call]}
+                    </>
+                )
             )}
         </div>
     );

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { dmTitle } from '@petal/protocol';
 import { strings } from '@petal/strings';
+import { Icon } from '@petal/ui';
 import { dmsQuery } from '#app/lib/dms';
 import { membersQuery, serverQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
@@ -21,7 +22,7 @@ export function useCallInfo() {
     );
     if (dm) {
         return {
-            glyph: '☏',
+            glyph: <Icon name="call" />,
             title: dmTitle(dm, me.id),
             place: { text: dm.kind === 'dm' ? s.direct : s.group, content: false },
             name: (id?: string) =>
@@ -29,7 +30,7 @@ export function useCallInfo() {
         };
     }
     return {
-        glyph: '♪',
+        glyph: <>♪</>,
         title: detail?.channels.find((c) => c.id === v.channelId)?.name ?? null,
         place: { text: detail?.server.name ?? '', content: true },
         name: (id?: string) => {

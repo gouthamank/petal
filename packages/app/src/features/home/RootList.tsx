@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { dmTitle, type Dm } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
-import { Avatar, Button, cn } from '@petal/ui';
+import { Avatar, Button, cn, Icon } from '@petal/ui';
 import { dmsQuery, isDmUnread } from '#app/lib/dms';
 import { friendsQuery } from '#app/lib/friends';
 import { openOverlay } from '#app/lib/overlays';
@@ -189,7 +189,9 @@ function DirectTab() {
                                 </span>
                                 <span className="block truncate text-[0.9em] text-dim">
                                     {calls[dm.id]?.length ? (
-                                        <span className="text-ok">☏ {strings.dms.nav.inCall}</span>
+                                        <span className="text-ok">
+                                            <Icon name="call" /> {strings.dms.nav.inCall}
+                                        </span>
                                     ) : (
                                         <Preview dm={dm} meId={me.id} />
                                     )}

@@ -1,5 +1,15 @@
 import { useId, type CSSProperties } from 'react';
-import { Activity, Headphones, Link, Mic, MonitorUp, PhoneOff, Video } from 'lucide-react';
+import {
+    Activity,
+    Headphones,
+    Link,
+    MessageSquare,
+    Mic,
+    MonitorUp,
+    Phone,
+    PhoneOff,
+    Video,
+} from 'lucide-react';
 import { cn } from './cn';
 
 // Only voice and media get drawn icons; Unicode has nothing that reads as a mic, headphones or a camera.
@@ -11,6 +21,8 @@ const icons = {
     link: Link,
     inspect: Activity,
     leave: PhoneOff,
+    call: Phone,
+    message: MessageSquare,
 };
 
 export type IconName = keyof typeof icons;

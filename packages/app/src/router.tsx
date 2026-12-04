@@ -19,6 +19,7 @@ import { SignUpPage } from './features/auth/SignUpPage';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { HomePage } from './features/home/HomePage';
 import { DmPage } from './features/dms/DmPage';
+import { DmCallPage } from './features/dms/DmCallPage';
 import { InvitePage } from './features/invite/InvitePage';
 import { ChannelPage } from './features/servers/ChannelPage';
 import { ServerIndexPage } from './features/servers/ServerIndexPage';
@@ -148,6 +149,12 @@ const dmRoute = createRoute({
     component: DmPage,
 });
 
+const dmCallRoute = createRoute({
+    getParentRoute: () => appRoute,
+    path: '/dm/$channelId/call',
+    component: DmCallPage,
+});
+
 const inviteRoute = createRoute({
     getParentRoute: () => publicRoute,
     path: '/invite/$code',
@@ -183,6 +190,7 @@ const routeTree = rootRoute.addChildren([
         settingsRoute,
         debugRoute,
         dmRoute,
+        dmCallRoute,
         serverRoute.addChildren([serverIndexRoute, channelRoute]),
     ]),
 ]);

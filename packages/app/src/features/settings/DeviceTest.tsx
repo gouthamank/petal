@@ -7,7 +7,8 @@ import { createStore } from '#app/lib/store';
 import { useServices } from '#app/lib/services';
 import type { PrivacyPane } from '#app/platform/types';
 import { meter, smooth } from '#app/voice/levels';
-import { cameraConstraints, isDenied, micConstraints } from '#app/voice/session';
+import { isDenied, micConstraints } from '#app/voice/mic';
+import { cameraConstraints } from '#app/voice/session';
 import { reloadDevices } from '#app/features/voice/devices';
 import { createMicClip, type ClipPhase } from './micClip';
 

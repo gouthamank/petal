@@ -1,16 +1,7 @@
-import {
-    useEffect,
-    useLayoutEffect,
-    useRef,
-    useState,
-    type ClipboardEvent,
-    type KeyboardEvent,
-    type ReactNode,
-} from 'react';
-import type { Attachment, Member } from '@petal/protocol';
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react';
+import type { Member } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { ActionSheet, Avatar, cn, Icon, IconButton, Spinner } from '@petal/ui';
-import { ApiError } from '#app/lib/api';
+import { ActionSheet, cn, Icon, IconButton } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
 import type { ChatMessage } from '#app/lib/messages';
 import { decodeMentions, encodeMentions, mentionQuery } from '#app/lib/mentions';
@@ -20,10 +11,15 @@ import { emitAck, type PetalSocket } from '#app/lib/socket';
 import { can } from '#app/lib/permissions';
 import { flash } from '#app/lib/status';
 import { targetLabel, type ChatTarget } from '#app/lib/target';
+import { CommandPicker } from './CommandPicker';
 import { findCommand, matchCommands } from './commands';
-import { fileSize, plainText } from './format';
+import { plainText } from './format';
 import { openOverlay } from '#app/lib/overlays';
-import { apply, format, formatForKey, type Format } from './formatting';
+import { FormatBar } from './FormatBar';
+import { apply, format, type Format } from './formatting';
+import { MentionPicker } from './MentionPicker';
+import { useComposerKeys } from './useComposerKeys';
+import { UploadChips, useUploads } from './useUploads';
 import { readDraft, saveDraft } from '#app/lib/drafts';
 import { NO_KEYS, PHONE, useMediaQuery } from '#app/lib/media';
 import { useRealtime } from '#app/lib/realtime';
@@ -32,24 +28,6 @@ const TYPING_INTERVAL_MS = 3000;
 const s = strings.chat.composer;
 const access = strings.servers.access;
 const keyHint = (text: string) => <span className="text-fg">{text}</span>;
-
-interface Upload {
-    key: string;
-    file: File;
-    attachment?: Attachment;
-    error?: string;
-    // Added while offline; starts once the connection is back.
-    waiting?: boolean;
-}
-
-const BAR: Array<{ kind: Format; glyph: ReactNode; label: string }> = [
-    { kind: 'bold', glyph: 'B', label: strings.chat.formatting.rows.bold.label },
-    { kind: 'italic', glyph: 'I', label: strings.chat.formatting.rows.italic.label },
-    { kind: 'strike', glyph: 'S', label: strings.chat.formatting.rows.strike.label },
-    { kind: 'code', glyph: '`', label: strings.chat.formatting.rows.code.label },
-    { kind: 'link', glyph: <Icon name="link" />, label: strings.chat.formatting.rows.link.label },
-    { kind: 'quote', glyph: '>', label: strings.chat.formatting.rows.quote.label },
-];
 
 export interface ComposerProps {
     target: ChatTarget;
@@ -88,7 +66,6 @@ export function Composer({
     const phone = useMediaQuery(PHONE);
     const [value, setValue] = useState(() => readDraft(target.channelId, threadId));
     const [sel, setSel] = useState(0);
-    const [uploads, setUploads] = useState<Upload[]>([]);
     const [caret, setCaret] = useState(0);
     const [selecting, setSelecting] = useState(false);
     const [adding, setAdding] = useState(false);
@@ -102,8 +79,12 @@ export function Composer({
     const canAttach = canSend && can(target.permissions, 'attachFiles');
     const matches = matchCommands(value, target);
     const current = Math.min(sel, Math.max(0, matches.length - 1));
-    const uploading = uploads.some((u) => !u.attachment && !u.error);
-    const waiting = uploads.some((u) => u.waiting);
+    const { uploads, addFiles, retry, remove, clear, uploading, waiting } = useUploads({
+        channelId: target.channelId,
+        canAttach,
+        offline,
+        registerFileDrop,
+    });
     const label = (id: string) => displayName(id, strings.chat.unknownUser);
     const labelRef = useRef(label);
     labelRef.current = label;
@@ -170,47 +151,9 @@ export function Composer({
         el.style.height = `${Math.min(el.scrollHeight, window.innerHeight * 0.4)}px`;
     }, [value]);
 
-    const patchUpload = (key: string, patch: Partial<Upload>) =>
-        setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...patch } : x)));
-
-    const startUpload = (key: string, file: File) => {
-        patchUpload(key, { waiting: false, error: undefined });
-        const form = new FormData();
-        form.append('file', file);
-        services.api
-            .post<Attachment>(`/api/channels/${target.channelId}/attachments`, form)
-            .then((attachment) => patchUpload(key, { attachment }))
-            .catch((err: unknown) =>
-                // A dropped network surfaces as the browser's own wording, which differs per browser.
-                patchUpload(key, {
-                    error: err instanceof ApiError ? errorMessage(err) : s.uploadFailed,
-                }),
-            );
-    };
-
-    const addFiles = (files: File[]) => {
-        if (!canAttach) return flash(access.cannotAttach, 'error');
-        for (const file of files) {
-            const key = `${file.name}-${file.size}-${Math.random()}`;
-            setUploads((u) => [...u, { key, file, waiting: offline }]);
-            if (!offline) startUpload(key, file);
-        }
-    };
-
-    useEffect(() => {
-        if (offline) return;
-        for (const u of uploads) if (u.waiting) startUpload(u.key, u.file);
-        // Only the connection coming back should start held uploads.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [offline]);
-
-    useEffect(() => {
-        registerFileDrop(addFiles);
-    });
-
     const reset = () => {
         setValue('');
-        setUploads([]);
+        clear();
         setSel(0);
     };
 
@@ -272,64 +215,28 @@ export function Composer({
         }
     };
 
-    const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-        const kind = formatForKey(e);
-        if (kind) {
-            e.preventDefault();
-            applyFormat(kind);
-            return;
-        }
-        if (mentionMatches.length) {
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                const step = e.key === 'ArrowDown' ? 1 : mentionMatches.length - 1;
-                setMentionSel((currentMention + step) % mentionMatches.length);
-                return;
-            }
-            if (e.key === 'Tab' || e.key === 'Enter') {
-                e.preventDefault();
-                insertMention(mentionMatches[currentMention]!);
-                return;
-            }
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                setMentionDismissed(true);
-                return;
-            }
-        }
-        if (matches.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-            e.preventDefault();
-            setSel((current + (e.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length);
-            return;
-        }
-        if (
-            matches.length &&
-            (e.key === 'Tab' || (e.key === 'Enter' && !findCommand(value, target)))
-        ) {
-            e.preventDefault();
-            setValue(`${matches[current]!.name} `);
-            return;
-        }
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            if (!uploading) void submit();
-            return;
-        }
-        if (e.key === 'Escape') {
-            if (editing || replyTo) {
-                e.preventDefault();
-                onCancel();
-                if (editing) reset();
-            } else {
-                input.current?.blur();
-            }
-            return;
-        }
-        if (e.key === 'ArrowUp' && !value && !editing) {
-            e.preventDefault();
-            onEditLast();
-        }
-    };
+    const onKeyDown = useComposerKeys({
+        applyFormat,
+        mentionMatches,
+        currentMention,
+        setMentionSel,
+        insertMention,
+        setMentionDismissed,
+        matches,
+        current,
+        setSel,
+        value,
+        target,
+        setValue,
+        uploading,
+        submit,
+        editing,
+        replyTo,
+        onCancel,
+        reset,
+        input,
+        onEditLast,
+    });
 
     const onChange = (next: string, at: number) => {
         setValue(next);
@@ -360,111 +267,23 @@ export function Composer({
     return (
         <div className="group/composer relative px-[2ch] pb-2">
             {matches.length > 0 && (
-                <ul
-                    role="listbox"
-                    aria-label={s.commands}
-                    className="absolute right-[2ch] bottom-full left-[2ch] mb-1 animate-drop rounded-box border border-line bg-bg-2 py-1"
-                >
-                    {matches.map((c, i) => (
-                        <li
-                            key={c.name}
-                            role="option"
-                            aria-selected={i === current}
-                            onMouseDown={(e) => {
-                                e.preventDefault();
-                                setValue(`${c.name} `);
-                                input.current?.focus();
-                            }}
-                            onTouchEnd={(e) => {
-                                e.preventDefault();
-                                setValue(`${c.name} `);
-                            }}
-                            className={cn(
-                                'grid cursor-default grid-cols-[2ch_18ch_1fr] px-[1ch]',
-                                touch
-                                    ? 'min-h-[44px] items-center hover:bg-bg-2 active:bg-select'
-                                    : i === current && 'bg-select',
-                            )}
-                        >
-                            <span className="text-accent">
-                                {!touch && i === current ? '›' : ''}
-                            </span>
-                            <span className="text-accent">{c.usage}</span>
-                            <span className="truncate text-dim">{c.hint}</span>
-                        </li>
-                    ))}
-                    {!touch && (
-                        <li className="border-t border-line px-[1ch] pt-1 text-dim">
-                            {rich(s.commandKeys, { arrows: '↑↓' })}
-                        </li>
-                    )}
-                </ul>
+                <CommandPicker
+                    matches={matches}
+                    current={current}
+                    touch={touch}
+                    onPick={(name, focus) => {
+                        setValue(`${name} `);
+                        if (focus) input.current?.focus();
+                    }}
+                />
             )}
             {mentionMatches.length > 0 && (
-                <ul
-                    role="listbox"
-                    aria-label={s.mentions}
-                    className="absolute right-[2ch] bottom-full left-[2ch] mb-1 animate-drop rounded-box border border-line bg-bg-2 py-1"
-                >
-                    {mentionMatches.map((m, i) => (
-                        <li
-                            key={m.userId}
-                            role="option"
-                            aria-selected={i === currentMention}
-                            onMouseDown={(e) => {
-                                e.preventDefault();
-                                insertMention(m);
-                            }}
-                            // Ending the touch here keeps focus in the box, so the keyboard stays up.
-                            onTouchEnd={(e) => {
-                                e.preventDefault();
-                                insertMention(m);
-                            }}
-                            className={cn(
-                                'flex cursor-default gap-[1ch] px-[1ch]',
-                                touch
-                                    ? 'min-h-[44px] items-center gap-[1.5ch] hover:bg-bg-2 active:bg-select'
-                                    : i === currentMention && 'bg-select',
-                                touch && i === currentMention && 'bg-select',
-                            )}
-                        >
-                            {touch ? (
-                                <>
-                                    <span aria-hidden className="contents">
-                                        <Avatar
-                                            name={m.name}
-                                            src={services.api.assetUrl(m.image)}
-                                            size={28}
-                                        />
-                                    </span>
-                                    <span className="min-w-0 leading-tight">
-                                        <span className="petal-content block truncate text-fg">
-                                            {m.name}
-                                        </span>
-                                        <span className="petal-content block truncate text-[0.9em] text-dim">
-                                            @{m.username}
-                                        </span>
-                                    </span>
-                                </>
-                            ) : (
-                                <>
-                                    <span className="w-[1ch] text-accent">
-                                        {i === currentMention ? '›' : ''}
-                                    </span>
-                                    <span className="petal-content text-accent">@{m.name}</span>
-                                    <span className="petal-content ml-auto truncate text-dim">
-                                        @{m.username}
-                                    </span>
-                                </>
-                            )}
-                        </li>
-                    ))}
-                    {!touch && (
-                        <li className="border-t border-line px-[1ch] pt-1 text-dim">
-                            {rich(s.mentionKeys, { arrows: '↑↓' })}
-                        </li>
-                    )}
-                </ul>
+                <MentionPicker
+                    matches={mentionMatches}
+                    current={currentMention}
+                    touch={touch}
+                    onPick={insertMention}
+                />
             )}
             {(replyTo || editing) && (
                 <div className="flex animate-fade-in gap-[1ch] px-[1ch] text-dim">
@@ -504,84 +323,14 @@ export function Composer({
                 </div>
             )}
             {uploads.length > 0 && (
-                <div className="flex flex-wrap gap-[1ch] px-[1ch] pb-1">
-                    {uploads.map((u) => (
-                        <span
-                            key={u.key}
-                            className={cn(
-                                'inline-flex max-w-[40ch] animate-slide-in gap-[1ch] rounded-[4px] border px-[1ch]',
-                                u.error ? 'border-err/60 text-err' : 'border-line text-dim',
-                            )}
-                        >
-                            {u.attachment ? (
-                                <span className="text-accent">▣</span>
-                            ) : u.error ? (
-                                <Icon name="cross" />
-                            ) : u.waiting ? (
-                                <span aria-hidden>…</span>
-                            ) : (
-                                <Spinner />
-                            )}
-                            <span className="petal-content truncate">{u.file.name}</span>
-                            <span className="shrink-0">
-                                {u.error ?? (u.waiting ? s.waiting : fileSize(u.file.size))}
-                            </span>
-                            {u.error && !offline && (
-                                <button
-                                    type="button"
-                                    aria-label={s.retryFile(u.file.name)}
-                                    onClick={() => startUpload(u.key, u.file)}
-                                    className="shrink-0 text-fg underline outline-none hover:text-accent focus-visible:text-accent"
-                                >
-                                    {strings.common.retry}
-                                </button>
-                            )}
-                            <button
-                                type="button"
-                                aria-label={s.removeFile(u.file.name)}
-                                onClick={() => {
-                                    setUploads((list) => list.filter((x) => x.key !== u.key));
-                                    if (u.attachment) {
-                                        services.api
-                                            .delete(`/api/attachments/${u.attachment.id}`)
-                                            .catch(() => {});
-                                    }
-                                }}
-                                className="hover:text-fg"
-                            >
-                                ×
-                            </button>
-                        </span>
-                    ))}
-                </div>
+                <UploadChips
+                    uploads={uploads}
+                    offline={offline}
+                    onRetry={retry}
+                    onRemove={remove}
+                />
             )}
-            {phone && selecting && (
-                <div
-                    role="toolbar"
-                    aria-label={s.formatBar}
-                    className="mb-1.5 flex animate-rise gap-1 overflow-x-auto"
-                >
-                    {BAR.map((b) => (
-                        <button
-                            key={b.kind}
-                            type="button"
-                            aria-label={b.label}
-                            // Keeps the selection and the keyboard; a focus change would drop both.
-                            onPointerDown={(e) => e.preventDefault()}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => applyFormat(b.kind)}
-                            className={cn(
-                                'grid h-[40px] min-w-[44px] place-items-center rounded-box border border-line text-fg normal-case outline-none hover:bg-bg-2 active:bg-select',
-                                b.kind === 'bold' && 'font-bold',
-                                b.kind === 'italic' && 'italic',
-                                b.kind === 'strike' && 'line-through',
-                            )}
-                        >
-                            {b.glyph}
-                        </button>
-                    ))}
-                </div>
-            )}
+            {phone && selecting && <FormatBar onFormat={applyFormat} />}
             <div className="flex items-end gap-[1ch]">
                 {phone && canSend && (
                     <IconButton

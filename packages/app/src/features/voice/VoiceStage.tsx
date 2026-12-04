@@ -1,8 +1,6 @@
-import type { Participant } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Box, Button, Choice, cn, Icon, Kbd, nameColor, Spinner } from '@petal/ui';
-import { useServices } from '#app/lib/services';
+import { Box, Button, Choice, cn, Icon, Kbd, nameColor, Spinner } from '@petal/ui';
 import { useRealtime } from '#app/lib/realtime';
 import { Content, rich } from '#app/lib/rich';
 import type { ChatTarget } from '#app/lib/target';
@@ -19,12 +17,15 @@ import {
     tileId,
     togglePin,
     useLastSpeaker,
-    type TileId,
 } from './stage';
 import { ModerationMenu } from './ModerationMenu';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { VideoTile, type TileProps } from './VideoTile';
 
+import { GridLayout } from './GridLayout';
+import { PhonePrejoin } from './PhonePrejoin';
+import { SpeakerLayout } from './SpeakerLayout';
+import { useTiles, type Tile } from './useTiles';
 const s = strings.voice.stage;
 
 export function VoiceStage({ target }: { target: ChatTarget }) {
@@ -133,73 +134,6 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
     }
 
     return <CallView target={target} name={name} />;
-}
-
-interface Tile {
-    id: TileId;
-    props: TileProps;
-    participant?: Participant;
-}
-
-function useTiles(target: ChatTarget, name: (userId: string) => string): Tile[] {
-    const me = useMe();
-    const v = voice.use();
-    const here = participants.use()[target.channelId] ?? [];
-    const people = here.length
-        ? here
-        : [
-              {
-                  userId: me.id,
-                  muted: v.muted,
-                  deafened: v.deafened,
-                  serverMuted: v.serverMuted,
-                  serverDeafened: v.serverDeafened,
-                  camera: false,
-                  screen: false,
-              },
-          ];
-    const screens = [
-        ...(v.local.screen
-            ? [{ userId: me.id, track: v.local.screen, consumerId: undefined }]
-            : []),
-        ...Object.entries(v.remotes).flatMap(([userId, m]) =>
-            m.screen ? [{ userId, track: m.screen.track, consumerId: m.screen.consumerId }] : [],
-        ),
-    ];
-    return [
-        ...screens.map((x) => ({
-            id: tileId('screen', x.userId),
-            props: {
-                userId: x.userId,
-                name: name(x.userId),
-                track: x.track,
-                consumerId: x.consumerId,
-                screen: true,
-                isMe: x.userId === me.id,
-            },
-        })),
-        ...people.map((p) => {
-            const isMe = p.userId === me.id;
-            const remote = v.remotes[p.userId];
-            return {
-                id: tileId('cam', p.userId),
-                props: {
-                    userId: p.userId,
-                    name: name(p.userId),
-                    track: isMe ? v.local.camera : remote?.camera?.track,
-                    consumerId: isMe ? undefined : remote?.camera?.consumerId,
-                    mirror: isMe,
-                    muted: isMe ? v.muted : p.muted,
-                    deafened: isMe ? v.deafened : p.deafened,
-                    serverMuted: p.serverMuted,
-                    serverDeafened: p.serverDeafened,
-                    image: target.members.find((m) => m.userId === p.userId)?.image,
-                    isMe,
-                },
-                participant: p,
-            };
-        }),
-    ];
 }
 
 function CallView({ target, name }: { target: ChatTarget; name: (userId: string) => string }) {
@@ -326,48 +260,16 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
                     )}
                 </div>
             )}
-            {phone && p.callLayout === 'grid' ? (
-                <div
-                    className={cn(
-                        'grid min-h-0 flex-1 gap-2 overflow-y-auto',
-                        // One or two people share the height; more go into two columns that scroll.
-                        tiles.length <= 2
-                            ? 'auto-rows-fr'
-                            : 'grid-cols-2 auto-rows-[minmax(160px,1fr)]',
-                    )}
-                >
-                    {tiles.map((t) => tile(t, { fill: true }))}
-                </div>
-            ) : p.callLayout === 'grid' ? (
-                <div className="flex min-h-0 flex-1 flex-col gap-[1ch] overflow-y-auto">
-                    {screens.map((t) => tile(t, { large: true }))}
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,32ch),1fr))] gap-[1ch]">
-                        {tiles.filter((t) => !t.props.screen).map((t) => tile(t))}
-                    </div>
-                </div>
+            {p.callLayout === 'grid' ? (
+                <GridLayout tiles={tiles} screens={screens} phone={phone} tile={tile} />
             ) : (
-                <div
-                    className={cn('flex min-h-0 flex-1 gap-[1ch]', side ? 'flex-row' : 'flex-col')}
-                >
-                    <div className="flex min-h-0 min-w-0 flex-1">
-                        {featured && tile(featured, { fill: true })}
-                    </div>
-                    {others.length > 0 && (
-                        <div
-                            aria-label={s.participants}
-                            className={cn(
-                                'flex shrink-0 gap-[1ch]',
-                                side
-                                    ? 'w-[30ch] flex-col overflow-y-auto'
-                                    : phone
-                                      ? 'h-[96px] flex-row gap-2 overflow-x-auto [&>*]:w-[96px] [&>*]:shrink-0'
-                                      : 'flex-row overflow-x-auto [&>*]:w-[28ch] [&>*]:shrink-0',
-                            )}
-                        >
-                            {others.map((t) => tile(t, phone ? { fill: true } : {}))}
-                        </div>
-                    )}
-                </div>
+                <SpeakerLayout
+                    featured={featured}
+                    others={others}
+                    side={side}
+                    phone={phone}
+                    tile={tile}
+                />
             )}
             {full && <FullscreenView tiles={tiles} />}
         </div>
@@ -483,76 +385,6 @@ function FullscreenView({ tiles }: { tiles: Tile[] }) {
                     })}
                 </span>
             </div>
-        </div>
-    );
-}
-
-function PhonePrejoin({
-    target,
-    here,
-    name,
-}: {
-    target: ChatTarget;
-    here: Participant[];
-    name(userId: string): string;
-}) {
-    const { api } = useServices();
-    const { socket } = useRealtime();
-    const me = useMe();
-    const v = voice.use();
-    const image = (userId: string) =>
-        target.members.find((m) => m.userId === userId)?.image ?? null;
-    const elsewhere = here.some((p) => p.userId === me.id);
-    return (
-        <div className="flex min-h-0 flex-1 animate-rise flex-col gap-3 p-[2ch]">
-            <section className="rounded-box border border-line p-[1.5ch]">
-                <h2 className="mb-2 text-[0.9em] text-dim">{here.length ? s.here : s.empty}</h2>
-                {here.length > 0 && (
-                    <ul className="flex flex-wrap gap-[2ch]">
-                        {here.map((p) => (
-                            <li key={p.userId} className="flex w-[8ch] flex-col items-center gap-1">
-                                <Avatar
-                                    name={name(p.userId)}
-                                    src={api.assetUrl(image(p.userId))}
-                                    size={44}
-                                    className={cn(
-                                        !image(p.userId) && nameColor(p.userId, p.userId === me.id),
-                                    )}
-                                />
-                                <span className="petal-content w-full truncate text-center text-[0.9em]">
-                                    {name(p.userId)}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </section>
-            <div className="flex-1" />
-            {elsewhere && <p className="text-center text-dim">{s.elsewhere}</p>}
-            {v.status === 'error' && v.error && (
-                <p className="text-err">
-                    <Icon name="cross" /> {v.error}
-                </p>
-            )}
-            <button
-                type="button"
-                disabled={!socket || v.status === 'joining'}
-                onClick={() => socket && void joinVoice(socket, target.channelId, target.serverId)}
-                className="min-h-[52px] rounded-box bg-accent font-bold text-accent-ink outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-60"
-            >
-                {v.status === 'joining'
-                    ? s.joining
-                    : elsewhere
-                      ? s.moveHere
-                      : rich(s.join, {
-                            channel: (
-                                <>
-                                    <span aria-hidden>♪ </span>
-                                    <Content>{target.name}</Content>
-                                </>
-                            ),
-                        })}
-            </button>
         </div>
     );
 }

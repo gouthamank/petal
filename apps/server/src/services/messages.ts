@@ -9,35 +9,21 @@ import {
     type ChannelRead,
     type Message,
     type MessagePage,
-    type Reaction,
-    type ThreadSummary,
 } from '@petal/protocol';
 import { schema, type Db } from '#server/db';
 import { AppError } from '#server/errors';
 import { rooms } from '#server/socket/realtime';
 import type { DmService } from './dms';
-import { FILES_PREFIX } from './storage';
 import type { PermissionService } from './permissions';
+import { createHydrator, toAttachment } from './messages/hydrate';
+import { readsFor } from './messages/reads';
 import { uuidv7 } from './uuidv7';
 import { strings } from '@petal/strings';
 import type { FriendService } from './friends';
 
-const { messages, reactions, attachments, channelReads, channels, serverMembers, user } = schema;
+const { messages, reactions, attachments, channelReads, channels, serverMembers } = schema;
 
 const MAX_DISTINCT_REACTIONS = 20;
-const THREAD_FACES = 3;
-const REPLY_SNIPPET = 140;
-
-type MessageRow = typeof messages.$inferSelect;
-type AttachmentRow = typeof attachments.$inferSelect;
-
-const toAttachment = (a: AttachmentRow): Attachment => ({
-    id: a.id,
-    name: a.name,
-    size: a.size,
-    mime: a.mime,
-    url: `${FILES_PREFIX}${a.key.split('/').map(encodeURIComponent).join('/')}`,
-});
 
 export function createMessageService(
     db: Db,
@@ -45,6 +31,8 @@ export function createMessageService(
     dms: DmService,
     friends: FriendService,
 ) {
+    const { hydrate, one, reactionsFor } = createHydrator(db);
+
     async function channelFor(channelId: string, userId: string) {
         const [channel] = await db.select().from(channels).where(eq(channels.id, channelId));
         if (!channel) throw new AppError('NOT_FOUND', 'Channel not found');
@@ -59,44 +47,6 @@ export function createMessageService(
         }
         const { permissions: perms } = await permissions.requireChannel(channelId, userId);
         return { channel, perms, participantIds: null, audience: [rooms.channel(channel.id)] };
-    }
-
-    async function readsFor(userId: string, visible: string[]): Promise<ChannelRead[]> {
-        if (!visible.length) return [];
-        const rows = await db
-            .select({
-                channelId: channels.id,
-                lastReadId: channelReads.lastReadId,
-                lastMessageId: sql<string | null>`max(${messages.id}::text)`,
-            })
-            .from(channels)
-            .leftJoin(
-                channelReads,
-                and(eq(channelReads.channelId, channels.id), eq(channelReads.userId, userId)),
-            )
-            .leftJoin(messages, and(eq(messages.channelId, channels.id), isNull(messages.threadId)))
-            .where(and(inArray(channels.id, visible), eq(channels.type, 'text')))
-            .groupBy(channels.id, channelReads.lastReadId);
-        const counts = await db.execute<{ channel_id: string; count: number }>(sql`
-            select m.channel_id, count(*)::int as count
-            from ${messages} m
-            join ${channels} c on c.id = m.channel_id
-            left join ${channelReads} r on r.channel_id = m.channel_id and r.user_id = ${userId}
-            where ${inArray(sql`m.channel_id`, visible)}
-              and m.deleted_at is null
-              and m.thread_id is null
-              and ${userId} = any(m.mentions)
-              and m.author_id is distinct from ${userId}
-              and (r.last_read_id is null or m.id > r.last_read_id)
-            group by m.channel_id
-        `);
-        const mentionsBy = new Map([...counts].map((c) => [c.channel_id, Number(c.count)]));
-        return rows.map((r) => ({
-            channelId: r.channelId,
-            lastReadId: r.lastReadId,
-            lastMessageId: r.lastMessageId,
-            mentionCount: mentionsBy.get(r.channelId) ?? 0,
-        }));
     }
 
     type Access = Awaited<ReturnType<typeof channelFor>>;
@@ -121,120 +71,6 @@ export function createMessageService(
             .where(and(eq(serverMembers.serverId, serverId), inArray(serverMembers.userId, ids)));
         const members = new Set(rows.map((r) => r.userId));
         return ids.filter((id) => members.has(id));
-    }
-
-    async function reactionsFor(messageIds: string[]): Promise<Map<string, Reaction[]>> {
-        const out = new Map<string, Reaction[]>();
-        if (!messageIds.length) return out;
-        const rows = await db
-            .select()
-            .from(reactions)
-            .where(inArray(reactions.messageId, messageIds))
-            .orderBy(reactions.createdAt);
-        for (const r of rows) {
-            const list = out.get(r.messageId) ?? [];
-            const existing = list.find((x) => x.emoji === r.emoji);
-            if (existing) existing.userIds.push(r.userId);
-            else list.push({ emoji: r.emoji, userIds: [r.userId] });
-            out.set(r.messageId, list);
-        }
-        return out;
-    }
-
-    async function threadsFor(rootIds: string[]): Promise<Map<string, ThreadSummary>> {
-        const out = new Map<string, ThreadSummary>();
-        if (!rootIds.length) return out;
-        const rows = await db
-            .select({
-                rootId: messages.threadId,
-                replyCount: sql<number>`count(*)::int`,
-                lastReplyAt: sql<string>`max(${messages.createdAt})`,
-                participantIds: sql<
-                    string[]
-                >`(array_agg(distinct ${messages.authorId}) filter (where ${messages.authorId} is not null))[1:${sql.raw(String(THREAD_FACES))}]`,
-            })
-            .from(messages)
-            .where(and(inArray(messages.threadId, rootIds), isNull(messages.deletedAt)))
-            .groupBy(messages.threadId);
-        for (const r of rows) {
-            if (!r.rootId) continue;
-            out.set(r.rootId, {
-                replyCount: Number(r.replyCount),
-                lastReplyAt: new Date(r.lastReplyAt).toISOString(),
-                participantIds: r.participantIds ?? [],
-            });
-        }
-        return out;
-    }
-
-    async function hydrate(rows: MessageRow[]): Promise<Message[]> {
-        if (!rows.length) return [];
-        const ids = rows.map((r) => r.id);
-        const replyIds = [
-            ...new Set(rows.map((r) => r.replyToId).filter((id): id is string => !!id)),
-        ];
-        const replies = replyIds.length
-            ? await db.select().from(messages).where(inArray(messages.id, replyIds))
-            : [];
-        const authorIds = [
-            ...new Set(
-                [...rows, ...replies].map((r) => r.authorId).filter((id): id is string => !!id),
-            ),
-        ];
-        const authors = authorIds.length
-            ? await db
-                  .select({ id: user.id, name: user.name, image: user.image })
-                  .from(user)
-                  .where(inArray(user.id, authorIds))
-            : [];
-        const authorById = new Map(authors.map((a) => [a.id, a]));
-        const replyById = new Map(replies.map((r) => [r.id, r]));
-        const files = await db
-            .select()
-            .from(attachments)
-            .where(inArray(attachments.messageId, ids));
-        const reactionsById = await reactionsFor(ids);
-        const threads = await threadsFor(rows.filter((r) => !r.threadId).map((r) => r.id));
-
-        return rows.map((r) => {
-            const author = r.authorId ? authorById.get(r.authorId) : undefined;
-            const reply = r.replyToId ? replyById.get(r.replyToId) : undefined;
-            const replyAuthor = reply?.authorId ? authorById.get(reply.authorId) : undefined;
-            return {
-                id: r.id,
-                channelId: r.channelId,
-                threadId: r.threadId,
-                thread: threads.get(r.id) ?? null,
-                authorId: r.authorId,
-                authorName: author?.name ?? 'deleted user',
-                authorImage: author?.image ?? null,
-                content: r.deletedAt ? null : r.content,
-                mentions: r.deletedAt ? [] : r.mentions,
-                replyTo: reply
-                    ? {
-                          id: reply.id,
-                          authorId: reply.authorId,
-                          authorName: replyAuthor?.name ?? 'deleted user',
-                          content: reply.deletedAt
-                              ? null
-                              : (reply.content ?? '').slice(0, REPLY_SNIPPET),
-                      }
-                    : null,
-                attachments: r.deletedAt
-                    ? []
-                    : files.filter((f) => f.messageId === r.id).map(toAttachment),
-                reactions: r.deletedAt ? [] : (reactionsById.get(r.id) ?? []),
-                editedAt: r.editedAt?.toISOString() ?? null,
-                deletedAt: r.deletedAt?.toISOString() ?? null,
-                createdAt: r.createdAt.toISOString(),
-                nonce: r.nonce,
-            };
-        });
-    }
-
-    async function one(messageId: string): Promise<Message> {
-        const [row] = await db.select().from(messages).where(eq(messages.id, messageId));
-        return (await hydrate([row!]))[0]!;
     }
 
     return {
@@ -505,10 +341,10 @@ export function createMessageService(
         },
 
         async reads(serverId: string, userId: string): Promise<ChannelRead[]> {
-            return readsFor(userId, await permissions.visibleChannelIds(serverId, userId));
+            return readsFor(db, userId, await permissions.visibleChannelIds(serverId, userId));
         },
 
-        readsFor,
+        readsFor: (userId: string, visible: string[]) => readsFor(db, userId, visible),
 
         async checkUploadAllowed(userId: string, size?: number) {
             const [row] = await db

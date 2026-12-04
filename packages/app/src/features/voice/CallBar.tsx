@@ -10,7 +10,7 @@ import {
     toggleMute,
     toggleScreen,
 } from '#app/voice/controller';
-import { MIC_BLOCKED, MIC_UNAVAILABLE } from '#app/voice/session';
+import { MIC_BLOCKED, MIC_UNAVAILABLE } from '#app/voice/mic';
 import { participants, voice } from '#app/voice/store';
 import { useServices } from '#app/lib/services';
 import { inspectorOpen, inspectorPopped, toggleInspector } from '#app/voice/ui';

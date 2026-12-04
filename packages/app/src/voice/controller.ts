@@ -3,7 +3,8 @@ import { strings } from '@petal/strings';
 import { micSettings, prefs } from '#app/lib/prefs';
 import type { PetalSocket } from '#app/lib/socket';
 import { flash } from '#app/lib/status';
-import { isDenied, VoiceSession, type SessionOptions } from './session';
+import { isDenied } from './mic';
+import { VoiceSession, type SessionOptions } from './session';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
 
 const errors = strings.voice.errors;

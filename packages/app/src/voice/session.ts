@@ -9,31 +9,19 @@ import {
     type MediaSource,
     type RemoteProducer,
 } from '@petal/protocol';
-import { strings } from '@petal/strings';
-import {
-    browserSuppression,
-    createMicProcessor,
-    type MicProcessor,
-    type MicSettings,
-} from '#app/audio/micProcessor';
+import type { MicSettings } from '#app/audio/micProcessor';
 import type { PetalSocket } from '#app/lib/socket';
+import {
+    isDenied,
+    isMediaError,
+    MIC_BLOCKED,
+    MIC_RETRY_MS,
+    MIC_UNAVAILABLE,
+    MicSource,
+    OPUS_OPTIONS,
+} from './mic';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
-
-// Every Opus producer on a transport shares one payload type, so their fmtp params must match.
-const OPUS_OPTIONS = { opusStereo: false, opusDtx: true, opusFec: true };
-
-export const MIC_BLOCKED = strings.voice.errors.micBlocked;
-export const MIC_UNAVAILABLE = strings.voice.errors.micUnavailable;
-
-export const micConstraints = (
-    deviceId: string | null | undefined,
-    noiseSuppression: boolean,
-): MediaTrackConstraints => ({
-    deviceId: deviceId ? { exact: deviceId } : undefined,
-    echoCancellation: true,
-    autoGainControl: true,
-    noiseSuppression,
-});
+import { createTransport, IceWatch, type TransportHost } from './transports';
 
 export const cameraConstraints = (deviceId: string | null | undefined): MediaTrackConstraints => ({
     deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -41,21 +29,6 @@ export const cameraConstraints = (deviceId: string | null | undefined): MediaTra
     height: { ideal: 720 },
     frameRate: { ideal: 30 },
 });
-
-export const isDenied = (err: unknown) =>
-    (err as { name?: string } | null)?.name === 'NotAllowedError';
-
-const MEDIA_ERRORS = new Set([
-    'NotAllowedError',
-    'NotFoundError',
-    'NotReadableError',
-    'OverconstrainedError',
-    'SecurityError',
-    'AbortError',
-]);
-const isMediaError = (err: unknown) =>
-    MEDIA_ERRORS.has((err as { name?: string } | null)?.name ?? '');
-const MIC_RETRY_MS = 1500;
 
 export interface MediaProvider {
     getUserMedia(constraints: MediaStreamConstraints): Promise<MediaStream>;
@@ -73,9 +46,6 @@ export interface SessionOptions {
     // Called when ICE restart could not bring a transport back, so the caller can rejoin from scratch.
     onTransportLost?: () => void;
 }
-
-const ICE_DISCONNECTED_WAIT_MS = 3_000;
-const ICE_RESTART_TIMEOUT_MS = 10_000;
 
 const CAMERA_ENCODINGS: types.RtpEncodingParameters[] = [
     { rid: 'r0', maxBitrate: 150_000, scaleResolutionDownBy: 4 },
@@ -99,13 +69,12 @@ export class VoiceSession {
     recv?: types.Transport;
     readonly producers = new Map<MediaSource, types.Producer>();
     readonly consumers = new Map<string, ConsumerEntry>();
-    private processor?: MicProcessor;
-    private processorFailed = false;
-    private rawMic?: MediaStreamTrack;
     private offs: Array<() => void> = [];
-    private iceTimers = new Map<string, ReturnType<typeof setTimeout>>();
     private closed = false;
     private readonly media: MediaProvider;
+    private readonly mic: MicSource;
+    private readonly host: TransportHost;
+    private readonly ice: IceWatch;
 
     constructor(
         private readonly socket: PetalSocket,
@@ -115,6 +84,17 @@ export class VoiceSession {
             getUserMedia: (c) => navigator.mediaDevices.getUserMedia(c),
             getDisplayMedia: (c) => navigator.mediaDevices.getDisplayMedia(c),
         };
+        this.mic = new MicSource(
+            (c) => this.media.getUserMedia(c),
+            () => this.opts.mic,
+        );
+        this.host = {
+            request: (event, input) => this.request(event, input),
+            closed: () => this.closed,
+            socketConnected: () => this.socket.connected,
+            onLost: () => this.opts.onTransportLost?.(),
+        };
+        this.ice = new IceWatch(this.host);
     }
 
     private async request<E extends ClientEventName>(
@@ -200,8 +180,20 @@ export class VoiceSession {
                 }),
         );
 
-        this.send = await this.createTransport('send');
-        this.recv = await this.createTransport('recv');
+        this.send = await createTransport(
+            this.device,
+            'send',
+            this.iceServers,
+            this.host,
+            this.ice,
+        );
+        this.recv = await createTransport(
+            this.device,
+            'recv',
+            this.iceServers,
+            this.host,
+            this.ice,
+        );
         patchVoice({ status: 'connected', since: Date.now() });
         await Promise.all(ack.producers.map((p) => this.consume(p)));
         if (voice.get().serverMuted || voice.get().serverDeafened) return;
@@ -224,88 +216,6 @@ export class VoiceSession {
         }
     }
 
-    private async createTransport(direction: 'send' | 'recv') {
-        const opts = await this.request('voice:transport:create', { direction });
-        const transport =
-            direction === 'send'
-                ? this.device!.createSendTransport({
-                      ...(opts as unknown as types.TransportOptions),
-                      iceServers: this.iceServers,
-                  })
-                : this.device!.createRecvTransport({
-                      ...(opts as unknown as types.TransportOptions),
-                      iceServers: this.iceServers,
-                  });
-        transport.on('connect', ({ dtlsParameters }, done, fail) => {
-            this.request('voice:transport:connect', {
-                transportId: transport.id,
-                dtlsParameters: dtlsParameters as unknown as Record<string, unknown>,
-            }).then(() => done(), fail);
-        });
-        if (direction === 'send') {
-            transport.on('produce', ({ kind, rtpParameters, appData }, done, fail) => {
-                this.request('voice:produce', {
-                    transportId: transport.id,
-                    kind,
-                    rtpParameters: rtpParameters as unknown as Record<string, unknown>,
-                    source: appData.source as MediaSource,
-                }).then(({ producerId }) => done({ id: producerId }), fail);
-            });
-        }
-        transport.on('connectionstatechange', (state) => {
-            logSignal('·', `${direction}.connectionState`, state);
-            this.watchIce(transport, state);
-        });
-        return transport;
-    }
-
-    private clearIceTimer(transport: types.Transport) {
-        clearTimeout(this.iceTimers.get(transport.id));
-        this.iceTimers.delete(transport.id);
-    }
-
-    // `disconnected` often heals by itself, so it gets a few seconds before an ICE restart; `failed` does not.
-    private watchIce(transport: types.Transport, state: string) {
-        if (this.closed) return;
-        if (state === 'connected') {
-            this.clearIceTimer(transport);
-            if (voice.get().status === 'reconnecting' && this.socket.connected)
-                patchVoice({ status: 'connected' });
-        } else if (state === 'disconnected' && !this.iceTimers.has(transport.id)) {
-            this.iceTimers.set(
-                transport.id,
-                setTimeout(() => void this.restartIce(transport), ICE_DISCONNECTED_WAIT_MS),
-            );
-        } else if (state === 'failed') {
-            this.clearIceTimer(transport);
-            void this.restartIce(transport);
-        }
-    }
-
-    private async restartIce(transport: types.Transport) {
-        if (this.closed || transport.closed || !this.socket.connected) return;
-        patchVoice({ status: 'reconnecting' });
-        try {
-            const { iceParameters } = await this.request('voice:transport:restartIce', {
-                transportId: transport.id,
-            });
-            await transport.restartIce({
-                iceParameters: iceParameters as unknown as types.IceParameters,
-            });
-        } catch (err) {
-            logSignal('·', 'restartIce', (err as Error).message, true);
-        }
-        this.clearIceTimer(transport);
-        this.iceTimers.set(
-            transport.id,
-            setTimeout(() => {
-                this.iceTimers.delete(transport.id);
-                if (!this.closed && transport.connectionState !== 'connected')
-                    this.opts.onTransportLost?.();
-            }, ICE_RESTART_TIMEOUT_MS),
-        );
-    }
-
     // Picks the call back up on a new socket: consume what started meanwhile, drop what ended.
     async resume(channelId: string) {
         const { producers, ownProducerIds } = await this.request('voice:resume', { channelId });
@@ -321,7 +231,7 @@ export class VoiceSession {
             if (!mine.has(producer.id)) this.forgetProducer(source);
         for (const transport of [this.send, this.recv]) {
             if (transport && transport.connectionState !== 'connected')
-                this.watchIce(transport, 'failed');
+                this.ice.watch(transport, 'failed');
         }
     }
 
@@ -372,51 +282,16 @@ export class VoiceSession {
         });
     }
 
-    private async micTrack(deviceId?: string | null): Promise<MediaStreamTrack> {
-        const mic = this.opts.mic;
-        const stream = await this.media.getUserMedia({
-            audio: micConstraints(
-                deviceId,
-                !!mic && browserSuppression(mic.suppression, !this.processorFailed),
-            ),
-        });
-        const raw = stream.getAudioTracks()[0]!;
-        this.rawMic?.stop();
-        this.rawMic = raw;
-        if (!mic || this.processorFailed) return raw;
-        if (this.processor) {
-            this.processor.replaceSource(raw);
-            return this.processor.track;
-        }
-        try {
-            this.processor = await createMicProcessor(raw, mic);
-            logSignal('·', 'mic', `processing on (${mic.suppression})`);
-            return this.processor.track;
-        } catch (err) {
-            logSignal('·', 'mic', `processing unavailable: ${(err as Error).message}`, true);
-            this.processorFailed = true;
-            if (browserSuppression(mic.suppression, false))
-                await raw.applyConstraints(micConstraints(deviceId, true)).catch(() => {});
-            return raw;
-        }
-    }
-
     // Gate changes apply live; a suppression change reopens the mic, since browsers ignore it on a live track.
     async configureMic(mic: MicSettings) {
         const prev = this.opts.mic;
         this.opts.mic = mic;
-        this.processor?.configure(mic);
-        const ok = !this.processorFailed;
-        if (
-            !prev ||
-            browserSuppression(prev.suppression, ok) === browserSuppression(mic.suppression, ok)
-        )
-            return;
+        if (!this.mic.configure(prev, mic)) return;
         if (this.producers.has('mic')) await this.switchMic(this.opts.micId ?? null);
     }
 
     async startMic() {
-        const track = await this.micTrack(this.opts.micId);
+        const track = await this.mic.open(this.opts.micId);
         const producer = await this.send!.produce({
             track,
             codecOptions: OPUS_OPTIONS,
@@ -447,7 +322,7 @@ export class VoiceSession {
         this.opts.micId = deviceId;
         const producer = this.producers.get('mic');
         if (!producer) return;
-        const track = await this.micTrack(deviceId);
+        const track = await this.mic.open(deviceId);
         if (producer.track !== track) await producer.replaceTrack({ track });
     }
 
@@ -535,7 +410,7 @@ export class VoiceSession {
         this.producers.delete(source);
         producer.close();
         // The processed mic track is reused by the next startMic, so only the raw input stops.
-        if (source === 'mic') this.rawMic?.stop();
+        if (source === 'mic') this.mic.stopRaw();
         else producer.track?.stop();
         patchVoice((s) => {
             const local = { ...s.local };
@@ -573,16 +448,14 @@ export class VoiceSession {
     async leave(notify = true) {
         if (this.closed) return;
         this.closed = true;
-        this.iceTimers.forEach((timer) => clearTimeout(timer));
-        this.iceTimers.clear();
+        this.ice.dispose();
         this.offs.forEach((off) => off());
         for (const producer of this.producers.values()) {
             producer.track?.stop();
             producer.close();
         }
         this.producers.clear();
-        this.rawMic?.stop();
-        this.processor?.cleanup();
+        this.mic.close();
         this.consumers.forEach((c) => c.consumer.close());
         this.consumers.clear();
         this.send?.close();

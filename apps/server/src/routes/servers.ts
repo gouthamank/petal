@@ -13,6 +13,7 @@ import type { Auth } from '#server/auth';
 import { AppError } from '#server/errors';
 import { parseBody, requireUser } from '#server/http';
 import type { PermissionService } from '#server/services/permissions';
+import type { PresenceService } from '#server/services/presence';
 import type { RoleService } from '#server/services/roles';
 import type { ServerService } from '#server/services/servers';
 import type { Storage } from '#server/services/storage';
@@ -29,6 +30,7 @@ export interface ServerRouteDeps {
     realtime: Realtime;
     storage: Storage;
     voice: VoiceService;
+    presence: PresenceService;
 }
 
 type ServerParams = { Params: { serverId: string } };
@@ -38,7 +40,17 @@ type InviteParams = { Params: { code: string } };
 
 export function registerServerRoutes(
     http: FastifyInstance,
-    { auth, servers, permissions, roles, refresh, realtime, storage, voice }: ServerRouteDeps,
+    {
+        auth,
+        servers,
+        permissions,
+        roles,
+        refresh,
+        realtime,
+        storage,
+        voice,
+        presence,
+    }: ServerRouteDeps,
 ) {
     const channelIds = async (serverId: string) =>
         (await permissions.serverChannels(serverId)).map((c) => c.id);
@@ -207,7 +219,10 @@ export function registerServerRoutes(
     });
 
     http.get<InviteParams>('/api/invites/:code', async (request) =>
-        servers.previewInvite(request.params.code),
+        servers.previewInvite(
+            request.params.code,
+            (id) => presence.effective(id).status !== 'offline',
+        ),
     );
 
     http.post<InviteParams>('/api/invites/:code/accept', async (request) => {

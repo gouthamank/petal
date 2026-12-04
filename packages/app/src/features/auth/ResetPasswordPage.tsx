@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
-import { Button, Field, Input, Notice } from '@petal/ui';
+import { Field, Notice } from '@petal/ui';
 import { resetPasswordRoute } from '#app/router';
 import { useServices } from '#app/lib/services';
-import { AuthCard, linkClass } from './AuthLayout';
+import { AuthButton, AuthCard, linkClass, PasswordInput } from './AuthLayout';
 
 const s = strings.auth;
 
@@ -58,9 +58,9 @@ export function ResetPasswordPage() {
             {error && <Notice tone="error">{error}</Notice>}
             <form onSubmit={submit} className="flex flex-col gap-4">
                 <Field label={s.reset.newPassword} hint={s.fields.passwordHint}>
-                    <Input
-                        type="password"
+                    <PasswordInput
                         autoComplete="new-password"
+                        enterKeyHint="next"
                         required
                         minLength={8}
                         value={password}
@@ -68,18 +68,18 @@ export function ResetPasswordPage() {
                     />
                 </Field>
                 <Field label={s.reset.confirm}>
-                    <Input
-                        type="password"
+                    <PasswordInput
                         autoComplete="new-password"
+                        enterKeyHint="go"
                         required
                         value={confirm}
                         onChange={(e) => setConfirm(e.target.value)}
                     />
                 </Field>
                 <div className="flex justify-end">
-                    <Button type="submit" variant="primary" disabled={pending}>
+                    <AuthButton type="submit" primary disabled={pending}>
                         {pending ? s.reset.pending : s.reset.submit}
-                    </Button>
+                    </AuthButton>
                 </div>
             </form>
         </AuthCard>

@@ -17,10 +17,11 @@ export const auth = {
         passwordHint: 'At least 8 characters',
     },
     sending: 'Sending…',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     sendFailed: 'Could not send the email. Try again shortly.',
     signIn: {
         title: 'Sign in',
-        subtitle: 'Welcome back',
         newHere: 'New to Petal?',
         createAccount: 'Create an account',
         notices: {
@@ -38,7 +39,6 @@ export const auth = {
     },
     signUp: {
         title: 'Create an account',
-        subtitle: 'It takes a few seconds',
         haveAccount: 'Already have an account?',
         signIn: 'Sign in',
         failed: 'Could not create the account.',
@@ -78,5 +78,8 @@ export const auth = {
         desktop: 'The link opens in your browser. Once verified, come back and sign in.',
         resent: 'Sent. Check your inbox again.',
         resend: 'Resend email',
+        resendIn: (seconds: number) => `Resend in ${seconds}s`,
+        wrongAddress: 'Wrong address?',
+        goBack: 'Go back',
     },
 } as const;

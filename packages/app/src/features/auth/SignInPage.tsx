@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
-import { Button, Field, Input, Notice } from '@petal/ui';
+import { cn, Field, Input, Notice } from '@petal/ui';
 import { signInRoute } from '#app/router';
 import { refreshMe } from '#app/lib/session';
 import { useServices } from '#app/lib/services';
-import { AuthCard, linkClass } from './AuthLayout';
+import { PHONE, useMediaQuery } from '#app/lib/media';
+import { AuthButton, AuthCard, linkClass, PasswordInput, safeRedirect } from './AuthLayout';
 import { OAuthButtons } from './OAuthButtons';
 
 const s = strings.auth;
@@ -19,6 +20,8 @@ export function SignInPage() {
     const [error, setError] = useState<string | null>(null);
     const [unverified, setUnverified] = useState(false);
     const [pending, setPending] = useState(false);
+    const phone = useMediaQuery(PHONE);
+    const redirect = safeRedirect(search.redirect);
 
     const submit = async (e: FormEvent) => {
         e.preventDefault();
@@ -33,17 +36,16 @@ export function SignInPage() {
             return;
         }
         await refreshMe(services);
-        await navigate({ to: search.redirect?.startsWith('/') ? search.redirect : '/' });
+        await navigate({ to: redirect ?? '/' });
     };
 
     return (
         <AuthCard
             title={s.signIn.title}
-            subtitle={s.signIn.subtitle}
             footer={
                 <>
                     {s.signIn.newHere}{' '}
-                    <Link to="/sign-up" className={linkClass}>
+                    <Link to="/sign-up" search={{ redirect }} className={linkClass}>
                         {s.signIn.createAccount}
                     </Link>
                 </>
@@ -73,30 +75,40 @@ export function SignInPage() {
                     <Input
                         type="email"
                         autoComplete="email"
+                        autoCapitalize="none"
+                        enterKeyHint="next"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                     />
                 </Field>
                 <Field label={s.fields.password}>
-                    <Input
-                        type="password"
+                    <PasswordInput
                         autoComplete="current-password"
+                        enterKeyHint="go"
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                     />
                 </Field>
-                <div className="flex items-center justify-between">
-                    <Link to="/forgot-password" className={linkClass}>
+                <div
+                    className={cn(
+                        'flex',
+                        phone ? 'flex-col gap-4' : 'items-center justify-between',
+                    )}
+                >
+                    <Link
+                        to="/forgot-password"
+                        className={cn(linkClass, phone && '-mt-1 self-end')}
+                    >
                         {s.signIn.forgot}
                     </Link>
-                    <Button type="submit" variant="primary" disabled={pending}>
+                    <AuthButton type="submit" primary disabled={pending}>
                         {pending ? s.signIn.pending : s.signIn.submit}
-                    </Button>
+                    </AuthButton>
                 </div>
             </form>
-            <OAuthButtons />
+            <OAuthButtons redirect={redirect} />
         </AuthCard>
     );
 }

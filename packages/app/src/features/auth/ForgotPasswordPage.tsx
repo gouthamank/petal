@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { strings } from '@petal/strings';
-import { Button, Field, Input, Notice } from '@petal/ui';
+import { Field, Input, Notice } from '@petal/ui';
 import { configQuery } from '#app/lib/queries';
 import { Content, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
-import { AuthCard, linkClass } from './AuthLayout';
+import { AuthButton, AuthCard, linkClass } from './AuthLayout';
 
 const s = strings.auth;
 
@@ -49,19 +49,21 @@ export function ForgotPasswordPage() {
                         <Input
                             type="email"
                             autoComplete="email"
+                            autoCapitalize="none"
+                            enterKeyHint="send"
                             required
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                         />
                     </Field>
                     <div className="flex justify-end">
-                        <Button
+                        <AuthButton
                             type="submit"
-                            variant="primary"
+                            primary
                             disabled={status === 'sending' || !config}
                         >
                             {status === 'sending' ? s.sending : s.forgot.submit}
-                        </Button>
+                        </AuthButton>
                     </div>
                 </form>
             )}

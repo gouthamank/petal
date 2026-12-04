@@ -213,6 +213,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         realtime,
         storage,
         voice,
+        presence,
     });
     registerRoleRoutes(http, { auth, roles, refresh });
     registerMessageRoutes(http, { auth, messages, storage });

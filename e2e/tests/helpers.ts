@@ -10,7 +10,7 @@ interface MailSummary {
     ID: string;
 }
 
-async function verificationLink(email: string): Promise<string> {
+export async function verificationLink(email: string): Promise<string> {
     for (let i = 0; i < 50; i++) {
         const res = await fetch(`${MAILPIT}/search?query=${encodeURIComponent(`to:"${email}"`)}`);
         const { messages } = (await res.json()) as { messages: MailSummary[] };
@@ -41,7 +41,7 @@ export async function signUp(browser: Browser, name: string): Promise<Person> {
     await page.goto('/sign-up');
     await page.getByLabel(a.fields.displayName).fill(name);
     await page.getByLabel(a.fields.email).fill(email);
-    await page.getByLabel(a.fields.password).fill('correct-horse');
+    await page.getByLabel(a.fields.password, { exact: true }).fill('correct-horse');
     await page.getByRole('button', { name: a.signUp.submit }).click();
     await expect(page.getByText(a.verify.title)).toBeVisible();
     await page.goto(await verificationLink(email));

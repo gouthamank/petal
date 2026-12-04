@@ -82,6 +82,7 @@ export const invitePreviewSchema = z.object({
     code: z.string(),
     server: serverSchema.pick({ id: true, name: true, icon: true }),
     memberCount: z.number().int(),
+    onlineCount: z.number().int(),
 });
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;
 

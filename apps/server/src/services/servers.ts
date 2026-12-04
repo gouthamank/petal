@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
     DEFAULT_EVERYONE,
     PERM,
@@ -424,7 +424,10 @@ export function createServerService(db: Db, permissions: PermissionService) {
             await db.delete(invites).where(eq(invites.code, code));
         },
 
-        async previewInvite(code: string): Promise<InvitePreview> {
+        async previewInvite(
+            code: string,
+            isOnline: (userId: string) => boolean,
+        ): Promise<InvitePreview> {
             const [row] = await db
                 .select({ invite: invites, server: servers })
                 .from(invites)
@@ -432,14 +435,15 @@ export function createServerService(db: Db, permissions: PermissionService) {
                 .where(eq(invites.code, code));
             if (!row || !usable(row.invite))
                 throw new AppError('NOT_FOUND', 'This invite is invalid or has expired');
-            const [{ total }] = (await db
-                .select({ total: count() })
+            const members = await db
+                .select({ userId: serverMembers.userId })
                 .from(serverMembers)
-                .where(eq(serverMembers.serverId, row.server.id))) as [{ total: number }];
+                .where(eq(serverMembers.serverId, row.server.id));
             return {
                 code,
                 server: { id: row.server.id, name: row.server.name, icon: row.server.icon },
-                memberCount: total,
+                memberCount: members.length,
+                onlineCount: members.filter((m) => isOnline(m.userId)).length,
             };
         },
 

@@ -2,8 +2,11 @@ import { useId, type CSSProperties } from 'react';
 import {
     Activity,
     Check,
+    Eye,
+    EyeOff,
     Headphones,
     Link,
+    Mail,
     MessageSquare,
     Mic,
     MonitorUp,
@@ -29,6 +32,9 @@ const icons = {
     check: Check,
     cross: X,
     select: TextSelect,
+    eye: Eye,
+    hidden: EyeOff,
+    mail: Mail,
 };
 
 export type IconName = keyof typeof icons;

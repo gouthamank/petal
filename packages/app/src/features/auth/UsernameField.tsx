@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { usernameSchema, type UsernameAvailability } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
-import { Field, Input } from '@petal/ui';
+import { Field, Icon, Input } from '@petal/ui';
 import { useServices } from '#app/lib/services';
 
 const s = strings.auth.username;
@@ -47,17 +47,22 @@ export function UsernameField({
     aside?: ReactNode;
 }) {
     const note =
-        state === 'checking'
-            ? s.checking
-            : state === 'available'
-              ? fill(s.available, { username: value.trim().toLowerCase() })
-              : hint;
+        state === 'checking' ? (
+            s.checking
+        ) : state === 'available' ? (
+            <span className="text-ok">
+                <Icon name="check" /> {fill(s.available, { username: value.trim().toLowerCase() })}
+            </span>
+        ) : (
+            hint
+        );
     const error = state === 'taken' ? s.taken : state === 'invalid' ? s.invalid : null;
     return (
         <Field label={s.label} hint={note} error={error} aside={aside}>
             <Input
                 autoComplete="username"
                 autoCapitalize="none"
+                enterKeyHint="next"
                 spellCheck={false}
                 required
                 maxLength={32}

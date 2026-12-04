@@ -53,16 +53,17 @@ export const signInRoute = createRoute({
     component: SignInPage,
 });
 
-const signUpRoute = createRoute({
+export const signUpRoute = createRoute({
     getParentRoute: () => guestRoute,
     path: '/sign-up',
+    validateSearch: z.object({ redirect: z.string().optional() }),
     component: SignUpPage,
 });
 
 export const verifyEmailRoute = createRoute({
     getParentRoute: () => guestRoute,
     path: '/verify-email',
-    validateSearch: z.object({ email: z.string().optional() }),
+    validateSearch: z.object({ email: z.string().optional(), redirect: z.string().optional() }),
     component: VerifyEmailPage,
 });
 

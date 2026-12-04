@@ -187,7 +187,11 @@ describe('servers', () => {
             method: 'GET',
             url: `/api/invites/${invite.code}`,
         });
-        expect(preview.json()).toMatchObject({ server: { name: 'Garden' }, memberCount: 1 });
+        expect(preview.json()).toMatchObject({
+            server: { name: 'Garden' },
+            memberCount: 1,
+            onlineCount: 0,
+        });
 
         expect((await call(a, 'POST', `/api/invites/${invite.code}/accept`)).status).toBe(200);
         expect((await call(a, 'POST', `/api/invites/${invite.code}/accept`)).status).toBe(200);

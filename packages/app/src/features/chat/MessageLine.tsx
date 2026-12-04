@@ -1,4 +1,4 @@
-import { memo, useState, type MouseEvent } from 'react';
+import { memo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { list, plural, strings } from '@petal/strings';
 import {
     Button,
@@ -25,6 +25,8 @@ import { Markdown } from './Markdown';
 import { UserName } from '#app/features/profile/UserName';
 import { useLongPress } from '#app/lib/longPress';
 import { selectingText } from './selectText';
+import { keymap, matches } from '#app/lib/keymap';
+import { flash } from '#app/lib/status';
 
 const s = strings.chat;
 const t = s.message;
@@ -85,9 +87,71 @@ export const MessageLine = memo(function MessageLine({
         { native: 'a[href]' },
     );
 
-    const onDelete = (e: MouseEvent) => {
-        if (e.shiftKey) actions.remove(m);
+    // Deleting removes the focused row, so focus steps to its neighbour first.
+    const removeFrom = (row: HTMLElement | null) => {
+        const message = row?.closest<HTMLElement>('[data-message-id]');
+        const log = message?.closest('[role="log"]');
+        if (message && log?.contains(document.activeElement)) {
+            const all = [...log.querySelectorAll<HTMLElement>('[data-message-id]')];
+            const at = all.indexOf(message);
+            (all[at + 1] ?? all[at - 1])?.focus();
+        }
+        actions.remove(m);
+    };
+
+    const onDelete = (e: MouseEvent<HTMLElement>) => {
+        if (e.shiftKey) removeFrom(e.currentTarget);
         else setConfirming(true);
+    };
+
+    // The toolbar hides once the row loses focus, so a closing menu can't return to its button.
+    const backToRow = (e: Event) => {
+        const row = document.querySelector<HTMLElement>(`[data-message-id="${m.id}"]`);
+        if (!row) return;
+        e.preventDefault();
+        row.focus();
+    };
+
+    const cancelOnEsc = (e: KeyboardEvent<HTMLElement>) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        setConfirming(false);
+        e.currentTarget.closest<HTMLElement>('[data-message-id]')?.focus();
+    };
+
+    // Keys on the focused message: the same actions as its hover toolbar.
+    const onRowKey = (e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.target !== e.currentTarget || !live || phone || e.metaKey || e.ctrlKey || e.altKey)
+            return;
+        const row = e.currentTarget;
+        const act = (fn: () => void) => {
+            e.preventDefault();
+            e.stopPropagation();
+            fn();
+        };
+        if (matches(e, keymap.msgReply.keys[0]!)) return act(() => actions.reply(m));
+        if (actions.thread && !m.threadId && matches(e, keymap.msgThread.keys[0]!))
+            return act(() => actions.thread?.(m));
+        if (mine && !isAction && matches(e, keymap.msgEdit.keys[0]!))
+            return act(() => actions.edit(m));
+        if (canReact && matches(e, keymap.msgReact.keys[0]!))
+            return act(() => {
+                const trigger = row.querySelector<HTMLElement>('[data-react]');
+                trigger?.focus();
+                trigger?.dispatchEvent(
+                    new globalThis.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+                );
+            });
+        if (m.content && matches(e, keymap.msgCopy.keys[0]!))
+            return act(
+                () =>
+                    void navigator.clipboard
+                        ?.writeText(decodeMentions(m.content ?? '', label))
+                        .then(() => flash(t.copied, 'success')),
+            );
+        if (canDelete && keymap.msgDelete.keys.some((k) => e.key === k.key))
+            return act(() => (e.shiftKey ? removeFrom(row) : setConfirming(true)));
     };
 
     const reply = m.replyTo && (
@@ -252,10 +316,19 @@ export const MessageLine = memo(function MessageLine({
             {confirming ? (
                 <>
                     <span className="text-err">{t.confirmDelete}</span>
-                    <Button variant="danger" onClick={() => actions.remove(m)}>
+                    <Button
+                        variant="danger"
+                        autoFocus
+                        onClick={(e) => removeFrom(e.currentTarget)}
+                        onKeyDown={cancelOnEsc}
+                    >
                         {t.yes}
                     </Button>
-                    <Button variant="ghost" onClick={() => setConfirming(false)}>
+                    <Button
+                        variant="ghost"
+                        onClick={() => setConfirming(false)}
+                        onKeyDown={cancelOnEsc}
+                    >
                         {t.no}
                     </Button>
                 </>
@@ -277,10 +350,12 @@ export const MessageLine = memo(function MessageLine({
                         <Menu>
                             <Tooltip content={t.react}>
                                 <MenuTrigger asChild>
-                                    <IconButton label={t.react}>+</IconButton>
+                                    <IconButton label={t.react} data-react="">
+                                        +
+                                    </IconButton>
                                 </MenuTrigger>
                             </Tooltip>
-                            <MenuGrid>
+                            <MenuGrid onCloseAutoFocus={backToRow}>
                                 {QUICK_REACTIONS.map((emoji) => (
                                     <MenuGridItem
                                         key={emoji}
@@ -335,6 +410,7 @@ export const MessageLine = memo(function MessageLine({
                 {...press}
                 data-message-id={m.id}
                 tabIndex={-1}
+                onKeyDown={onRowKey}
                 data-mention={mentionsMe || undefined}
                 className={cn(
                     line,
@@ -371,6 +447,7 @@ export const MessageLine = memo(function MessageLine({
             {...press}
             data-message-id={m.id}
             tabIndex={-1}
+            onKeyDown={onRowKey}
             data-mention={mentionsMe || undefined}
             className={cn(
                 line,

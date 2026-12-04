@@ -11,6 +11,8 @@ it('labels bindings the way the keys help shows them', () => {
     expect(keyLabel('vimNext', 'vimPrev')).toBe('j / k');
     expect(keyLabel('vimFirst', 'vimLast')).toBe('gg / G');
     expect(keyLabel('help')).toBe('?');
+    expect(keyLabel('msgDelete')).toBe('Delete / Backspace');
+    expect(keyLabel('msgReact')).toBe('+');
     expect(ariaKeys('mute')).toBe('Control+Shift+M');
 });
 
@@ -34,7 +36,12 @@ it('matches plain keys by what they type, so ? and G need no shift flag', () => 
 });
 
 it('lists every key of every binding in the keys help exactly once', () => {
-    const listed = helpRows.flatMap((r) => r.ids.map((id) => `${id}:${r.nth ?? 0}`));
+    // A row naming one binding shows all its keys; rows naming several show one key each.
+    const listed = helpRows.flatMap((r) =>
+        r.ids.length === 1 && r.nth === undefined
+            ? keymap[r.ids[0]!].keys.map((_, i) => `${r.ids[0]}:${i}`)
+            : r.ids.map((id) => `${id}:${r.nth ?? 0}`),
+    );
     const all = Object.entries(keymap).flatMap(([id, b]) => b.keys.map((_, i) => `${id}:${i}`));
     expect(new Set(listed).size).toBe(listed.length);
     expect([...listed].sort()).toEqual(all.sort());

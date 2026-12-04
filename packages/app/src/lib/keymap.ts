@@ -11,7 +11,8 @@ export interface Combo {
     alt?: boolean;
 }
 
-export type Group = 'general' | 'call' | 'vim';
+// `message` keys act on the focused message and are handled there, not by the global dispatcher.
+export type Group = 'general' | 'call' | 'message' | 'vim';
 
 interface Binding {
     keys: Array<Combo | Combo[]>;
@@ -46,6 +47,13 @@ export const keymap = {
     camera: { keys: [{ key: 'e', mod: true, shift: true }], group: 'call', inFields: true },
     screen: { keys: [{ key: 's', mod: true, shift: true }], group: 'call', inFields: true },
     inspect: { keys: [{ key: 'i', mod: true, shift: true }], group: 'call', inFields: true },
+    msgReply: { keys: [{ key: 'r' }], group: 'message' },
+    msgThread: { keys: [{ key: 't' }], group: 'message' },
+    msgEdit: { keys: [{ key: 'e' }], group: 'message' },
+    msgReact: { keys: [{ key: '+' }], group: 'message' },
+    msgCopy: { keys: [{ key: 'c' }], group: 'message' },
+    // Backspace is the Mac keyboard's delete key.
+    msgDelete: { keys: [{ key: 'Delete' }, { key: 'Backspace' }], group: 'message' },
     vimNext: { keys: [{ key: 'j' }], group: 'vim' },
     vimPrev: { keys: [{ key: 'k' }], group: 'vim' },
     vimFirst: { keys: [[{ key: 'g' }, { key: 'g' }]], group: 'vim' },
@@ -67,6 +75,12 @@ export const helpRows: Array<{ ids: BindingId[]; label: string; nth?: number }> 
     { ids: ['screen'], label: s.screen },
     { ids: ['inspect'], label: s.inspector },
     { ids: ['help'], label: s.help },
+    { ids: ['msgReply'], label: s.msgReply },
+    { ids: ['msgThread'], label: s.msgThread },
+    { ids: ['msgEdit'], label: s.msgEdit },
+    { ids: ['msgReact'], label: s.msgReact },
+    { ids: ['msgCopy'], label: s.msgCopy },
+    { ids: ['msgDelete'], label: s.msgDelete },
     { ids: ['vimNext', 'vimPrev'], label: s.vimStep },
     { ids: ['vimFirst', 'vimLast'], label: s.vimEnds },
 ];
@@ -97,6 +111,9 @@ const sequenceLabel = (k: Combo | Combo[]) =>
 
 // Arrow pairs with the same modifiers read as one ("Alt+↑↓"); others are listed ("gg / G").
 export function keyLabel(...ids: BindingId[]): string {
+    // One binding with several keys lists them all ("Delete / Backspace").
+    if (ids.length === 1)
+        return (keymap[ids[0]!].keys as Array<Combo | Combo[]>).map(sequenceLabel).join(' / ');
     return nthLabel(0, ids);
 }
 

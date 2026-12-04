@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { plural, strings } from '@petal/strings';
 import { CloseKey, IconButton } from '@petal/ui';
@@ -13,6 +14,7 @@ import { useConversation } from './useConversation';
 import { PeopleProvider } from '#app/features/profile/UserName';
 import { Content } from '#app/lib/rich';
 import { targetLabel } from '#app/lib/target';
+import { PHONE } from '#app/lib/media';
 
 const s = strings.chat;
 
@@ -30,6 +32,15 @@ export function ThreadPanel({
     const { data } = useQuery(threadQuery(api, rootId));
     const replies = data?.root?.thread && plural(data.root.thread.replyCount, s.replies);
     useEscape(onClose);
+    // Opened from a message (T, or its thread button): straight to the reply box, the way R goes to the
+    // composer. Phones skip it, since focusing would pop the keyboard over the thread.
+    useEffect(() => {
+        if (window.matchMedia?.(PHONE).matches) return;
+        if (!document.activeElement?.closest('[data-message-id]')) return;
+        document
+            .querySelector<HTMLElement>(`textarea[aria-label="${s.composer.replyInThread}"]`)
+            ?.focus();
+    }, [rootId]);
 
     return (
         <ResizablePanel

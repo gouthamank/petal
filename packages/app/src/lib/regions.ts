@@ -72,9 +72,11 @@ export function trackRegions() {
 }
 
 // Focus leaving a closing pane goes back to what opened it, or to the composer if that's gone.
-export function handBack(pane: Element | null, opener: HTMLElement | null) {
+// `orphaned` also reclaims focus sitting on the page body (Esc out of the pane's box, then Esc to close).
+export function handBack(pane: Element | null, opener: HTMLElement | null, orphaned = false) {
     const active = document.activeElement;
-    if (!pane || !active || !pane.contains(active)) return;
+    const stray = orphaned && (!active || active === document.body);
+    if (!pane || (!stray && !(active && pane.contains(active)))) return;
     if (opener?.isConnected && opener !== document.body && !pane.contains(opener))
         return opener.focus();
     const composer = document.querySelector<HTMLElement>('[data-composer]');

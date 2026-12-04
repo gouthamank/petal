@@ -48,7 +48,7 @@ export function useShortcuts() {
             for (const [id, binding] of Object.entries(keymap) as Array<
                 [BindingId, (typeof keymap)[BindingId]]
             >) {
-                if (binding.group === 'vim' && !vim) continue;
+                if (binding.group === 'message' || (binding.group === 'vim' && !vim)) continue;
                 const inFields = 'inFields' in binding && binding.inFields;
                 if (busy && !inFields) continue;
                 for (const k of binding.keys) {

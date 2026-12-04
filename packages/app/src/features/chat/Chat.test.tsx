@@ -522,3 +522,74 @@ it('says who reacted on a chip and lists them on a long press', async () => {
     expect(within(sheet).getByText('Olive Hart')).toBeInTheDocument();
     expect(within(sheet).getByText(s.message.reactionYouRow)).toBeInTheDocument();
 });
+
+describe('keys on a focused message', () => {
+    const focusRow = async (text: string) => {
+        const list = await screen.findByRole('log', { name: s.list.label('general') });
+        const row = (await within(list).findByText(text)).closest<HTMLElement>(
+            '[data-message-id]',
+        )!;
+        act(() => row.focus());
+        return row;
+    };
+    const box = () => screen.getByRole('textbox', { name: s.composer.messageLabel('general') });
+
+    it('replies with R and edits your own with E', async () => {
+        setup([
+            message('olive', 'Olive Hart', 'theirs', '2026-11-28T09:00:00Z'),
+            message('u1', 'Ada', 'mine', '2026-11-28T09:01:00Z'),
+        ]);
+        const user = userEvent.setup();
+        await focusRow('theirs');
+        await user.keyboard('e');
+        expect(box()).toHaveValue('');
+        await user.keyboard('r');
+        expect(box()).toHaveFocus();
+        expect(
+            screen.getByText(hasText(fill(s.composer.replyingTo, { name: 'Olive Hart' }))),
+        ).toBeInTheDocument();
+        await user.keyboard('{Escape}');
+        await focusRow('mine');
+        await user.keyboard('e');
+        expect(box()).toHaveValue('mine');
+        expect(screen.getByText(`✎ ${s.composer.editing}`)).toBeInTheDocument();
+    });
+
+    it('copies with C and reacts with +, coming back to the message', async () => {
+        setup([message('olive', 'Olive Hart', 'copy me', '2026-11-28T09:00:00Z')]);
+        const user = userEvent.setup();
+        const row = await focusRow('copy me');
+        await user.keyboard('c');
+        // userEvent.setup() puts its own clipboard on navigator, which the app writes to.
+        await waitFor(async () => expect(await navigator.clipboard.readText()).toBe('copy me'));
+        await user.keyboard('+');
+        const menu = await screen.findByRole('menu');
+        expect(within(menu).getAllByRole('menuitem').length).toBeGreaterThan(0);
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(row).toHaveFocus());
+    });
+
+    it('deletes with Delete after a confirm, and Esc backs out of it', async () => {
+        const { socket } = setup([
+            message('u1', 'Ada', 'keep', '2026-11-28T09:00:00Z'),
+            message('u1', 'Ada', 'drop', '2026-11-28T09:01:00Z'),
+        ]);
+        await screen.findByRole('log');
+        socket().acks['message:delete'] = () => ({});
+        const user = userEvent.setup();
+        const row = await focusRow('drop');
+        await user.keyboard('{Delete}');
+        expect(screen.getByRole('button', { name: s.message.yes })).toHaveFocus();
+        await user.keyboard('{Escape}');
+        expect(row).toHaveFocus();
+        expect(socket().emitted.some(([e]) => e === 'message:delete')).toBe(false);
+        await user.keyboard('{Backspace}');
+        await user.keyboard('{Enter}');
+        await waitFor(() =>
+            expect(socket().emitted.find(([e]) => e === 'message:delete')?.[1]).toEqual({
+                messageId: row.dataset.messageId,
+            }),
+        );
+        expect(document.activeElement).toHaveTextContent('keep');
+    });
+});

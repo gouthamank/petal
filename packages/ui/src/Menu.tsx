@@ -72,14 +72,17 @@ export function MenuSeparator() {
 export function MenuGrid({
     children,
     align = 'end',
+    onCloseAutoFocus,
 }: {
     children: ReactNode;
     align?: 'start' | 'center' | 'end';
+    onCloseAutoFocus?(e: Event): void;
 }) {
     return (
         <DropdownMenu.Portal>
             <DropdownMenu.Content
                 align={align}
+                onCloseAutoFocus={onCloseAutoFocus}
                 sideOffset={4}
                 className="z-50 grid grid-cols-4 gap-0.5 rounded-box border border-line bg-bg-2 p-1 data-[state=open]:animate-drop data-[state=closed]:animate-fade-out"
             >

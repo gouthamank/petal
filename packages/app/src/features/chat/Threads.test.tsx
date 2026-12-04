@@ -141,3 +141,21 @@ it('closes the thread on Esc once the reply box has let go of it', async () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(router.state.location.search).toEqual({}));
 });
+
+it('opens the thread with T on a focused message and lands in its reply box', async () => {
+    const router = setup();
+    const log = await screen.findByRole('log', { name: s.list.label('general') });
+    const row = (await within(log).findByText('what should we plant?')).closest<HTMLElement>(
+        '[data-message-id]',
+    )!;
+    act(() => row.focus());
+    const user = userEvent.setup();
+    await user.keyboard('t');
+    await waitFor(() => expect(router.state.location.search).toEqual({ thread: root.id }));
+    const panel = await screen.findByRole('complementary', { name: s.thread.label });
+    await waitFor(() =>
+        expect(
+            within(panel).getByRole('textbox', { name: s.composer.replyInThread }),
+        ).toHaveFocus(),
+    );
+});

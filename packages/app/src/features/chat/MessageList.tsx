@@ -25,6 +25,7 @@ import { MessageRun } from './MessageRun';
 import { MessageSheet } from './MessageSheet';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { focusComposer } from '#app/lib/regions';
+import { keymap, matches } from '#app/lib/keymap';
 import type { ChatMessage } from '#app/lib/messages';
 
 const NEAR_BOTTOM_PX = 120;
@@ -56,18 +57,20 @@ const rows = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>('[dat
 
 // The list is one tab stop; arrows move between messages, and a focused message shows its actions.
 function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
-    const row = e.target as HTMLElement;
-    if (!row.matches('[data-message-id]')) return;
+    // Arrows still move rows from a message's toolbar button, where focus lands after its menu.
+    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-message-id]');
+    if (!row || !e.currentTarget.contains(row)) return;
     if (e.key === 'Escape') {
         e.preventDefault();
         return focusComposer();
     }
     const all = rows(e.currentTarget);
     const at = all.indexOf(row);
+    const vim = prefs.get().vimKeys;
     const next =
-        e.key === 'ArrowUp'
+        e.key === 'ArrowUp' || (vim && matches(e, keymap.vimPrev.keys[0]!))
             ? all[at - 1]
-            : e.key === 'ArrowDown'
+            : e.key === 'ArrowDown' || (vim && matches(e, keymap.vimNext.keys[0]!))
               ? all[at + 1]
               : e.key === 'Home'
                 ? all[0]
@@ -76,6 +79,8 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
                   : undefined;
     if (!next) return;
     e.preventDefault();
+    // Keeps vim j/k from also stepping to the next channel.
+    e.stopPropagation();
     next.focus();
 }
 

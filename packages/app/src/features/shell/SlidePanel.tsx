@@ -13,7 +13,7 @@ function SlidePanel({ open, children }: { open: boolean; children: ReactNode }) 
     // Runs before the browser drops focus from the now-inert panel.
     useLayoutEffect(() => {
         if (open) opener.current = document.activeElement as HTMLElement | null;
-        else handBack(pane.current, opener.current);
+        else handBack(pane.current, opener.current, true);
     }, [open]);
     if (phone) return open ? children : null;
     return (

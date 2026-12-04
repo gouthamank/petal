@@ -23,7 +23,7 @@ export function KeysHelp() {
             .filter((r) => vim || r.ids.every((id) => keymap[id].group !== 'vim'))
             // Vim keys are case-sensitive (g vs G), so they skip the lowercase style.
             .map((r): Row => [
-                nthLabel(r.nth ?? 0, r.ids),
+                r.nth === undefined ? keyLabel(...r.ids) : nthLabel(r.nth, r.ids),
                 r.label,
                 r.ids.some((id) => keymap[id].group === 'vim'),
             ]),

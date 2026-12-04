@@ -119,6 +119,29 @@ describe('on a phone', () => {
         await waitFor(() => expect(writeText).toHaveBeenCalledWith('tomatoes **soon**'));
     });
 
+    it('selects a message from its sheet and leaves links to the browser', async () => {
+        const user = userEvent.setup();
+        setup([message('olive', 'Olive Hart', 'seeds at https://example.com/seeds')]);
+        const link = await within(await screen.findByRole('log')).findByRole('link');
+
+        expect(fireEvent.contextMenu(link)).toBe(true);
+        expect(screen.queryByRole('dialog')).toBeNull();
+
+        const line = link.closest('[data-message-id]')!;
+        expect(line).toHaveClass('select-none');
+        fireEvent.contextMenu(line);
+        await user.click(
+            within(await screen.findByRole('dialog')).getByRole('menuitem', {
+                name: s.message.selectText,
+            }),
+        );
+        await waitFor(() => expect(window.getSelection()?.toString()).toContain('seeds at'));
+        expect(line).not.toHaveClass('select-none');
+
+        fireEvent.pointerDown(box());
+        await waitFor(() => expect(line).toHaveClass('select-none'));
+    });
+
     it('edits and deletes your own message from its sheet, deleting after a confirm', async () => {
         const user = userEvent.setup();
         const { socket } = setup([message('u1', 'Ada', 'my note')]);

@@ -9,6 +9,7 @@ import {
     MonitorUp,
     Phone,
     PhoneOff,
+    TextSelect,
     Video,
     X,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ const icons = {
     message: MessageSquare,
     check: Check,
     cross: X,
+    select: TextSelect,
 };
 
 export type IconName = keyof typeof icons;

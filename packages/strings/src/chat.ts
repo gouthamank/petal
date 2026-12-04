@@ -77,6 +77,7 @@ export const chat = {
         deleteHint: 'Delete (shift-click to skip confirm)',
         actions: 'Message actions',
         copy: 'Copy text',
+        selectText: 'Select text',
         copied: 'Copied',
         deleteTitle: 'Delete this message?',
         failed: { timeout: 'Not sent, the connection timed out' },

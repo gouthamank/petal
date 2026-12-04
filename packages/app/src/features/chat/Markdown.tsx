@@ -96,7 +96,7 @@ export function Markdown({
                         href={href}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="text-blue underline underline-offset-2"
+                        className="text-blue underline underline-offset-2 [-webkit-touch-callout:default]"
                     >
                         {label}
                     </a>
@@ -112,7 +112,7 @@ export function Markdown({
           )
         : children;
     return (
-        <div className="petal-content min-w-0 break-words [&>*+*]:mt-1">
+        <div data-markdown className="petal-content min-w-0 break-words [&>*+*]:mt-1">
             <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkBreaks]}
                 allowedElements={allowed}

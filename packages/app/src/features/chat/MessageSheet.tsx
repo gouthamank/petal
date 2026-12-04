@@ -8,6 +8,7 @@ import { Content } from '#app/lib/rich';
 import { flash } from '#app/lib/status';
 import { plainText, QUICK_REACTIONS } from './format';
 import type { LineActions } from './MessageLine';
+import { selectMessageText } from './selectText';
 
 const s = strings.chat;
 const t = s.message;
@@ -97,6 +98,12 @@ export function MessageSheet({
                                               void navigator.clipboard
                                                   ?.writeText(text(m))
                                                   .then(() => flash(t.copied, 'success')),
+                                      },
+                                      {
+                                          key: 'select',
+                                          icon: <Icon name="select" />,
+                                          label: t.selectText,
+                                          onSelect: () => selectMessageText(m.id),
                                       },
                                   ]
                                 : []),

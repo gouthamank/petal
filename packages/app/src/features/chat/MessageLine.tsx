@@ -23,6 +23,7 @@ import { ReactionChip } from './ReactionChip';
 import { Markdown } from './Markdown';
 import { UserName } from '#app/features/profile/UserName';
 import { useLongPress } from '#app/lib/longPress';
+import { selectingText } from './selectText';
 
 const s = strings.chat;
 const t = s.message;
@@ -72,8 +73,10 @@ export const MessageLine = memo(function MessageLine({
     const mentionsMe = !mine && !m.deletedAt && m.mentions.includes(meId);
     const label = (id: string) => displayName(id, s.unknownUser);
     const preview = (text: string) => plainText(decodeMentions(text, label));
+    const selecting = selectingText.use() === m.id;
     const press = useLongPress(
-        phone && live && actions.sheet ? () => actions.sheet?.(m) : undefined,
+        phone && live && !selecting && actions.sheet ? () => actions.sheet?.(m) : undefined,
+        { native: 'a[href]' },
     );
 
     const onDelete = (e: MouseEvent) => {
@@ -308,7 +311,8 @@ export const MessageLine = memo(function MessageLine({
         'group relative border-l-2 border-transparent outline-none hover:bg-bg-2 focus-visible:border-accent focus-visible:bg-bg-2',
         mentionsMe && 'border-accent bg-accent/10',
         m.pending && 'opacity-60',
-        phone && 'select-none [-webkit-touch-callout:none] active:bg-bg-2',
+        phone &&
+            (selecting ? 'bg-select' : 'select-none [-webkit-touch-callout:none] active:bg-bg-2'),
     );
 
     if (layout === 'inline') {

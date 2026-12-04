@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { PROTOCOL, PROTOCOL_HEADER } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
-import { signUp, verificationLink } from './helpers';
+import { signUp, uniqueUsername, verificationLink } from './helpers';
 
 const { auth, invite } = strings;
 
@@ -27,6 +27,7 @@ test('someone new signs up from an invite and lands back on it to join', async (
 
     const email = `wren-${Date.now()}@e2e.test`;
     await page.getByLabel(auth.fields.displayName).fill('Wren');
+    await page.getByLabel(auth.username.label).fill(uniqueUsername('Wren'));
     await page.getByLabel(auth.fields.email).fill(email);
     await page.getByLabel(auth.fields.password, { exact: true }).fill('correct-horse');
     await page.getByRole('button', { name: auth.signUp.submit }).click();

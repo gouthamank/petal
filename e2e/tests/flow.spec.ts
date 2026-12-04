@@ -5,7 +5,12 @@ import { signUp } from './helpers';
 
 const { chat, dms, nav, servers, voice } = strings;
 
-test('two people chat, thread, call in a voice channel and over a dm', async ({ browser }) => {
+test('two people chat, thread, call in a voice channel and over a dm', async ({
+    browser,
+    browserName,
+}) => {
+    // Playwright's WebKit has no fake camera or mic.
+    const media = browserName !== 'webkit';
     const ada = await signUp(browser, 'Ada');
     const june = await signUp(browser, 'June');
 
@@ -51,6 +56,7 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
     });
 
     await test.step('voice channel call', async () => {
+        if (!media) return;
         await ada.page.getByRole('link', { name: /Lounge/ }).click();
         await expect(ada.page.getByRole('region', { name: voice.bar.region })).toBeVisible();
         await june.page.getByRole('link', { name: /Lounge/ }).click();
@@ -104,14 +110,14 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
         await ada.page.goto('/');
         await ada.page.getByRole('button', { name: strings.friends.add }).click();
         const dialog = ada.page.getByRole('dialog', { name: strings.friends.addTitle });
-        await dialog.getByLabel(strings.friends.username).fill('june');
+        await dialog.getByLabel(strings.friends.username).fill(june.username);
         await dialog.getByRole('button', { name: strings.friends.send }).click();
         await expect(ada.page.getByText(strings.friends.outgoing, { exact: true })).toBeVisible();
 
         await june.page.goto('/');
         await expect(june.page.getByText(strings.friends.incoming, { exact: true })).toBeVisible();
         await june.page.getByRole('button', { name: strings.friends.accept }).click();
-        await expect(june.page.getByText('@ada')).toBeVisible();
+        await expect(june.page.getByText(`@${ada.username}`)).toBeVisible();
         await expect(ada.page.getByText(strings.friends.outgoing, { exact: true })).toHaveCount(0);
         await ada.page.goto(`/servers/${serverId}`);
     });
@@ -148,6 +154,7 @@ test('two people chat, thread, call in a voice channel and over a dm', async ({ 
     });
 
     await test.step('dm call rings and connects', async () => {
+        if (!media) return;
         await ada.page.getByRole('link', { name: /general/ }).click();
         const members = ada.page.getByRole('complementary', { name: servers.members.title });
         await members.locator('div', { hasText: 'June' }).last().hover();

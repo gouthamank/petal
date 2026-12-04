@@ -9,6 +9,13 @@ const WEB_PORT = 5180;
 const WEB_URL = `http://localhost:${WEB_PORT}`;
 const E2E_DATABASE_URL = 'postgres://petal:petal@localhost:5432/petal_e2e';
 
+const fakeChromeMedia = {
+    permissions: ['microphone', 'camera'],
+    launchOptions: {
+        args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+    },
+};
+
 export default defineConfig({
     testDir: './tests',
     fullyParallel: false,
@@ -20,12 +27,37 @@ export default defineConfig({
     use: {
         baseURL: WEB_URL,
         trace: 'retain-on-failure',
-        permissions: ['microphone', 'camera'],
-        launchOptions: {
-            args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
-        },
     },
-    projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+    projects: [
+        {
+            name: 'chromium',
+            testIgnore: /phone\.spec/,
+            use: { ...devices['Desktop Chrome'], ...fakeChromeMedia },
+        },
+        {
+            name: 'firefox',
+            testIgnore: /phone\.spec/,
+            use: {
+                ...devices['Desktop Firefox'],
+                launchOptions: {
+                    // A real allow, not a skipped prompt: without a granted permission Firefox offers only
+                    // its default address, and on a network with no public IPv6 it then gathers nothing.
+                    firefoxUserPrefs: {
+                        'media.navigator.streams.fake': true,
+                        'permissions.default.microphone': 1,
+                        'permissions.default.camera': 1,
+                    },
+                },
+            },
+        },
+        // Playwright's WebKit has no fake camera or mic, so its runs skip the call steps.
+        { name: 'webkit', testIgnore: /phone\.spec/, use: { ...devices['Desktop Safari'] } },
+        {
+            name: 'phone',
+            testMatch: /phone\.spec/,
+            use: { ...devices['Pixel 7'], ...fakeChromeMedia },
+        },
+    ],
     webServer: [
         {
             command: 'node reset-db.mjs && pnpm --filter @petal/server exec tsx src/index.ts',
@@ -41,7 +73,6 @@ export default defineConfig({
                 CORS_ORIGINS: WEB_URL,
                 SMTP_URL: 'smtp://localhost:1025',
                 STORAGE_DIR: mkdtempSync(join(tmpdir(), 'petal-e2e-')),
-                RTC_ANNOUNCED_IP: '127.0.0.1',
                 RTC_PORT: '41000',
                 RTC_WORKERS: '1',
             },

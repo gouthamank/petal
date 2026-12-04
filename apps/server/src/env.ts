@@ -57,6 +57,8 @@ const envSchema = z.object({
     VOICE_RESUME_GRACE_MS: z.coerce.number().int().min(0).default(15_000),
     // Raises the accepted client protocol without a rebuild, for testing the update screen.
     MIN_PROTOCOL_OVERRIDE: z.coerce.number().int().min(0).optional(),
+    // Off only for tests and e2e, which sign up many people from one address in seconds.
+    RATE_LIMITS: z.enum(['on', 'off']).default('on'),
     RTC_WORKERS: z.coerce.number().int().min(1).default(Math.min(availableParallelism(), 4)),
     GITHUB_CLIENT_ID: optional,
     GITHUB_CLIENT_SECRET: optional,

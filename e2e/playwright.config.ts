@@ -73,6 +73,8 @@ export default defineConfig({
                 CORS_ORIGINS: WEB_URL,
                 SMTP_URL: 'smtp://localhost:1025',
                 STORAGE_DIR: mkdtempSync(join(tmpdir(), 'petal-e2e-')),
+                // One run signs up 20-odd people from 127.0.0.1 within a minute.
+                RATE_LIMITS: 'off',
                 RTC_PORT: '41000',
                 RTC_WORKERS: '1',
             },

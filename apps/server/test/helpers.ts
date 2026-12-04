@@ -28,6 +28,7 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
         VOICE_RESUME_GRACE_MS: '0',
         // Most tests talk to the API without a client protocol; version.test.ts turns the gate on.
         MIN_PROTOCOL_OVERRIDE: '0',
+        RATE_LIMITS: 'off',
         ...overrides,
     });
     const app = await buildApp(env, { mailer: { send: async (m) => void mails.push(m) } });

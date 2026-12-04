@@ -8,7 +8,7 @@ import {
     type SendMessageInput,
 } from '@petal/protocol';
 import type { Api } from './api';
-import { randomKey, whenConnected, type PetalSocket } from './socket';
+import { friendly, randomKey, whenConnected, type PetalSocket } from './socket';
 
 export interface ChatMessage extends Message {
     clientKey?: string;
@@ -226,7 +226,9 @@ export async function sendMessage(
     try {
         // Queued while offline; the timeout only starts once it is actually sent.
         await whenConnected(socket);
-        const res = await socket.timeout(SEND_TIMEOUT_MS).emitWithAck('message:send', draft);
+        const res = friendly<Message>(
+            await socket.timeout(SEND_TIMEOUT_MS).emitWithAck('message:send', draft),
+        );
         if (res.ok) upsertMessage(qc, res.data, tempId);
         else upsertMessage(qc, { ...temp, pending: false, failed: res.error.message });
     } catch {

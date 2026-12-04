@@ -26,6 +26,18 @@ export function createAuth(env: Env, db: Db, mailer: Mailer) {
         baseURL: env.BETTER_AUTH_URL,
         trustedOrigins: [...env.CORS_ORIGINS, env.APP_URL, `${env.DESKTOP_SCHEME}://`],
         database: drizzleAdapter(db, { provider: 'pg', schema }),
+        // Per address; set explicitly so development behaves like production.
+        rateLimit: {
+            enabled: env.RATE_LIMITS === 'on',
+            window: 60,
+            max: 100,
+            customRules: {
+                '/sign-in/*': { window: 60, max: 10 },
+                '/sign-up/*': { window: 600, max: 10 },
+                '/request-password-reset': { window: 600, max: 5 },
+                '/send-verification-email': { window: 600, max: 5 },
+            },
+        },
         emailAndPassword: {
             enabled: true,
             requireEmailVerification: true,

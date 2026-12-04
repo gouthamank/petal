@@ -1,6 +1,7 @@
 import type { Platform } from '#app/platform/types';
 import type { TokenStore } from './tokens';
 import { PROTOCOL, PROTOCOL_HEADER, type AckError, type ApiErrorBody } from '@petal/protocol';
+import { strings } from '@petal/strings';
 import { requireUpgrade } from './upgrade';
 
 export class ApiError extends Error {
@@ -41,10 +42,13 @@ export function createApi(platform: Platform, tokens: TokenStore) {
         if (res.status === 426) requireUpgrade();
         if (!res.ok) {
             const data = (await res.json().catch(() => null)) as ApiErrorBody | null;
+            const code = data?.error.code ?? 'INTERNAL';
             throw new ApiError(
                 res.status,
-                data?.error.code ?? 'INTERNAL',
-                data?.error.message ?? res.statusText,
+                code,
+                code === 'RATE_LIMITED'
+                    ? strings.shell.rateLimited
+                    : (data?.error.message ?? res.statusText),
             );
         }
         if (res.status === 204) return undefined as T;

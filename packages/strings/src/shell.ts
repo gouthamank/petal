@@ -29,6 +29,7 @@ export const shell = {
         connecting: 'Connecting…',
         reconnecting: 'Reconnecting…',
     },
+    rateLimited: "You're going a bit fast, try again in a moment",
     offline: {
         action: "You're offline, try again once you reconnect",
         timeout: 'The server took too long to answer',

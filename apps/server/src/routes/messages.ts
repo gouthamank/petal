@@ -5,17 +5,22 @@ import type { Auth } from '#server/auth';
 import { AppError } from '#server/errors';
 import { requireUser } from '#server/http';
 import type { MessageService } from '#server/services/messages';
+import type { Limiter } from '#server/services/limits';
 import { safeFileName, type Storage } from '#server/services/storage';
 
 interface Deps {
     auth: Auth;
     messages: MessageService;
     storage: Storage;
+    limits: Limiter;
 }
 
 type ChannelParams = { Params: { channelId: string } };
 
-export function registerMessageRoutes(http: FastifyInstance, { auth, messages, storage }: Deps) {
+export function registerMessageRoutes(
+    http: FastifyInstance,
+    { auth, messages, storage, limits }: Deps,
+) {
     http.get<ChannelParams & { Querystring: { before?: string; limit?: string } }>(
         '/api/channels/:channelId/messages',
         async (request) => {
@@ -36,6 +41,7 @@ export function registerMessageRoutes(http: FastifyInstance, { auth, messages, s
 
     http.post<ChannelParams>('/api/channels/:channelId/attachments', async (request, reply) => {
         const user = await requireUser(auth, request);
+        if (!limits.take(user.id, 'upload')) throw new AppError('RATE_LIMITED', 'Slow down');
         const { channel, perms } = await messages.channelFor(request.params.channelId, user.id);
         if (channel.type === 'voice')
             throw new AppError('BAD_REQUEST', 'Files can only be shared in text channels');

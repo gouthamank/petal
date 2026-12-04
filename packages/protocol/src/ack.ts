@@ -7,6 +7,7 @@ export const errorCodes = [
     'NOT_FOUND',
     'CONFLICT',
     'UPGRADE_REQUIRED',
+    'RATE_LIMITED',
     'INTERNAL',
 ] as const;
 

@@ -7,6 +7,7 @@ export const httpStatus: Record<AckError['code'], number> = {
     NOT_FOUND: 404,
     CONFLICT: 409,
     UPGRADE_REQUIRED: 426,
+    RATE_LIMITED: 429,
     INTERNAL: 500,
 };
 

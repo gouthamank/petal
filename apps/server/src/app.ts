@@ -20,6 +20,7 @@ import { createDmService } from './services/dms';
 import { createFriendService } from './services/friends';
 import { createMessageService } from './services/messages';
 import { createPermissionService } from './services/permissions';
+import { createLimiter } from './services/limits';
 import { createPresenceService } from './services/presence';
 import { createRoleService } from './services/roles';
 import { createServerService } from './services/servers';
@@ -89,6 +90,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     });
 
     const minProtocol = env.MIN_PROTOCOL_OVERRIDE ?? MIN_PROTOCOL;
+    const limits = createLimiter({ enabled: env.RATE_LIMITS === 'on' });
     http.addHook('onRequest', async (request, reply) => {
         const path = request.url.split('?')[0]!;
         if (!path.startsWith('/api/') || request.method === 'OPTIONS') return;
@@ -197,6 +199,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
                 if (friend) realtime.toUser(otherId).emit('friend:upserted', friend);
             }
         },
+        limits,
     );
     const refresh = async (serverId: string) => {
         const { channelIds, members } = await permissions.everyMember(serverId);
@@ -216,7 +219,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         presence,
     });
     registerRoleRoutes(http, { auth, roles, refresh });
-    registerMessageRoutes(http, { auth, messages, storage });
+    registerMessageRoutes(http, { auth, messages, storage, limits });
     registerDmRoutes(http, { auth, dms, realtime, voice });
     registerFriendRoutes(http, { auth, friends, realtime, presence });
     registerSocketHandlers(io, {
@@ -232,6 +235,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         voice,
         log: http.log,
         minProtocol,
+        limits,
     });
 
     const sweepOrphans = async () => {
@@ -245,6 +249,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
     sweeper.unref();
 
     http.addHook('onClose', async () => {
+        limits.close();
         clearInterval(sweeper);
         pool.close();
         await io.close();

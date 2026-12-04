@@ -2,6 +2,7 @@ import { parseProtocol, PROTOCOL } from '@petal/protocol';
 import type { Auth } from '#server/auth';
 import { toWebHeaders } from '#server/http';
 import type { DmService } from '#server/services/dms';
+import type { Limiter } from '#server/services/limits';
 import type { MessageService } from '#server/services/messages';
 import type { PermissionService } from '#server/services/permissions';
 import type { PresenceService } from '#server/services/presence';
@@ -30,11 +31,11 @@ export interface SocketDeps {
     voice: VoiceService;
     log?: { info(data: Record<string, unknown>, msg: string): void };
     minProtocol: number;
+    limits: Limiter;
 }
 
 export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
     const { auth, presence, snapshot } = deps;
-    const nudges = new Map<string, number>();
     io.use(async (socket, next) => {
         const protocol = parseProtocol((socket.handshake.auth as { protocol?: unknown }).protocol);
         if (protocol < deps.minProtocol) {
@@ -50,12 +51,13 @@ export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
         const session = await auth.api.getSession({ headers }).catch(() => null);
         if (!session) return next(new Error('UNAUTHORIZED'));
         socket.data.user = { id: session.user.id, name: session.user.name };
+        socket.data.limits = deps.limits;
         next();
     });
 
     io.on('connection', async (socket) => {
         handle(socket, 'ping', ({ sentAt }) => ({ sentAt, serverAt: Date.now() }));
-        registerChatHandlers(socket, { ...deps, nudges });
+        registerChatHandlers(socket, deps);
         registerVoiceHandlers(socket, deps);
 
         const { id } = socket.data.user;

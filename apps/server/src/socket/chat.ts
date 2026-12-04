@@ -5,8 +5,6 @@ import type { Storage } from '#server/services/storage';
 import type { Realtime } from './realtime';
 import { handle, type AppSocket } from './register';
 
-const NUDGE_COOLDOWN_MS = 10_000;
-
 export function registerChatHandlers(
     socket: AppSocket,
     deps: {
@@ -14,10 +12,9 @@ export function registerChatHandlers(
         dms: DmService;
         realtime: Realtime;
         storage: Storage;
-        nudges: Map<string, number>;
     },
 ) {
-    const { messages, dms, realtime, storage, nudges } = deps;
+    const { messages, dms, realtime, storage } = deps;
     const me = () => socket.data.user;
 
     handle(socket, 'message:send', async (input) => {
@@ -76,11 +73,8 @@ export function registerChatHandlers(
 
     handle(socket, 'nudge', async ({ channelId }) => {
         const { audience } = await messages.channelFor(channelId, me().id);
-        const key = `${me().id}:${channelId}`;
-        const last = nudges.get(key) ?? 0;
-        if (Date.now() - last < NUDGE_COOLDOWN_MS)
+        if (!socket.data.limits.take(`${me().id}:${channelId}`, 'nudge'))
             throw new AppError('CONFLICT', 'Slow down, you just nudged');
-        nudges.set(key, Date.now());
         socket.to(audience).emit('nudge', { channelId, userId: me().id, name: me().name });
         return {};
     });

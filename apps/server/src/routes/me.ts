@@ -11,6 +11,7 @@ import { strings } from '@petal/strings';
 import type { Auth, AuthUser } from '#server/auth';
 import { AppError } from '#server/errors';
 import { parseBody, requireUser, toWebHeaders } from '#server/http';
+import type { Limiter } from '#server/services/limits';
 import type { PresenceService } from '#server/services/presence';
 import type { Usernames } from '#server/services/users';
 import { INLINE_TYPES, type Storage } from '#server/services/storage';
@@ -23,6 +24,7 @@ export function registerMeRoutes(
     presence: PresenceService,
     usernames: Usernames,
     onProfileChanged: (userId: string) => Promise<void>,
+    limits: Limiter,
 ): void {
     const toMe = async (user: AuthUser): Promise<Me> => {
         const [{ status, text }, privacy] = await Promise.all([
@@ -90,6 +92,7 @@ export function registerMeRoutes(
 
     http.post('/api/me/avatar', async (request) => {
         const user = await requireUser(auth, request);
+        if (!limits.take(user.id, 'upload')) throw new AppError('RATE_LIMITED', 'Slow down');
         const image = await storeImageUpload(request, storage, `avatars/${user.id}`);
         await auth.api.updateUser({ headers: toWebHeaders(request.headers), body: { image } });
         await deleteStoredFile(storage, user.image);

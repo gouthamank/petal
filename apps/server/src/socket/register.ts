@@ -10,13 +10,25 @@ import {
 } from '@petal/protocol';
 import type { z } from 'zod';
 import { AppError } from '#server/errors';
+import type { Bucket, Limiter } from '#server/services/limits';
 
 export interface SocketData {
     user: { id: string; name: string };
+    limits: Limiter;
 }
 
 export type AppServer = Server<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
 export type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
+
+// Voice signalling (transports, produce, consume) stays unlimited: setting up a call bursts by design.
+export const LIMITS: Partial<Record<ClientEventName, Bucket>> = {
+    'message:send': 'send',
+    'message:edit': 'edit',
+    'message:delete': 'edit',
+    'reaction:toggle': 'react',
+    typing: 'typing',
+    'voice:join': 'join',
+};
 
 type ParsedInput<E extends ClientEventName> = z.output<(typeof clientEvents)[E]['input']>;
 
@@ -28,6 +40,12 @@ export function handle<E extends ClientEventName>(
     const schema = clientEvents[event].input;
     const listener = async (raw: unknown, ack: unknown) => {
         const reply = typeof ack === 'function' ? (ack as (res: unknown) => void) : () => {};
+        const bucket = LIMITS[event];
+        if (bucket && !socket.data.limits.take(socket.data.user.id, bucket)) {
+            // Typing is fire-and-forget; a dropped one is not worth an error.
+            reply(bucket === 'typing' ? ackOk({}) : ackErr('RATE_LIMITED', 'Slow down'));
+            return;
+        }
         const parsed = schema.safeParse(raw);
         if (!parsed.success) {
             reply(ackErr('BAD_REQUEST', parsed.error.issues.map((i) => i.message).join('; ')));

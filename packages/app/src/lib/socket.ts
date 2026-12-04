@@ -39,10 +39,17 @@ export async function emitAck<E extends ClientEventName>(
         i: ClientEventInput<E>,
     ) => Promise<Ack<ClientEventAck<E>>>;
     try {
-        return await emit(event, input);
+        return friendly(await emit(event, input));
     } catch {
         return fail(strings.shell.offline.timeout);
     }
+}
+
+// The server's limit message is terse; people see the app's own wording.
+export function friendly<T>(res: Ack<T>): Ack<T> {
+    return !res.ok && res.error.code === 'RATE_LIMITED'
+        ? { ok: false, error: { ...res.error, message: strings.shell.rateLimited } }
+        : res;
 }
 
 // The socket can look connected for a few seconds after the network drops, until the heartbeat notices.

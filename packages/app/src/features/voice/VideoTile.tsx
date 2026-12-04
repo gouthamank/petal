@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { fill, strings as allStrings } from '@petal/strings';
 import { Avatar, Button, cn, Icon, IconButton, nameColor } from '@petal/ui';
 import { useServices } from '#app/lib/services';
 import { preferWidth, toggleScreen } from '#app/voice/controller';
+import { keymap, matches } from '#app/lib/keymap';
 import { previewOwnShare } from './stage';
 import { useSpeaking } from './useSpeaking';
 
@@ -31,6 +32,8 @@ export interface TileProps {
     // Phones: tapping the tile pins it, in place of the hover pin button.
     onTap?(): void;
     actions?: ReactNode;
+    // Desktop stage tiles: a stop in the stage's arrow-key list, found again by id after fullscreen.
+    tileId?: string;
 }
 
 export function VideoTile({
@@ -53,6 +56,7 @@ export function VideoTile({
     onFullscreen,
     onTap,
     actions,
+    tileId,
 }: TileProps) {
     const { api } = useServices();
     const video = useRef<HTMLVideoElement>(null);
@@ -79,15 +83,34 @@ export function VideoTile({
         return () => observer.disconnect();
     }, [consumerId]);
 
+    const focusable = !!tileId && !!onFullscreen;
+    const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return;
+        const act = (fn?: () => void) => {
+            e.preventDefault();
+            e.stopPropagation();
+            fn?.();
+        };
+        if (matches(e, keymap.tileFull.keys[0]!)) return act(onFullscreen);
+        if (onPin && matches(e, keymap.tilePin.keys[0]!)) return act(onPin);
+    };
+
     return (
         <div
             ref={box}
+            data-row={focusable ? '' : undefined}
+            data-tile={tileId}
+            tabIndex={focusable ? -1 : undefined}
+            aria-label={focusable ? name : undefined}
+            onKeyDown={focusable ? onKeyDown : undefined}
             onClick={(e) => {
                 if (!(e.target as HTMLElement).closest('button')) onTap?.();
             }}
             className={cn(
                 'group relative flex animate-rise flex-col overflow-hidden rounded-box border border-line bg-bg-2 transition-colors duration-200',
                 onTap && 'cursor-pointer select-none',
+                focusable &&
+                    'outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent',
                 filled ? 'h-full min-h-0 w-full' : large ? 'min-h-[40vh]' : 'aspect-video',
                 track && 'data-[speaking]:border-ok',
             )}
@@ -140,6 +163,7 @@ export function VideoTile({
                     {onPin && (
                         <IconButton
                             label={fill(pinned ? st.unpin : st.pin, { name })}
+                            tabIndex={focusable ? -1 : undefined}
                             aria-pressed={!!pinned}
                             onClick={onPin}
                         >
@@ -147,7 +171,11 @@ export function VideoTile({
                         </IconButton>
                     )}
                     {onFullscreen && (
-                        <IconButton label={fill(st.fullscreen, { name })} onClick={onFullscreen}>
+                        <IconButton
+                            label={fill(st.fullscreen, { name })}
+                            tabIndex={focusable ? -1 : undefined}
+                            onClick={onFullscreen}
+                        >
                             ⤢
                         </IconButton>
                     )}

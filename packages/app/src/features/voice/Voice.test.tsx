@@ -234,6 +234,58 @@ it('switches layouts, pins a tile and opens a fullscreen view with its own contr
     await waitFor(() => expect(full).not.toBeInTheDocument());
 });
 
+it('moves between tiles with arrows, pins with P and comes back from fullscreen with Esc', async () => {
+    // jsdom has no layout, so every connected element counts as on screen for the tile list.
+    const rects = vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (
+        this: Element,
+    ) {
+        return (this.isConnected ? [{}] : []) as unknown as DOMRectList;
+    });
+    setup();
+    await screen.findByRole('button', { name: joinLounge });
+    const person = (userId: string) => ({
+        userId,
+        muted: false,
+        deafened: false,
+        serverMuted: false,
+        serverDeafened: false,
+        camera: false,
+        screen: false,
+    });
+    act(() => {
+        patchVoice({ status: 'connected', channelId: 'c2', serverId: 's1', since: Date.now() });
+        participants.set({ c2: [person('u1'), person('olive')] });
+    });
+    await screen.findByRole('radiogroup', { name: s.stage.view });
+    const tiles = () => [...document.querySelectorAll<HTMLElement>('[data-tile]')];
+    await waitFor(() => expect(tiles()).toHaveLength(2));
+    expect(tiles().filter((t) => t.tabIndex === 0)).toHaveLength(1);
+    expect(
+        screen.getByRole('button', { name: fill(s.stage.pin, { name: 'Olive' }) }),
+    ).toHaveAttribute('tabindex', '-1');
+
+    const user = userEvent.setup();
+    act(() => tiles()[0]!.focus());
+    await user.keyboard('{ArrowRight}');
+    const olive = document.activeElement as HTMLElement;
+    expect(olive).toHaveAccessibleName('Olive');
+    await user.keyboard('p');
+    expect(
+        screen.getByRole('button', { name: fill(s.stage.unpin, { name: 'Olive' }) }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    const tile = tiles().find((t) => t.getAttribute('aria-label') === 'Olive')!;
+    act(() => tile.focus());
+    await user.keyboard('{Enter}');
+    const full = await screen.findByRole('dialog', { name: s.stage.fullscreenLabel });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(full).not.toBeInTheDocument());
+    await waitFor(() =>
+        expect(tiles().find((t) => t.getAttribute('aria-label') === 'Olive')).toHaveFocus(),
+    );
+    rects.mockRestore();
+});
+
 it('covers your own screen share with a notice instead of a mirrored preview', async () => {
     setup();
     await screen.findByRole('button', { name: joinLounge });

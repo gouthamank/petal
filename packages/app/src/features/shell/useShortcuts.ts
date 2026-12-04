@@ -5,7 +5,7 @@ import { prefs } from '#app/lib/prefs';
 import { cycleRegion, focusComposer, trackRegions } from '#app/lib/regions';
 import { toggleCamera, toggleDeafen, toggleMute, toggleScreen } from '#app/voice/controller';
 import { toggleInspector } from '#app/voice/ui';
-import { useChannelNav } from './useChannelNav';
+import { useChannelNav, useUnreadNav } from './useChannelNav';
 
 export const isTyping = (el: Element | null) =>
     !!el &&
@@ -20,12 +20,15 @@ const dialogOpen = () => !!document.querySelector('[role=dialog]');
 
 export function useShortcuts() {
     const step = useChannelNav();
+    const unread = useUnreadNav();
 
     useEffect(() => {
         const run: Partial<Record<BindingId, () => void>> = {
             palette: () => openOverlay(overlay.get() === 'palette' ? null : 'palette'),
             channelPrev: () => step(-1),
             channelNext: () => step(1),
+            unreadPrev: () => unread(-1),
+            unreadNext: () => unread(1),
             help: () => openOverlay('keys'),
             regionNext: () => !dialogOpen() && cycleRegion(1),
             regionPrev: () => !dialogOpen() && cycleRegion(-1),
@@ -48,7 +51,8 @@ export function useShortcuts() {
             for (const [id, binding] of Object.entries(keymap) as Array<
                 [BindingId, (typeof keymap)[BindingId]]
             >) {
-                if (binding.group === 'message' || (binding.group === 'vim' && !vim)) continue;
+                if (binding.group === 'message' || binding.group === 'stage') continue;
+                if (binding.group === 'vim' && !vim) continue;
                 const inFields = 'inFields' in binding && binding.inFields;
                 if (busy && !inFields) continue;
                 for (const k of binding.keys) {
@@ -80,5 +84,5 @@ export function useShortcuts() {
             window.removeEventListener('keydown', onKey);
             untrack();
         };
-    }, [step]);
+    }, [step, unread]);
 }

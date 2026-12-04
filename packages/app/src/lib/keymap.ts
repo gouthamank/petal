@@ -11,8 +11,9 @@ export interface Combo {
     alt?: boolean;
 }
 
-// `message` keys act on the focused message and are handled there, not by the global dispatcher.
-export type Group = 'general' | 'call' | 'message' | 'vim';
+// `message` and `stage` keys act on the focused message or the call stage and are handled there,
+// not by the global dispatcher.
+export type Group = 'general' | 'call' | 'message' | 'stage' | 'vim';
 
 interface Binding {
     keys: Array<Combo | Combo[]>;
@@ -27,6 +28,16 @@ export const keymap = {
     palette: { keys: [{ key: 'k', mod: true }], group: 'general', inFields: true },
     channelPrev: { keys: [{ key: 'ArrowUp', alt: true }], group: 'general', inFields: true },
     channelNext: { keys: [{ key: 'ArrowDown', alt: true }], group: 'general', inFields: true },
+    unreadPrev: {
+        keys: [{ key: 'ArrowUp', alt: true, shift: true }],
+        group: 'general',
+        inFields: true,
+    },
+    unreadNext: {
+        keys: [{ key: 'ArrowDown', alt: true, shift: true }],
+        group: 'general',
+        inFields: true,
+    },
     help: { keys: [{ key: '?' }], group: 'general' },
     regionNext: {
         keys: [{ key: 'F6' }, { key: ']', ctrl: true }],
@@ -54,6 +65,9 @@ export const keymap = {
     msgCopy: { keys: [{ key: 'c' }], group: 'message' },
     // Backspace is the Mac keyboard's delete key.
     msgDelete: { keys: [{ key: 'Delete' }, { key: 'Backspace' }], group: 'message' },
+    stageFull: { keys: [{ key: 'f' }], group: 'stage' },
+    tileFull: { keys: [{ key: 'Enter' }], group: 'stage' },
+    tilePin: { keys: [{ key: 'p' }], group: 'stage' },
     vimNext: { keys: [{ key: 'j' }], group: 'vim' },
     vimPrev: { keys: [{ key: 'k' }], group: 'vim' },
     vimFirst: { keys: [[{ key: 'g' }, { key: 'g' }]], group: 'vim' },
@@ -66,6 +80,7 @@ export type BindingId = keyof typeof keymap;
 export const helpRows: Array<{ ids: BindingId[]; label: string; nth?: number }> = [
     { ids: ['palette'], label: s.jump },
     { ids: ['channelPrev', 'channelNext'], label: s.channels },
+    { ids: ['unreadPrev', 'unreadNext'], label: s.unread },
     { ids: ['regionNext', 'regionPrev'], label: s.regions },
     { ids: ['regionNext', 'regionPrev'], label: s.regions, nth: 1 },
     { ids: ['composer'], label: s.composer },
@@ -81,6 +96,9 @@ export const helpRows: Array<{ ids: BindingId[]; label: string; nth?: number }> 
     { ids: ['msgReact'], label: s.msgReact },
     { ids: ['msgCopy'], label: s.msgCopy },
     { ids: ['msgDelete'], label: s.msgDelete },
+    { ids: ['stageFull'], label: s.stageFull },
+    { ids: ['tileFull'], label: s.tileFull },
+    { ids: ['tilePin'], label: s.tilePin },
     { ids: ['vimNext', 'vimPrev'], label: s.vimStep },
     { ids: ['vimFirst', 'vimLast'], label: s.vimEnds },
 ];

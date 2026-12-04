@@ -25,6 +25,8 @@ import { VideoTile, type TileProps } from './VideoTile';
 import { GridLayout } from './GridLayout';
 import { PhonePrejoin } from './PhonePrejoin';
 import { SpeakerLayout } from './SpeakerLayout';
+import { keymap, matches } from '#app/lib/keymap';
+import { useRovingList } from '#app/lib/roving';
 import { useTiles, type Tile } from './useTiles';
 const s = strings.voice.stage;
 
@@ -157,6 +159,21 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
         return () => featuredTile.set(null);
     }, [featured?.id]);
 
+    const tileList = useRovingList<HTMLDivElement>({ toolbar: true });
+
+    // Leaving fullscreen goes back to the tile it was entered from, if focus has nowhere better to be.
+    const wasFull = useRef<string | null>(null);
+    useEffect(() => {
+        const prev = wasFull.current;
+        wasFull.current = full;
+        if (full || !prev) return;
+        const active = document.activeElement;
+        if (active && active !== document.body && !active.closest('[data-region="stage"]')) return;
+        [...document.querySelectorAll<HTMLElement>('[data-tile]')]
+            .find((el) => el.dataset.tile === prev)
+            ?.focus();
+    }, [full]);
+
     useEffect(() => {
         if (pinned && !tiles.some((t) => t.id === pinned)) pinnedTile.set(null);
         if (full && !tiles.some((t) => t.id === full)) fullscreenTile.set(null);
@@ -172,7 +189,7 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
                 isTyping(document.activeElement)
             )
                 return;
-            if (e.key.toLowerCase() === 'f' && featured && !fullscreenTile.get()) {
+            if (matches(e, keymap.stageFull.keys[0]!) && featured && !fullscreenTile.get()) {
                 e.preventDefault();
                 fullscreenTile.set(featured.id);
             }
@@ -186,6 +203,7 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
             key={id}
             {...props}
             {...extra}
+            tileId={phone ? undefined : id}
             actions={
                 target.serverId &&
                 participant && (
@@ -261,17 +279,24 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
                     )}
                 </div>
             )}
-            {p.callLayout === 'grid' ? (
-                <GridLayout tiles={tiles} screens={screens} phone={phone} tile={tile} />
-            ) : (
-                <SpeakerLayout
-                    featured={featured}
-                    others={others}
-                    side={side}
-                    phone={phone}
-                    tile={tile}
-                />
-            )}
+            <div
+                ref={tileList.ref}
+                onFocus={tileList.onFocus}
+                onKeyDown={tileList.onKeyDown}
+                className="contents"
+            >
+                {p.callLayout === 'grid' ? (
+                    <GridLayout tiles={tiles} screens={screens} phone={phone} tile={tile} />
+                ) : (
+                    <SpeakerLayout
+                        featured={featured}
+                        others={others}
+                        side={side}
+                        phone={phone}
+                        tile={tile}
+                    />
+                )}
+            </div>
             {full && <FullscreenView tiles={tiles} />}
         </div>
     );

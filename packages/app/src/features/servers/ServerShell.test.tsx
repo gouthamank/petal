@@ -667,6 +667,28 @@ describe('keyboard', () => {
         await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
     });
 
+    it('jumps to unread channels with alt+shift+arrows and says when there are none', async () => {
+        const router = setup({
+            routes: {
+                'GET /api/servers/s1/reads': [
+                    {
+                        channelId: 'c2',
+                        lastReadId: '01900000000001',
+                        lastMessageId: '01900000000002',
+                        mentionCount: 0,
+                    },
+                ],
+            },
+        });
+        await screen.findByRole('heading', { name: 'general' });
+        const user = userEvent.setup();
+        await user.keyboard('{Alt>}{Shift>}{ArrowDown}{/Shift}{/Alt}');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
+        await user.keyboard('{Alt>}{Shift>}{ArrowUp}{/Shift}{/Alt}');
+        expect(await screen.findByText(strings.shell.keys.noUnread)).toBeInTheDocument();
+        expect(router.state.location.pathname).toBe('/servers/s1/c2');
+    });
+
     it('moves between channels with alt+arrows', async () => {
         const router = setup();
         await screen.findByRole('heading', { name: 'general' });

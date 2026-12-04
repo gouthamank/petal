@@ -8,6 +8,7 @@ import { applyPrefs } from './lib/prefs';
 import { handleDeepLink } from './lib/session';
 import { createServices, ServicesProvider, type Services } from './lib/services';
 import { watchKeyboard } from '#app/lib/media';
+import { installReporter } from '#app/lib/report';
 import { upgradeRequired } from '#app/lib/upgrade';
 import { UpgradeRequired } from '#app/features/shell/UpgradeRequired';
 
@@ -37,6 +38,7 @@ export async function mount(element: HTMLElement, platform: Platform): Promise<v
     applyPrefs();
     watchKeyboard();
     const services = createServices(platform);
+    installReporter(platform, services.tokens);
     await services.tokens.load();
     const router = createAppRouter(services);
     platform.onDeepLink?.((url) => void handleDeepLink(services, router, url));

@@ -1,4 +1,4 @@
-export type Bucket = 'send' | 'edit' | 'react' | 'typing' | 'nudge' | 'join' | 'upload';
+export type Bucket = 'send' | 'edit' | 'react' | 'typing' | 'nudge' | 'join' | 'upload' | 'report';
 
 // Burst is how many go through at once; refill is tokens per second after that.
 const RULES: Record<Bucket, { burst: number; refill: number }> = {
@@ -9,6 +9,7 @@ const RULES: Record<Bucket, { burst: number; refill: number }> = {
     nudge: { burst: 1, refill: 0.1 },
     join: { burst: 5, refill: 0.5 },
     upload: { burst: 20, refill: 1 / 3 },
+    report: { burst: 10, refill: 1 / 6 },
 };
 
 const SWEEP_MS = 60_000;

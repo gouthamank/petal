@@ -12,6 +12,7 @@ import { TEST_DATABASE_URL } from './global-setup';
 export interface TestApp {
     app: App;
     mails: Mail[];
+    logs: string[];
     url: string;
     close(): Promise<void>;
     reset(): Promise<void>;
@@ -31,16 +32,22 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
         RATE_LIMITS: 'off',
         ...overrides,
     });
-    const app = await buildApp(env, { mailer: { send: async (m) => void mails.push(m) } });
+    const logs: string[] = [];
+    const app = await buildApp(env, {
+        mailer: { send: async (m) => void mails.push(m) },
+        logLines: logs,
+    });
     await app.http.listen({ port: 0, host: '127.0.0.1' });
     const { port } = app.http.server.address() as AddressInfo;
     return {
         app,
         mails,
+        logs,
         url: `http://127.0.0.1:${port}`,
         close: () => app.http.close(),
         async reset() {
             mails.length = 0;
+            logs.length = 0;
             await app.db.execute(sql`TRUNCATE "user", "verification", "channels" CASCADE`);
         },
     };

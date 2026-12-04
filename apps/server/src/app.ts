@@ -14,6 +14,7 @@ import { registerFriendRoutes } from './routes/friends';
 import { registerMeRoutes } from './routes/me';
 import { registerMessageRoutes } from './routes/messages';
 import { registerRoleRoutes } from './routes/roles';
+import { registerClientErrorRoutes } from './routes/client-errors';
 import { registerServerRoutes } from './routes/servers';
 import { createSmtpMailer, type Mailer } from './services/mailer';
 import { createDmService } from './services/dms';
@@ -47,6 +48,8 @@ const ORPHAN_UPLOAD_AGE_MS = 24 * 60 * 60 * 1000;
 const ORPHAN_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 
 export interface AppOverrides {
+    // Tests read warnings and errors back instead of printing them.
+    logLines?: string[];
     mailer?: Mailer;
     storage?: Storage;
 }
@@ -71,7 +74,12 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
             : createLocalStorage(env.STORAGE_DIR));
     const auth = createAuth(env, database.db, mailer);
 
-    const http = Fastify({ logger: env.NODE_ENV !== 'test' });
+    const lines = overrides.logLines;
+    const http = Fastify({
+        logger: lines
+            ? { level: 'warn', stream: { write: (line: string) => void lines.push(line) } }
+            : env.NODE_ENV !== 'test',
+    });
     await http.register(cors, {
         origin: env.CORS_ORIGINS,
         credentials: true,
@@ -96,6 +104,8 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         if (!path.startsWith('/api/') || request.method === 'OPTIONS') return;
         // Health checks, file URLs and links opened from email or OAuth carry no header.
         if (path === '/api/health' || path.startsWith('/api/files/')) return;
+        // A build too old to talk to us is exactly the one whose crashes we want.
+        if (path === '/api/client-errors') return;
         if (request.method === 'GET' && path.startsWith('/api/auth/')) return;
         const protocol = parseProtocol(request.headers[PROTOCOL_HEADER]);
         if (protocol >= minProtocol) return;
@@ -177,6 +187,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
 
     http.get('/api/health', async () => ({ ok: true, version: SERVER_VERSION }));
     registerAuthRoutes(http, auth, env);
+    registerClientErrorRoutes(http, { auth, limits });
     registerMeRoutes(
         http,
         auth,

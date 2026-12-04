@@ -12,9 +12,15 @@ import type { z } from 'zod';
 import { AppError } from '#server/errors';
 import type { Bucket, Limiter } from '#server/services/limits';
 
+export interface SocketLog {
+    info(data: Record<string, unknown>, msg: string): void;
+    error(data: Record<string, unknown>, msg: string): void;
+}
+
 export interface SocketData {
     user: { id: string; name: string };
     limits: Limiter;
+    log?: SocketLog;
 }
 
 export type AppServer = Server<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
@@ -57,7 +63,9 @@ export function handle<E extends ClientEventName>(
             if (err instanceof AppError) {
                 reply(ackErr(err.code, err.message));
             } else {
-                console.error(`[socket] ${event} failed`, err);
+                const data = { err, event, userId: socket.data.user.id };
+                if (socket.data.log) socket.data.log.error(data, 'socket handler failed');
+                else console.error(`[socket] ${event} failed`, err);
                 reply(ackErr('INTERNAL', 'Internal error'));
             }
         }

@@ -80,3 +80,17 @@ export interface ApiErrorBody {
 
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 export const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+
+const capped = (max: number) => z.string().transform((v) => v.slice(0, max));
+
+// Crashes the app saw; sent best-effort, so the server trims rather than refuses long ones.
+export const clientErrorInput = z.object({
+    message: capped(2048),
+    stack: capped(8192).optional(),
+    source: z.enum(['boundary', 'window', 'rejection']),
+    url: capped(2048),
+    appVersion: capped(64),
+    protocol: z.number().int(),
+    platform: capped(64),
+});
+export type ClientErrorInput = z.input<typeof clientErrorInput>;

@@ -88,6 +88,21 @@ A deploy restarts the server, so every client reconnects and calls rejoin. If th
 
 Raising `MIN_PROTOCOL` before the desktop release is published leaves desktop users on an update screen with nothing to install. `MIN_PROTOCOL_OVERRIDE` raises the minimum without a rebuild, which is handy for checking the update screen.
 
+## Finding errors
+
+Everything goes to the server log. Crashes in people's apps are reported there too, as `client error` lines with the message, stack, page, app version and platform:
+
+```bash
+docker compose -f docker-compose.prod.yml logs server | grep '"client error"'
+docker compose -f docker-compose.prod.yml logs server | grep '"level":60'    # server crashes (fatal)
+```
+
+A crash in the desktop app's own process (not the window) is written on that computer instead:
+
+- macOS: `~/Library/Logs/Petal/main.log`
+- Windows: `%APPDATA%\Petal\logs\main.log`
+- Linux: `~/.config/Petal/logs/main.log`
+
 ## Backups
 
 ```bash

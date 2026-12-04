@@ -14,7 +14,7 @@ import { registerChatHandlers } from './chat';
 import { registerVoiceHandlers } from './voice';
 import type { Realtime } from './realtime';
 import { rooms } from './realtime';
-import { handle, type AppServer } from './register';
+import { handle, type AppServer, type SocketLog } from './register';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -29,7 +29,7 @@ export interface SocketDeps {
     realtime: Realtime;
     storage: Storage;
     voice: VoiceService;
-    log?: { info(data: Record<string, unknown>, msg: string): void };
+    log?: SocketLog;
     minProtocol: number;
     limits: Limiter;
 }
@@ -52,6 +52,7 @@ export function registerSocketHandlers(io: AppServer, deps: SocketDeps): void {
         if (!session) return next(new Error('UNAUTHORIZED'));
         socket.data.user = { id: session.user.id, name: session.user.name };
         socket.data.limits = deps.limits;
+        socket.data.log = deps.log;
         next();
     });
 

@@ -5,6 +5,7 @@ import { DEEP_LINK_SCHEME, IPC, type PrivacyPane, type TrayState } from '#deskto
 import { watchSystemIdle } from './idle';
 import { installPermissions, openPrivacySettings } from './permissions';
 import { appUrl, registerAppScheme, serveRenderer } from './protocol';
+import { installCrashLog } from './crashlog';
 import { installMenu } from './menu';
 import { installScreenPicker } from './screen';
 import { devIcon, resource } from './resources';
@@ -16,6 +17,7 @@ app.setName('Petal');
 // Dev only: a profile suffix gives a second instance its own session, so two users can be tested side by side.
 const profile = process.env.PETAL_PROFILE ? `-${process.env.PETAL_PROFILE}` : '';
 app.setPath('userData', join(app.getPath('appData'), `Petal${profile}`));
+installCrashLog();
 registerAppScheme();
 
 let mainWindow: BrowserWindow | null = null;

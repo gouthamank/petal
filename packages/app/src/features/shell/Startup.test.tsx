@@ -6,6 +6,7 @@ import { strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { ApiError } from '#app/lib/api';
+import { installReporter, reportError, resetReporterForTests } from '#app/lib/report';
 import { createServices } from '#app/lib/services';
 import {
     ada,
@@ -135,4 +136,36 @@ it('signs out with a notice when the socket reports an expired session', async (
     expect(await screen.findByText(strings.auth.signIn.notices.expired)).toBeInTheDocument();
     expect(signOut).toHaveBeenCalled();
     expect(router.state.location.pathname).toBe('/sign-in');
+});
+
+it('reports a crash once, and leaves being offline alone', async () => {
+    const sent = vi.fn(
+        async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }),
+    );
+    vi.stubGlobal('fetch', sent);
+    const api = fakeApi({
+        'GET /api/me': () => {
+            throw new Error('boom');
+        },
+    });
+    const services = createServices(platform, { api, auth: fakeAuth() });
+    installReporter(platform, services.tokens);
+    const router = createAppRouter(services, createMemoryHistory({ initialEntries: ['/'] }));
+    render(<Root services={services} router={router} />);
+
+    // The failed /api/me is retried once before the route gives up.
+    expect(
+        await screen.findByText(strings.shell.crashed.title, undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+    const [url, init] = sent.mock.calls[0]!;
+    expect(url).toMatch(/\/api\/client-errors$/);
+    expect(JSON.parse(init.body as string)).toMatchObject({ message: 'boom', source: 'boundary' });
+
+    reportError(new Error('boom'), 'window');
+    reportError(new ApiError(0, 'NETWORK', 'Failed to fetch'), 'rejection');
+    expect(sent).toHaveBeenCalledTimes(1);
+
+    resetReporterForTests();
+    vi.unstubAllGlobals();
 });

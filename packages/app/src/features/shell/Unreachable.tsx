@@ -3,11 +3,16 @@ import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { fill, strings } from '@petal/strings';
 import { Box, Button } from '@petal/ui';
 import { ApiError } from '#app/lib/api';
+import { reportError } from '#app/lib/report';
 
 const BACKOFF_S = [2, 4, 8, 16, 30];
 
 export function RouteError({ error }: ErrorComponentProps) {
-    return error instanceof ApiError && error.code === 'NETWORK' ? <Unreachable /> : <Crashed />;
+    const unreachable = error instanceof ApiError && error.code === 'NETWORK';
+    useEffect(() => {
+        if (!unreachable) reportError(error, 'boundary');
+    }, [error, unreachable]);
+    return unreachable ? <Unreachable /> : <Crashed />;
 }
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {

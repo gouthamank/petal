@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useState, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { dmTitle, type Dm } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
@@ -12,6 +12,7 @@ import { serverQuery, serversQuery } from '#app/lib/queries';
 import { isUnread, readsQuery } from '#app/lib/reads';
 import { Content, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
+import { status } from '#app/lib/status';
 import { participants } from '#app/voice/store';
 import { plainText, shortWhen } from '#app/features/chat/format';
 import { PresenceGlyph } from '#app/features/dms/PresenceGlyph';
@@ -228,21 +229,11 @@ function useTabBadges(): Record<RootTab, { count: number; unread: boolean }> {
 }
 
 export function RootList() {
-    const search = useSearch({ from: '/app/' });
-    const navigate = useNavigate();
-    const remembered = prefs.use().rootTab;
-    const tab = search.tab ?? remembered;
+    const tab = prefs.use().rootTab;
     const badges = useTabBadges();
     const [adding, setAdding] = useState(false);
-
-    useEffect(() => {
-        if (search.tab && search.tab !== prefs.get().rootTab) updatePrefs({ rootTab: search.tab });
-    }, [search.tab]);
-
-    const pick = (next: RootTab) => {
-        updatePrefs({ rootTab: next });
-        if (search.tab) void navigate({ to: '/', search: {}, replace: true });
-    };
+    const toast = status.use();
+    const pick = (next: RootTab) => updatePrefs({ rootTab: next });
 
     const add: Record<RootTab, { label: string; run(): void }> = {
         servers: { label: strings.nav.switcher.addServer, run: () => openOverlay('create-server') },
@@ -315,7 +306,7 @@ export function RootList() {
                     role="tabpanel"
                     id="root-panel"
                     aria-labelledby={`root-tab-${tab}`}
-                    className={tab === 'friends' ? 'flex flex-col gap-6 px-[2ch] pt-5' : 'pt-3'}
+                    className={tab === 'friends' ? 'pt-1' : 'pt-3'}
                 >
                     {body}
                 </div>
@@ -323,7 +314,11 @@ export function RootList() {
             <button
                 type="button"
                 onClick={add[tab].run}
-                className="absolute right-[2ch] bottom-4 h-[48px] animate-rise rounded-box bg-accent px-[2ch] font-bold text-accent-ink shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-fg"
+                className={cn(
+                    'absolute right-[2ch] bottom-4 h-[48px] animate-rise rounded-box bg-accent px-[2ch] font-bold text-accent-ink shadow-lg transition-transform duration-200 outline-none focus-visible:ring-2 focus-visible:ring-fg',
+                    // A toast rises from the same corner, so the button steps up out of its way.
+                    toast && '-translate-y-16',
+                )}
             >
                 <span aria-hidden>+ </span>
                 {add[tab].label}

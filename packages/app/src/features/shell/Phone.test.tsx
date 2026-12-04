@@ -160,6 +160,18 @@ it('steps into a conversation and back to the direct tab', async () => {
     expect(await tab(p.tabs.direct)).toHaveAttribute('aria-selected', 'true');
 });
 
+it('goes back to the tab you left from, not the one the page belongs to', async () => {
+    const user = userEvent.setup();
+    const { router } = setup();
+    await user.click(await tab(p.tabs.friends));
+    await act(() => router.navigate({ to: '/dm/$channelId', params: { channelId: 'd1' } }));
+    await user.click(
+        await screen.findByRole('button', { name: strings.shell.back(p.tabs.friends) }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await tab(p.tabs.friends)).toHaveAttribute('aria-selected', 'true');
+});
+
 it('steps from a server to a channel and back up a level at a time', async () => {
     const user = userEvent.setup();
     const { router } = setup();

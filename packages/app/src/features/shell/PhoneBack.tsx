@@ -1,5 +1,7 @@
 import { strings } from '@petal/strings';
+import { useNavigate } from '@tanstack/react-router';
 import { PHONE, useMediaQuery } from '#app/lib/media';
+import { prefs } from '#app/lib/prefs';
 
 export function PhoneBack({ to, onBack }: { to: string; onBack(): void }) {
     const phone = useMediaQuery(PHONE);
@@ -13,5 +15,14 @@ export function PhoneBack({ to, onBack }: { to: string; onBack(): void }) {
         >
             <span aria-hidden>‹</span>
         </button>
+    );
+}
+
+// Up to the root list, on whichever tab you last chose there.
+export function RootBack() {
+    const navigate = useNavigate();
+    const tab = prefs.use().rootTab;
+    return (
+        <PhoneBack to={strings.home.phone.tabs[tab]} onBack={() => void navigate({ to: '/' })} />
     );
 }

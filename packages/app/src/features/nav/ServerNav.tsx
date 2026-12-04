@@ -56,7 +56,7 @@ import {
     type SettingsTab,
 } from '#app/features/servers/dialogs/ServerSettingsDialog';
 import { usePermissions } from '#app/features/servers/useServer';
-import { PhoneBack } from '#app/features/shell/PhoneBack';
+import { RootBack } from '#app/features/shell/PhoneBack';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { useMe } from '#app/features/shell/useMe';
 import { useLongPress } from '#app/lib/longPress';
@@ -352,10 +352,7 @@ export function ServerNav() {
             ) : phone ? (
                 <>
                     <header className="sticky top-0 z-10 flex h-[52px] items-center gap-[1ch] border-b border-line bg-bg px-[2ch]">
-                        <PhoneBack
-                            to={strings.home.phone.tabs.servers}
-                            onBack={() => void navigate({ to: '/', search: { tab: 'servers' } })}
-                        />
+                        <RootBack />
                         <Avatar name={server.name} src={api.assetUrl(server.icon)} size={24} />
                         <h1 className="petal-content min-w-0 flex-1 truncate font-bold">
                             {server.name}

@@ -20,6 +20,7 @@ import { InviteDialog } from './dialogs/InviteDialog';
 import { MemberRolesDialog } from './dialogs/MemberRolesDialog';
 import { usePermissions } from './useServer';
 import { PeopleProvider, UserName } from '#app/features/profile/UserName';
+import { PersonCard } from '#app/features/profile/PersonCard';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { Content } from '#app/lib/rich';
 import { participants } from '#app/voice/store';
@@ -281,11 +282,17 @@ export function MemberList() {
                         open
                         onOpenChange={(open) => !open && setViewing(null)}
                         title={
-                            <MemberCard
-                                member={viewing}
+                            <PersonCard
+                                person={viewing}
                                 isMe={viewing.userId === me.id}
                                 color={colorOf(viewing)}
-                                inCall={inCall(viewing.userId)?.name}
+                                inCall={
+                                    inCall(viewing.userId) && (
+                                        <>
+                                            ♪ <Content>{inCall(viewing.userId)!.name}</Content>
+                                        </>
+                                    )
+                                }
                             />
                         }
                         groups={actionsFor(viewing)}
@@ -305,60 +312,6 @@ export function MemberList() {
                 <InviteDialog open={inviting} onOpenChange={setInviting} serverId={server.id} />
             </ResizablePanel>
         </PeopleProvider>
-    );
-}
-
-function MemberCard({
-    member,
-    isMe,
-    color,
-    inCall,
-}: {
-    member: Member;
-    isMe: boolean;
-    color: string | undefined;
-    inCall: string | undefined;
-}) {
-    const { api } = useServices();
-    const { status, text } = presenceOf(presence.use(), member.userId);
-    return (
-        <span className="flex items-center gap-[1.5ch] font-normal text-fg">
-            <Avatar
-                name={member.name}
-                src={api.assetUrl(member.image)}
-                size={52}
-                className={cn('text-xl font-bold', !member.image && nameColor(member.userId, isMe))}
-            />
-            <span className="min-w-0 leading-snug">
-                <b
-                    className={cn(
-                        'petal-content block truncate',
-                        !color && nameColor(member.userId, isMe),
-                    )}
-                    style={color ? { color } : undefined}
-                >
-                    {member.name}
-                </b>
-                <span className="petal-content block truncate text-[0.9em] text-dim">
-                    @{member.username}
-                </span>
-                <span className="block truncate text-[0.9em]">
-                    <PresenceGlyph userId={member.userId} /> {strings.dms.status[status]}
-                    {text && (
-                        <>
-                            {' · '}
-                            <Content>{text}</Content>
-                        </>
-                    )}
-                    {inCall && (
-                        <span className="text-ok">
-                            {' · ♪ '}
-                            <Content>{inCall}</Content>
-                        </span>
-                    )}
-                </span>
-            </span>
-        </span>
     );
 }
 

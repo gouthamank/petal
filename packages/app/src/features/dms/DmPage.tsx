@@ -18,7 +18,7 @@ import { useMe } from '#app/features/shell/useMe';
 import { Inspector } from '#app/features/voice/Inspector';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { SideSlot } from '#app/features/shell/SlidePanel';
-import { PhoneBack } from '#app/features/shell/PhoneBack';
+import { RootBack } from '#app/features/shell/PhoneBack';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { PresenceGlyph } from './PresenceGlyph';
 import { dmTarget } from './dmTarget';
@@ -126,10 +126,7 @@ export function DmPage() {
                             phone ? 'min-h-[52px] items-center' : 'items-baseline py-1.5',
                         )}
                     >
-                        <PhoneBack
-                            to={strings.home.phone.tabs.direct}
-                            onBack={() => void navigate({ to: '/', search: { tab: 'direct' } })}
-                        />
+                        <RootBack />
                         {phone ? (
                             <>
                                 <span className="relative shrink-0">

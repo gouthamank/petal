@@ -1,12 +1,13 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, vi } from 'vitest';
 import type { Channel, Friend } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
+import { updatePrefs } from '#app/lib/prefs';
 import { ada, fakeApi, fakeAuth, platform, serverDetail } from '#app/test/fakes';
 import { participants } from '#app/voice/store';
 
@@ -139,4 +140,47 @@ it("leaves out a friend's call when they don't share activity", async () => {
         }),
     );
     expect(screen.queryByRole('button', { name: s.join })).not.toBeInTheDocument();
+});
+
+describe('on a phone', () => {
+    beforeEach(() => {
+        updatePrefs({ rootTab: 'friends' });
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query.includes('(max-width: 640px)'),
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        }));
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        updatePrefs({ rootTab: 'servers' });
+    });
+
+    it('lists requests and friends in sections with one action per row', async () => {
+        const user = userEvent.setup();
+        const { posted } = setup();
+        expect(await screen.findByRole('heading', { name: /Requests 2/ })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: /Offline 1/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: s.message })).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: s.accept }));
+        await waitFor(() => expect(posted).toContain('accept'));
+    });
+
+    it('opens a friend sheet and adds a friend from a sheet', async () => {
+        const user = userEvent.setup();
+        const { posted } = setup();
+        await user.click(await screen.findByRole('button', { name: /Bea/ }));
+        const sheet = await screen.findByRole('dialog', { name: /Bea/ });
+        expect(within(sheet).getByText('@bea')).toBeInTheDocument();
+        expect(within(sheet).getByRole('menuitem', { name: s.remove })).toBeInTheDocument();
+        expect(within(sheet).getByRole('menuitem', { name: s.block })).toBeInTheDocument();
+        await user.keyboard('{Escape}');
+
+        await user.click(screen.getByRole('button', { name: new RegExp(s.add) }));
+        const add = await screen.findByRole('dialog', { name: s.addTitle });
+        await user.type(within(add).getByRole('textbox'), 'eve');
+        await user.click(within(add).getByRole('button', { name: s.send }));
+        await waitFor(() => expect(posted).toContain('request'));
+    });
 });

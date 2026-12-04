@@ -9,6 +9,8 @@ export const friends = {
     sent: 'Friend request sent to @{username}',
     nowFriends: "You're now friends with {name}",
     requests: 'Requests',
+    online: 'Online',
+    offline: 'Offline',
     incoming: 'Wants to be friends',
     outgoing: 'Request sent',
     accept: 'Accept',

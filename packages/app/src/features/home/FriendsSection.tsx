@@ -4,8 +4,10 @@ import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { Channel, Friend, Server } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
 import {
+    ActionSheet,
     Avatar,
     Box,
+    Icon,
     Button,
     cn,
     Dialog,
@@ -31,6 +33,7 @@ import { openDm } from '#app/features/dms/openDm';
 import { PresenceGlyph } from '#app/features/dms/PresenceGlyph';
 import { PeopleProvider, UserName } from '#app/features/profile/UserName';
 import { AddFriendDialog } from './AddFriendDialog';
+import { PersonCard } from '#app/features/profile/PersonCard';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 
 const s = strings.friends;
@@ -70,6 +73,7 @@ export function FriendsSection({ addButton = true }: { addButton?: boolean }) {
     const activityOf = useActivity();
     const [adding, setAdding] = useState(false);
     const [blocking, setBlocking] = useState<Friend | null>(null);
+    const [viewing, setViewing] = useState<Friend | null>(null);
     const actions = friendActions(api, queryClient);
 
     const run = (fn: () => Promise<unknown>) => () =>
@@ -98,6 +102,199 @@ export function FriendsSection({ addButton = true }: { addButton?: boolean }) {
             params: { serverId: a.server.id, channelId: a.channel.id },
         });
     };
+
+    const blockDialog = (
+        <Dialog
+            open={!!blocking}
+            onOpenChange={(open) => !open && setBlocking(null)}
+            title={s.block}
+            description={
+                blocking && named(s.blockConfirm, { username: `@${blocking.user.username}` })
+            }
+        >
+            <DialogFooter>
+                <Button variant="ghost" onClick={() => setBlocking(null)}>
+                    {strings.common.cancel}
+                </Button>
+                <Button
+                    variant="danger"
+                    onClick={run(async () => {
+                        if (blocking) await actions.block(blocking.user.userId);
+                        setBlocking(null);
+                    })}
+                >
+                    {s.block}
+                </Button>
+            </DialogFooter>
+        </Dialog>
+    );
+
+    if (phone) {
+        const listed = friends.filter((f) => f.status.status !== 'offline');
+        const away = friends.filter((f) => f.status.status === 'offline');
+        const head = (title: string, count: number) => (
+            <h2 className="mt-3 mb-1 flex items-center gap-[1ch] px-[2ch] text-[0.9em] text-dim">
+                {title} {count}
+                <span className="h-px flex-1 bg-line" />
+            </h2>
+        );
+        const square =
+            'grid h-[44px] w-[44px] shrink-0 place-items-center rounded-box outline-none focus-visible:ring-2 focus-visible:ring-accent';
+        const person = (f: Friend, sub: ReactNode, trailing: ReactNode, open = true) => (
+            <div
+                key={f.user.userId}
+                className={cn(
+                    'flex min-h-[56px] items-center gap-[1.5ch] px-[2ch] py-1',
+                    f.status === 'friend' &&
+                        presenceOf(online, f.user.userId).status === 'offline' &&
+                        'opacity-55',
+                )}
+            >
+                <button
+                    type="button"
+                    disabled={!open}
+                    onClick={() => setViewing(f)}
+                    className="flex min-w-0 flex-1 items-center gap-[1.5ch] text-left outline-none focus-visible:bg-select disabled:cursor-default"
+                >
+                    <span className="relative shrink-0">
+                        <Avatar name={f.user.name} src={api.assetUrl(f.user.image)} size={36} />
+                        {f.status === 'friend' && (
+                            <PresenceGlyph
+                                userId={f.user.userId}
+                                className="absolute -right-1 -bottom-1 rounded-full bg-bg text-[0.75em] leading-none"
+                            />
+                        )}
+                    </span>
+                    <span className="min-w-0 flex-1 leading-tight">
+                        <span
+                            className={cn(
+                                'petal-content block truncate',
+                                f.status === 'friend' && nameColor(f.user.userId),
+                            )}
+                        >
+                            {f.user.name}
+                        </span>
+                        <span className="block truncate text-[0.9em] text-dim">{sub}</span>
+                    </span>
+                </button>
+                {trailing}
+            </div>
+        );
+        const friendRow = ({ friend, status, activity }: (typeof friends)[number]) =>
+            person(
+                friend,
+                activity ? (
+                    <span className="text-ok">
+                        <span aria-hidden>♪ </span>
+                        <Content>{activity.channel.name}</Content> ·{' '}
+                        <Content>{activity.server.name}</Content>
+                    </span>
+                ) : status.text ? (
+                    <Content>{status.text}</Content>
+                ) : (
+                    <Content>@{friend.user.username}</Content>
+                ),
+                activity ? (
+                    <Button
+                        variant="primary"
+                        onClick={() => join(activity)}
+                        className="min-h-[36px] shrink-0 rounded-box bg-ok px-[1.5ch] font-bold !text-bg"
+                    >
+                        {s.join}
+                    </Button>
+                ) : (
+                    <IconButton
+                        label={s.message}
+                        onClick={() => void openDm(services, router, [friend.user.userId])}
+                        className={square}
+                    >
+                        <Icon name="message" large />
+                    </IconButton>
+                ),
+            );
+        return (
+            <PeopleProvider people={list.map((f) => f.user)}>
+                {requests.length > 0 && head(s.requests, requests.length)}
+                {requests.map((f) =>
+                    person(
+                        f,
+                        f.status === 'incoming' ? s.incoming : s.outgoing,
+                        f.status === 'incoming' ? (
+                            <>
+                                <IconButton
+                                    label={s.decline}
+                                    onClick={run(() => actions.remove(f.user.userId))}
+                                    className={cn(square, 'border border-line text-fg')}
+                                >
+                                    ✕
+                                </IconButton>
+                                <IconButton
+                                    label={s.accept}
+                                    onClick={run(() => actions.accept(f.user.userId))}
+                                    className={cn(square, 'bg-ok !text-bg')}
+                                >
+                                    ✓
+                                </IconButton>
+                            </>
+                        ) : (
+                            <Button
+                                variant="ghost"
+                                onClick={run(() => actions.remove(f.user.userId))}
+                                className="min-h-[44px] shrink-0"
+                            >
+                                {s.cancel}
+                            </Button>
+                        ),
+                        false,
+                    ),
+                )}
+                {friends.length === 0 && (
+                    <p className="mx-[2ch] mt-1 rounded-box border border-dashed border-line p-[2ch] text-dim">
+                        {s.empty}
+                    </p>
+                )}
+                {listed.length > 0 && head(s.online, listed.length)}
+                {listed.map(friendRow)}
+                {away.length > 0 && head(s.offline, away.length)}
+                {away.map(friendRow)}
+                {viewing && (
+                    <ActionSheet
+                        open
+                        onOpenChange={(open) => !open && setViewing(null)}
+                        title={<PersonCard person={viewing.user} isMe={false} />}
+                        groups={[
+                            [
+                                {
+                                    key: 'message',
+                                    icon: '✉',
+                                    label: s.message,
+                                    onSelect: () =>
+                                        void openDm(services, router, [viewing.user.userId]),
+                                },
+                            ],
+                            [
+                                {
+                                    key: 'remove',
+                                    icon: '✕',
+                                    label: s.remove,
+                                    onSelect: run(() => actions.remove(viewing.user.userId)),
+                                },
+                                {
+                                    key: 'block',
+                                    icon: '⊘',
+                                    tone: 'danger',
+                                    label: s.block,
+                                    onSelect: () => setBlocking(viewing),
+                                },
+                            ],
+                        ]}
+                    />
+                )}
+                <AddFriendDialog open={adding} onOpenChange={setAdding} />
+                {blockDialog}
+            </PeopleProvider>
+        );
+    }
 
     const row = (f: Friend, extra: ReactNode, sub?: ReactNode) => (
         <div
@@ -242,29 +439,7 @@ export function FriendsSection({ addButton = true }: { addButton?: boolean }) {
                 </Box>
             )}
             <AddFriendDialog open={adding} onOpenChange={setAdding} />
-            <Dialog
-                open={!!blocking}
-                onOpenChange={(open) => !open && setBlocking(null)}
-                title={s.block}
-                description={
-                    blocking && named(s.blockConfirm, { username: `@${blocking.user.username}` })
-                }
-            >
-                <DialogFooter>
-                    <Button variant="ghost" onClick={() => setBlocking(null)}>
-                        {strings.common.cancel}
-                    </Button>
-                    <Button
-                        variant="danger"
-                        onClick={run(async () => {
-                            if (blocking) await actions.block(blocking.user.userId);
-                            setBlocking(null);
-                        })}
-                    >
-                        {s.block}
-                    </Button>
-                </DialogFooter>
-            </Dialog>
+            {blockDialog}
         </PeopleProvider>
     );
 }

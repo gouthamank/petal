@@ -51,6 +51,8 @@ export interface MessageLineProps {
     showPreviews: boolean;
     actions: LineActions;
     phone?: boolean;
+    // Off for the first line of a run that animates in as a whole.
+    enter?: boolean;
 }
 
 export const MessageLine = memo(function MessageLine({
@@ -62,9 +64,12 @@ export const MessageLine = memo(function MessageLine({
     showPreviews,
     actions,
     phone = false,
+    enter = true,
 }: MessageLineProps) {
     const [confirming, setConfirming] = useState(false);
     const mine = m.authorId === meId;
+    // Decided at mount: the line keeps its key when the server's copy replaces the pending one.
+    const [sent] = useState(() => enter && !!m.pending && mine);
     const name = displayName(m.authorId, m.authorName);
     const color = nameColor(m.authorId ?? m.authorName, mine);
     const isAction = !!m.content?.startsWith('/me ') && !m.deletedAt;
@@ -318,6 +323,7 @@ export const MessageLine = memo(function MessageLine({
     const line = cn(
         'group relative border-l-2 border-transparent outline-none hover:bg-bg-2 focus-visible:border-accent focus-visible:bg-bg-2',
         mentionsMe && 'border-accent bg-accent/10',
+        sent && 'animate-send-in',
         m.pending && 'opacity-60',
         phone &&
             (selecting ? 'bg-select' : 'select-none [-webkit-touch-callout:none] active:bg-bg-2'),

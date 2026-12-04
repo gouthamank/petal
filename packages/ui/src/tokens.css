@@ -77,6 +77,7 @@
     --animate-sink: sink 120ms ease-in forwards;
     --animate-drop: drop 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
     --animate-slide-in: slide-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    --animate-send-in: send-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
     --animate-drawer-in: drawer-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
     --animate-sheet-up: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
     --animate-sheet-down: sheet-down 160ms ease-in forwards;
@@ -151,6 +152,12 @@
         from {
             opacity: 0;
             transform: translateY(-4px);
+        }
+    }
+    @keyframes send-in {
+        from {
+            opacity: 0;
+            transform: translateY(14px);
         }
     }
     @keyframes slide-in {

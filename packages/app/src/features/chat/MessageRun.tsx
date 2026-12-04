@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Avatar, cn, nameColor } from '@petal/ui';
 import type { ChatMessage } from '#app/lib/messages';
 import type { MessageLayout } from '#app/lib/prefs';
@@ -21,6 +22,8 @@ export function MessageRun({ messages, layout, ...line }: RunProps) {
     const { api } = useServices();
     const first = messages[0]!;
     const mine = first.authorId === line.meId;
+    const [sent] = useState(() => !!first.pending && mine);
+    const enter = sent ? 'animate-send-in' : 'animate-slide-in';
     const name = line.displayName(first.authorId, first.authorName);
     const color = nameColor(first.authorId ?? first.authorName, mine);
     const author = (
@@ -33,13 +36,24 @@ export function MessageRun({ messages, layout, ...line }: RunProps) {
         </UserName>
     );
     const stamp = <span className="text-dim">{time(first.createdAt)}</span>;
-    const lines = messages.map((m) => (
-        <MessageLine key={m.clientKey ?? m.id} message={m} layout={layout} {...line} />
+    const lines = messages.map((m, i) => (
+        <MessageLine
+            key={m.clientKey ?? m.id}
+            message={m}
+            layout={layout}
+            enter={!(sent && i === 0)}
+            {...line}
+        />
     ));
 
     if (layout === 'grouped') {
         return (
-            <div className="mt-[var(--msg-gap)] grid animate-slide-in grid-cols-[36px_minmax(0,1fr)] gap-x-[1ch] pl-[2ch]">
+            <div
+                className={cn(
+                    'mt-[var(--msg-gap)] grid grid-cols-[36px_minmax(0,1fr)] gap-x-[1ch] pl-[2ch]',
+                    enter,
+                )}
+            >
                 <Avatar
                     name={name}
                     src={api.assetUrl(first.authorImage)}
@@ -59,7 +73,12 @@ export function MessageRun({ messages, layout, ...line }: RunProps) {
 
     if (layout === 'boxed') {
         return (
-            <div className="relative mx-[2ch] mt-[calc(var(--msg-gap)+0.5rem)] mb-1 animate-slide-in rounded-[4px] border border-line pt-2.5 pb-1 has-[[data-mention]]:border-accent">
+            <div
+                className={cn(
+                    'relative mx-[2ch] mt-[calc(var(--msg-gap)+0.5rem)] mb-1 rounded-[4px] border border-line pt-2.5 pb-1 has-[[data-mention]]:border-accent',
+                    enter,
+                )}
+            >
                 <span className="absolute -top-[0.8em] left-[1ch] bg-bg px-[0.5ch]">
                     {author} {stamp}
                 </span>
@@ -69,7 +88,7 @@ export function MessageRun({ messages, layout, ...line }: RunProps) {
     }
 
     return (
-        <div className="mt-[var(--msg-gap)] animate-slide-in pl-[2ch]">
+        <div className={cn('mt-[var(--msg-gap)] pl-[2ch]', enter)}>
             <div className="flex items-baseline gap-[1ch]">
                 {author}
                 {line.phone && stamp}

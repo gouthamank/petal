@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Icon } from './Icon';
 
 export function Kbd({ children }: { children: ReactNode }) {
     return <kbd className="petal-kbd font-mono font-bold text-fg">{children}</kbd>;
@@ -10,7 +11,7 @@ export function CloseKey({ children }: { children: ReactNode }) {
         <>
             <span className="petal-keys-only">{children}</span>
             <span aria-hidden className="petal-touch-only">
-                ✕
+                <Icon name="cross" />
             </span>
         </>
     );

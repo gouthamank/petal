@@ -8,7 +8,7 @@ import {
 } from 'react';
 import type { Attachment, Member } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { Avatar, cn, IconButton, Spinner } from '@petal/ui';
+import { Avatar, cn, Icon, IconButton, Spinner } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
 import type { ChatMessage } from '#app/lib/messages';
 import { decodeMentions, encodeMentions, mentionQuery } from '#app/lib/mentions';
@@ -484,7 +484,7 @@ export function Composer({
                             {u.attachment ? (
                                 <span className="text-accent">▣</span>
                             ) : u.error ? (
-                                '✗'
+                                <Icon name="cross" />
                             ) : (
                                 <Spinner />
                             )}
@@ -574,7 +574,7 @@ export function Composer({
                         onClick={() => void submit()}
                         className="grid h-[44px] w-[44px] shrink-0 animate-fade-in place-items-center rounded-box bg-accent text-lg text-accent-ink outline-none focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-50"
                     >
-                        <span aria-hidden>{editing ? '✓' : '↑'}</span>
+                        {editing ? <Icon name="check" large /> : <span aria-hidden>↑</span>}
                     </button>
                 )}
             </div>

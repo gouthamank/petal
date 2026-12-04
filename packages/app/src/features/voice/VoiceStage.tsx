@@ -1,7 +1,7 @@
 import type { Participant } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Box, Button, Choice, cn, Kbd, nameColor, Spinner } from '@petal/ui';
+import { Avatar, Box, Button, Choice, cn, Icon, Kbd, nameColor, Spinner } from '@petal/ui';
 import { useServices } from '#app/lib/services';
 import { useRealtime } from '#app/lib/realtime';
 import { Content, rich } from '#app/lib/rich';
@@ -103,7 +103,9 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
                               })}
                     </Button>
                     {v.status === 'error' && v.error && (
-                        <p className="mt-2 text-err">✗ {v.error}</p>
+                        <p className="mt-2 text-err">
+                            <Icon name="cross" /> {v.error}
+                        </p>
                     )}
                 </Box>
             </div>
@@ -520,7 +522,11 @@ function PhonePrejoin({
                 )}
             </section>
             <div className="flex-1" />
-            {v.status === 'error' && v.error && <p className="text-err">✗ {v.error}</p>}
+            {v.status === 'error' && v.error && (
+                <p className="text-err">
+                    <Icon name="cross" /> {v.error}
+                </p>
+            )}
             <button
                 type="button"
                 disabled={!socket || v.status === 'joining'}

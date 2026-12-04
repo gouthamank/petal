@@ -10,7 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { list, strings } from '@petal/strings';
 import { isAfter } from '@petal/protocol';
-import { Spinner } from '@petal/ui';
+import { Icon, Spinner } from '@petal/ui';
 import { systemLines, type SystemLine } from '#app/lib/ephemeral';
 import { errorMessage } from '#app/lib/errors';
 import { loadOlder, timelineQuery, type Scope } from '#app/lib/messages';
@@ -186,7 +186,12 @@ export function MessageList({
             </div>
         );
     }
-    if (error) return <div className="m-auto text-err">✗ {errorMessage(error)}</div>;
+    if (error)
+        return (
+            <div className="m-auto text-err">
+                <Icon name="cross" /> {errorMessage(error)}
+            </div>
+        );
 
     return (
         <div className="relative flex min-h-0 flex-1 flex-col">

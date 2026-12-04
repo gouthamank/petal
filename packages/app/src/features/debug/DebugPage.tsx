@@ -11,6 +11,7 @@ import {
     Dialog,
     DialogFooter,
     Field,
+    Icon,
     IconButton,
     Input,
     Kbd,
@@ -369,7 +370,7 @@ function Widgets({ disabled }: { disabled: boolean }) {
                         <MenuItem onSelect={() => {}} icon="+">
                             another item
                         </MenuItem>
-                        <MenuItem onSelect={() => {}} icon="✗" tone="danger">
+                        <MenuItem onSelect={() => {}} icon={<Icon name="cross" />} tone="danger">
                             danger item
                         </MenuItem>
                     </MenuContent>

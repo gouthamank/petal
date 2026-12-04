@@ -7,11 +7,11 @@ import {
     ActionSheet,
     Avatar,
     Box,
-    Icon,
     Button,
     cn,
     Dialog,
     DialogFooter,
+    Icon,
     IconButton,
     Menu,
     MenuContent,
@@ -226,14 +226,14 @@ export function FriendsSection({ addButton = true }: { addButton?: boolean }) {
                                     onClick={run(() => actions.remove(f.user.userId))}
                                     className={cn(square, 'border border-line text-fg')}
                                 >
-                                    ✕
+                                    <Icon name="cross" large />
                                 </IconButton>
                                 <IconButton
                                     label={s.accept}
                                     onClick={run(() => actions.accept(f.user.userId))}
                                     className={cn(square, 'bg-ok !text-bg')}
                                 >
-                                    ✓
+                                    <Icon name="check" large />
                                 </IconButton>
                             </>
                         ) : (
@@ -275,7 +275,7 @@ export function FriendsSection({ addButton = true }: { addButton?: boolean }) {
                             [
                                 {
                                     key: 'remove',
-                                    icon: '✕',
+                                    icon: <Icon name="cross" />,
                                     label: s.remove,
                                     onSelect: run(() => actions.remove(viewing.user.userId)),
                                 },

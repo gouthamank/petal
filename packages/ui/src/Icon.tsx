@@ -1,6 +1,7 @@
 import { useId, type CSSProperties } from 'react';
 import {
     Activity,
+    Check,
     Headphones,
     Link,
     MessageSquare,
@@ -9,10 +10,11 @@ import {
     Phone,
     PhoneOff,
     Video,
+    X,
 } from 'lucide-react';
 import { cn } from './cn';
 
-// Only voice and media get drawn icons; Unicode has nothing that reads as a mic, headphones or a camera.
+// Drawn where Unicode falls short: no mic or camera glyph, and ✓ ✗ sit outside the bundled font subsets.
 const icons = {
     mic: Mic,
     headphones: Headphones,
@@ -23,6 +25,8 @@ const icons = {
     leave: PhoneOff,
     call: Phone,
     message: MessageSquare,
+    check: Check,
+    cross: X,
 };
 
 export type IconName = keyof typeof icons;

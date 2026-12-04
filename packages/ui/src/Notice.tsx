@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { cn } from './cn';
+import { Icon } from './Icon';
 
-const glyph = { info: '·', error: '✗', success: '✓' };
+const glyph = { info: '·', error: <Icon name="cross" />, success: <Icon name="check" /> };
 
 export function Notice({
     tone = 'info',

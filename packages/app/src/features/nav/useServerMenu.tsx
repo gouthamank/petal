@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { ChannelType } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { Avatar, type Action } from '@petal/ui';
+import { Avatar, Icon, type Action } from '@petal/ui';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { sidePanel } from '#app/lib/panels';
 import { membersQuery } from '#app/lib/queries';
@@ -94,7 +94,7 @@ export function useServerMenu({ onReorder }: { onReorder(): void }) {
                 },
             unreadIds.length > 0 && {
                 key: 'read',
-                icon: '✓',
+                icon: <Icon name="check" />,
                 label: s.server.markAllRead,
                 onSelect: () => markRead(unreadIds),
             },
@@ -103,7 +103,7 @@ export function useServerMenu({ onReorder }: { onReorder(): void }) {
             perms.owner
                 ? {
                       key: 'delete',
-                      icon: '✗',
+                      icon: <Icon name="cross" />,
                       tone: 'danger',
                       label: s.server.delete,
                       onSelect: () => setDialog({ kind: 'settings', tab: 'danger' }),

@@ -3,7 +3,18 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AVATAR_TYPES, type Server, type ServerDetail, type ServerSummary } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { Avatar, Button, Dialog, Field, IconButton, Input, Notice, Spinner, Tabs } from '@petal/ui';
+import {
+    Avatar,
+    Button,
+    Dialog,
+    Field,
+    Icon,
+    IconButton,
+    Input,
+    Notice,
+    Spinner,
+    Tabs,
+} from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
 import { invitesQuery, keys } from '#app/lib/queries';
 import { Content, named, rich } from '#app/lib/rich';
@@ -211,7 +222,7 @@ function InvitesTab({ serverId }: { serverId: string }) {
                         label={s.revoke(invite.code)}
                         onClick={() => void revoke(invite.code)}
                     >
-                        ✗
+                        <Icon name="cross" />
                     </IconButton>
                 </div>
             ))}

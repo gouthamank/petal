@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Channel } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import type { Action } from '@petal/ui';
+import { Icon, type Action } from '@petal/ui';
 import { can } from '#app/lib/permissions';
 import { prefs, updatePrefs } from '#app/lib/prefs';
 import { membersQuery } from '#app/lib/queries';
@@ -55,7 +55,7 @@ export function useChannelMenu(
                       key: layout,
                       icon: layout === 'grid' ? '▦' : '▣',
                       label: stage.layouts[layout],
-                      hint: p.callLayout === layout ? '✓' : undefined,
+                      hint: p.callLayout === layout ? <Icon name="check" /> : undefined,
                       onSelect: () => {
                           if (layout === 'grid') pinnedTile.set(null);
                           updatePrefs({ callLayout: layout });

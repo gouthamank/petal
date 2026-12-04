@@ -3,6 +3,7 @@ import { list, plural, strings } from '@petal/strings';
 import {
     Button,
     cn,
+    Icon,
     IconButton,
     Menu,
     MenuGrid,
@@ -198,7 +199,9 @@ export const MessageLine = memo(function MessageLine({
             )}
             {m.failed && (
                 <div className="flex flex-wrap gap-[2ch] text-err">
-                    <span>✗ {m.failed}</span>
+                    <span>
+                        <Icon name="cross" /> {m.failed}
+                    </span>
                     <Button variant="ghost" onClick={() => actions.retry(m)}>
                         {strings.common.retry}
                     </Button>
@@ -288,7 +291,7 @@ export const MessageLine = memo(function MessageLine({
                                 onClick={onDelete}
                                 className="hover:text-err"
                             >
-                                ✗
+                                <Icon name="cross" />
                             </IconButton>
                         </Tooltip>
                     )}

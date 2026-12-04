@@ -3,7 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { Member } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { ActionMenu, ActionSheet, Avatar, cn, IconButton, nameColor, type Action } from '@petal/ui';
+import {
+    ActionMenu,
+    ActionSheet,
+    Avatar,
+    cn,
+    Icon,
+    IconButton,
+    nameColor,
+    type Action,
+} from '@petal/ui';
 import { presence, presenceOf } from '#app/lib/presence';
 import { errorMessage } from '#app/lib/errors';
 import { memberRoles, rolesHighestFirst } from '#app/lib/permissions';
@@ -84,7 +93,7 @@ export function MemberList() {
         if (!self && perms.can('kickMembers') && outranks) {
             manage.push({
                 key: 'kick',
-                icon: '✗',
+                icon: <Icon name="cross" />,
                 tone: 'danger',
                 label: s.kick,
                 onSelect: () =>

@@ -1,4 +1,5 @@
 import { cloneElement, useId, type ReactElement, type ReactNode } from 'react';
+import { Icon } from './Icon';
 
 export interface FieldProps {
     label: ReactNode;
@@ -32,7 +33,11 @@ export function Field({ label, error, hint, aside, children }: FieldProps) {
             )}
             {note && (
                 <p id={noteId} className={error ? 'text-err' : 'text-dim'}>
-                    {error ? '✗ ' : ''}
+                    {error && (
+                        <>
+                            <Icon name="cross" />{' '}
+                        </>
+                    )}
                     {note}
                 </p>
             )}

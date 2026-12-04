@@ -72,7 +72,7 @@ export function useModerationActions(
     if (move) {
         moving.push({
             key: 'disconnect',
-            icon: '✗',
+            icon: <Icon name="cross" />,
             tone: 'danger',
             label: s.disconnect,
             onSelect: () =>

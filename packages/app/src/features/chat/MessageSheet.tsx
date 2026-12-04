@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { strings } from '@petal/strings';
-import { ActionSheet, Button, cn, Dialog, DialogFooter, nameColor } from '@petal/ui';
+import { ActionSheet, Button, cn, Dialog, DialogFooter, Icon, nameColor } from '@petal/ui';
 import { decodeMentions } from '#app/lib/mentions';
 import type { ChatMessage } from '#app/lib/messages';
 import { can } from '#app/lib/permissions';
@@ -115,7 +115,7 @@ export function MessageSheet({
                             ? [
                                   {
                                       key: 'delete',
-                                      icon: '✗',
+                                      icon: <Icon name="cross" />,
                                       tone: 'danger' as const,
                                       label: strings.common.delete,
                                       onSelect: () => setDeleting(m),

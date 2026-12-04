@@ -63,7 +63,12 @@ export function channelActions(o: {
                 hint: o.members.count,
                 onSelect: o.members.open,
             },
-            o.unread && { key: 'read', icon: '✓', label: s.channel.markRead, onSelect: o.markRead },
+            o.unread && {
+                key: 'read',
+                icon: <Icon name="check" />,
+                label: s.channel.markRead,
+                onSelect: o.markRead,
+            },
             {
                 key: 'copy',
                 icon: <Icon name="link" />,
@@ -86,7 +91,7 @@ export function channelActions(o: {
         actions(
             o.editable && {
                 key: 'delete',
-                icon: '✗',
+                icon: <Icon name="cross" />,
                 tone: 'danger',
                 label: s.channel.delete,
                 onSelect: () => o.edit('delete'),

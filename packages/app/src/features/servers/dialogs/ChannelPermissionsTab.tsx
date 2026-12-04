@@ -18,6 +18,7 @@ import {
     Choice,
     cn,
     Field,
+    Icon,
     IconButton,
     Notice,
     Select,
@@ -218,7 +219,7 @@ export function ChannelPermissionsTab({
                                     setDraft(overrides.filter((x) => x.roleId !== o.roleId))
                                 }
                             >
-                                ✗
+                                <Icon name="cross" />
                             </IconButton>
                         </div>
                     ))}

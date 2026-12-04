@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { strings } from '@petal/strings';
-import { cn, Kbd, Screen } from '@petal/ui';
+import { cn, Icon, Kbd, Screen } from '@petal/ui';
 import { activeRowClass, rowClass } from '#app/features/nav/NavPane';
 import { settingsTabs, type SettingsTab } from '#app/router';
 import { useSettingsLayer } from '#app/lib/settings';
@@ -83,11 +83,10 @@ function SettingsBody({
             className="petal-screen-close-btn relative text-dim outline-none hover:text-fg focus-visible:text-accent"
         >
             <span className="tui-only">
-                <span aria-hidden>✕ </span>
-                <Kbd>{strings.common.keys.esc}</Kbd>
+                <Icon name="cross" /> <Kbd>{strings.common.keys.esc}</Kbd>
             </span>
             <span aria-hidden className="skin-only">
-                ✕
+                <Icon name="cross" />
             </span>
         </button>
     );

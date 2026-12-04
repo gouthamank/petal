@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { MediaSource, TransportStats } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { CloseKey, cn, IconButton, nameColor } from '@petal/ui';
+import { CloseKey, cn, Icon, IconButton, nameColor } from '@petal/ui';
 import { currentSession, voiceSocket } from '#app/voice/controller';
 import {
     formatKbps,
@@ -127,8 +127,16 @@ export function Inspector({ popped = false }: { popped?: boolean }) {
                                 <span>
                                     {rich(s.deviceSummary, {
                                         handler: <Content>{snap.device.handler}</Content>,
-                                        audio: snap.device.audio ? '✓' : '✗',
-                                        video: snap.device.video ? '✓' : '✗',
+                                        audio: snap.device.audio ? (
+                                            <Icon name="check" />
+                                        ) : (
+                                            <Icon name="cross" />
+                                        ),
+                                        video: snap.device.video ? (
+                                            <Icon name="check" />
+                                        ) : (
+                                            <Icon name="cross" />
+                                        ),
                                     })}
                                 </span>
                             ) : (

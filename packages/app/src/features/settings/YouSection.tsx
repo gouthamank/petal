@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { presenceGlyph } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { Avatar, cn } from '@petal/ui';
+import { Avatar, cn, Icon } from '@petal/ui';
 import { presenceTone } from '#app/lib/presence';
 import { Content } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
@@ -87,7 +87,7 @@ export function YouSection({ onProfile }: { onProfile(): void }) {
                         </span>
                         {me.status === o.status && (
                             <span aria-hidden className="font-bold text-accent">
-                                ✓
+                                <Icon name="check" />
                             </span>
                         )}
                     </button>

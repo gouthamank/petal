@@ -150,7 +150,7 @@ it('offers mute, deafen, move and disconnect only on people below you', async ()
         sm.mute,
         sm.deafen,
         `♪${sm.moveTo.replace('{channel}', 'Late Night')}`,
-        `✗${sm.disconnect}`,
+        sm.disconnect,
     ]);
     await user.click(within(menu).getByRole('menuitem', { name: new RegExp(sm.mute) }));
     const socket = sockets.at(-1)!;

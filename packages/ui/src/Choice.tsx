@@ -1,5 +1,6 @@
 import { cn } from './cn';
 import { usePhone } from './useSheet';
+import { Icon } from './Icon';
 
 export interface ChoiceOption<T extends string> {
     value: T;
@@ -52,7 +53,7 @@ export function Choice<T extends string>({
                                 <span className="flex-1">{o.label}</span>
                                 {on && (
                                     <span aria-hidden className="font-bold text-accent">
-                                        ✓
+                                        <Icon name="check" />
                                     </span>
                                 )}
                             </>

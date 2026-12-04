@@ -24,6 +24,7 @@ import { MessageLine, type LineActions } from './MessageLine';
 import { MessageRun } from './MessageRun';
 import { MessageSheet } from './MessageSheet';
 import { PHONE, useMediaQuery } from '#app/lib/media';
+import { focusComposer } from '#app/lib/regions';
 import type { ChatMessage } from '#app/lib/messages';
 
 const NEAR_BOTTOM_PX = 120;
@@ -57,6 +58,10 @@ const rows = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>('[dat
 function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
     const row = e.target as HTMLElement;
     if (!row.matches('[data-message-id]')) return;
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        return focusComposer();
+    }
     const all = rows(e.currentTarget);
     const at = all.indexOf(row);
     const next =
@@ -211,6 +216,7 @@ export function MessageList({
                 ref={scroller}
                 onScroll={onScroll}
                 role="log"
+                data-region="messages"
                 aria-label={inThread ? s.threadLabel : s.label(target.name)}
                 tabIndex={0}
                 onFocus={(e) => {

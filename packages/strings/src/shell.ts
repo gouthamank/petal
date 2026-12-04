@@ -71,6 +71,8 @@ export const shell = {
         title: 'Keys',
         jump: 'Jump to a server, channel or setting',
         channels: 'Previous / next channel',
+        regions: 'Next / previous pane',
+        composer: 'Focus the message box',
         mute: 'Mute / unmute in a call',
         deafen: 'Deafen / undeafen',
         camera: 'Camera on / off',

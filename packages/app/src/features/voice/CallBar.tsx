@@ -16,7 +16,9 @@ import { useServices } from '#app/lib/services';
 import { inspectorOpen, inspectorPopped, toggleInspector } from '#app/voice/ui';
 import { prefs } from '#app/lib/prefs';
 import { Content, rich } from '#app/lib/rich';
-import { callShortcuts, shortcutLabel, type CallAction } from './shortcuts';
+import { ariaKeys, keyLabel as bindingLabel } from '#app/lib/keymap';
+import { handBack } from '#app/lib/regions';
+import { useRovingList } from '#app/lib/roving';
 import { Elapsed } from './Elapsed';
 import { useCallInfo } from './useCallInfo';
 import { PHONE, useMediaQuery } from '#app/lib/media';
@@ -25,11 +27,15 @@ import { playLeaveRipple, resetCallBarEntry, useCallBarEntry } from './callBarMo
 import { watchSpeaking } from '#app/voice/levels';
 import { useMe } from '#app/features/shell/useMe';
 
+type CallAction = 'mute' | 'deafen' | 'camera' | 'screen' | 'inspect';
+
 const s = strings.voice.bar;
 const sm = strings.voice.moderation;
 
 const leave = (button: HTMLElement) => {
     playLeaveRipple(button);
+    // The bar is about to go, so focus moves out first instead of falling to the page.
+    handBack(button.closest('[data-call-bar]'), null);
     void leaveVoice();
 };
 
@@ -37,6 +43,7 @@ export function CallBar() {
     const v = voice.use();
     const enter = useCallBarEntry();
     const ended = v.status === 'idle' || v.status === 'error';
+    const toolbar = useRovingList<HTMLDivElement>({ rows: 'button', toolbar: true });
     useEffect(() => {
         if (ended) resetCallBarEntry();
     }, [ended]);
@@ -81,7 +88,8 @@ export function CallBar() {
                 disabled={!!locked}
                 aria-label={label}
                 aria-pressed={on}
-                aria-keyshortcuts={`Control+Shift+${callShortcuts[action].toUpperCase()}`}
+                aria-keyshortcuts={ariaKeys(action)}
+                data-region-default={action === 'mute' ? '' : undefined}
             >
                 <Icon name={icon} off={off} boxed={!!locked} large />
             </Button>
@@ -91,7 +99,7 @@ export function CallBar() {
                 content={
                     locked ?? (
                         <>
-                            {label} · <Kbd>{shortcutLabel(action)}</Kbd>
+                            {label} · <Kbd>{bindingLabel(action)}</Kbd>
                         </>
                     )
                 }
@@ -131,127 +139,147 @@ export function CallBar() {
         <div
             role="region"
             data-call-bar
+            data-region="call"
             ref={enter}
             aria-label={s.region}
             className="relative flex shrink-0 flex-wrap items-center gap-x-[2ch] gap-y-1 border-t-2 border-accent bg-accent/10 px-[1ch] py-1.5"
         >
-            <button
-                type="button"
-                onClick={openCall}
-                aria-label={s.open(title)}
-                className="-mx-[0.5ch] flex min-w-0 items-center gap-[1ch] rounded-[3px] px-[0.5ch] text-left outline-none hover:bg-accent/15 focus-visible:bg-accent/15"
+            <div
+                ref={toolbar.ref}
+                role="toolbar"
+                aria-label={s.region}
+                onFocus={toolbar.onFocus}
+                onKeyDown={toolbar.onKeyDown}
+                className="contents"
             >
-                {v.status !== 'connected' && <Spinner />}
-                <span className="truncate font-bold text-accent">
-                    <span aria-hidden data-call-origin>
-                        {call.glyph}
-                    </span>{' '}
-                    <span className={cn(call.title !== null && 'petal-content')}>{title}</span>
-                </span>
-                {call.place.text && (
-                    <span
-                        className={cn('truncate text-dim', call.place.content && 'petal-content')}
-                    >
-                        {call.place.text}
+                <button
+                    type="button"
+                    onClick={openCall}
+                    aria-label={s.open(title)}
+                    className="-mx-[0.5ch] flex min-w-0 items-center gap-[1ch] rounded-[3px] px-[0.5ch] text-left outline-none hover:bg-accent/15 focus-visible:bg-accent/15"
+                >
+                    {v.status !== 'connected' && <Spinner />}
+                    <span className="truncate font-bold text-accent">
+                        <span aria-hidden data-call-origin>
+                            {call.glyph}
+                        </span>{' '}
+                        <span className={cn(call.title !== null && 'petal-content')}>{title}</span>
                     </span>
-                )}
-                <span className="text-dim">·</span>
-                {v.status === 'connected' && v.since ? (
-                    <span className="text-fg">
-                        <Elapsed since={v.since} />
-                    </span>
-                ) : (
-                    <span className="text-warn">{s.status[v.status]}</span>
-                )}
-                {here > 0 && <span className="text-dim">· {s.inCall(here)}</span>}
-            </button>
-            {v.error && (
-                <span className="text-warn">
-                    <span aria-hidden>⊗</span> {v.error}
-                    {v.error === MIC_UNAVAILABLE && (
-                        <Button variant="ghost" onClick={() => void retryMic()}>
-                            {s.retryMic}
-                        </Button>
-                    )}
-                    {v.error === MIC_BLOCKED && platform.openPrivacySettings && (
-                        <Button
-                            variant="ghost"
-                            onClick={() => platform.openPrivacySettings?.('microphone')}
+                    {call.place.text && (
+                        <span
+                            className={cn(
+                                'truncate text-dim',
+                                call.place.content && 'petal-content',
+                            )}
                         >
-                            {s.openSettings}
-                        </Button>
+                            {call.place.text}
+                        </span>
                     )}
-                </span>
-            )}
-            {(v.serverMuted || v.serverDeafened) && (
-                <span className="text-warn">
-                    <Icon boxed off name={v.serverDeafened ? 'headphones' : 'mic'} />{' '}
-                    {v.serverDeafened ? sm.serverDeafened : sm.serverMuted}
-                </span>
-            )}
-            <span className="ml-auto flex flex-wrap items-center gap-x-[2ch]">
-                {ptt && !silenced && !v.muted && !v.deafened && (
-                    <span
-                        aria-live="polite"
-                        className={cn('px-[1ch]', v.pttIdle ? 'text-dim' : 'bg-ok/20 text-ok')}
-                    >
-                        {v.pttIdle ? (
-                            rich(s.holdToTalk, { key: <Content>{keyLabel(pttKey)}</Content> })
-                        ) : (
-                            <>
-                                <span aria-hidden>●</span> {s.talking}
-                            </>
+                    <span className="text-dim">·</span>
+                    {v.status === 'connected' && v.since ? (
+                        <span className="text-fg">
+                            <Elapsed since={v.since} />
+                        </span>
+                    ) : (
+                        <span className="text-warn">{s.status[v.status]}</span>
+                    )}
+                    {here > 0 && <span className="text-dim">· {s.inCall(here)}</span>}
+                </button>
+                {v.error && (
+                    <span className="text-warn">
+                        <span aria-hidden>⊗</span> {v.error}
+                        {v.error === MIC_UNAVAILABLE && (
+                            <Button variant="ghost" onClick={() => void retryMic()}>
+                                {s.retryMic}
+                            </Button>
+                        )}
+                        {v.error === MIC_BLOCKED && platform.openPrivacySettings && (
+                            <Button
+                                variant="ghost"
+                                onClick={() => platform.openPrivacySettings?.('microphone')}
+                            >
+                                {s.openSettings}
+                            </Button>
                         )}
                     </span>
                 )}
-                {toggle(
-                    v.muted,
-                    v.muted ? s.unmute : s.mute,
-                    'mic',
-                    v.muted,
-                    'mute',
-                    () => void toggleMute(),
-                    true,
-                    silenced,
+                {(v.serverMuted || v.serverDeafened) && (
+                    <span className="text-warn">
+                        <Icon boxed off name={v.serverDeafened ? 'headphones' : 'mic'} />{' '}
+                        {v.serverDeafened ? sm.serverDeafened : sm.serverMuted}
+                    </span>
                 )}
-                {toggle(
-                    v.deafened,
-                    v.deafened ? s.undeafen : s.deafen,
-                    'headphones',
-                    v.deafened,
-                    'deafen',
-                    () => void toggleDeafen(),
-                    true,
-                    v.serverDeafened ? sm.deafenedHint : undefined,
-                )}
-                {toggle(
-                    !!v.local.camera,
-                    s.camera,
-                    'camera',
-                    !v.local.camera,
-                    'camera',
-                    () => void toggleCamera(),
-                )}
-                {canShare &&
-                    toggle(
-                        !!v.local.screen,
-                        s.screen,
-                        'screen',
-                        undefined,
-                        'screen',
-                        () => void toggleScreen(),
+                <span className="ml-auto flex flex-wrap items-center gap-x-[2ch]">
+                    {ptt && !silenced && !v.muted && !v.deafened && (
+                        <span
+                            aria-live="polite"
+                            className={cn('px-[1ch]', v.pttIdle ? 'text-dim' : 'bg-ok/20 text-ok')}
+                        >
+                            {v.pttIdle ? (
+                                rich(s.holdToTalk, { key: <Content>{keyLabel(pttKey)}</Content> })
+                            ) : (
+                                <>
+                                    <span aria-hidden>●</span> {s.talking}
+                                </>
+                            )}
+                        </span>
                     )}
-                {toggle(inspecting, s.inspect, 'inspect', undefined, 'inspect', toggleInspector)}
-                <Tooltip content={s.leave}>
-                    <Button
-                        variant="danger"
-                        aria-label={s.leave}
-                        onClick={(e) => leave(e.currentTarget)}
-                    >
-                        <Icon name="leave" large />
-                    </Button>
-                </Tooltip>
-            </span>
+                    {toggle(
+                        v.muted,
+                        v.muted ? s.unmute : s.mute,
+                        'mic',
+                        v.muted,
+                        'mute',
+                        () => void toggleMute(),
+                        true,
+                        silenced,
+                    )}
+                    {toggle(
+                        v.deafened,
+                        v.deafened ? s.undeafen : s.deafen,
+                        'headphones',
+                        v.deafened,
+                        'deafen',
+                        () => void toggleDeafen(),
+                        true,
+                        v.serverDeafened ? sm.deafenedHint : undefined,
+                    )}
+                    {toggle(
+                        !!v.local.camera,
+                        s.camera,
+                        'camera',
+                        !v.local.camera,
+                        'camera',
+                        () => void toggleCamera(),
+                    )}
+                    {canShare &&
+                        toggle(
+                            !!v.local.screen,
+                            s.screen,
+                            'screen',
+                            undefined,
+                            'screen',
+                            () => void toggleScreen(),
+                        )}
+                    {toggle(
+                        inspecting,
+                        s.inspect,
+                        'inspect',
+                        undefined,
+                        'inspect',
+                        toggleInspector,
+                    )}
+                    <Tooltip content={s.leave}>
+                        <Button
+                            variant="danger"
+                            aria-label={s.leave}
+                            onClick={(e) => leave(e.currentTarget)}
+                        >
+                            <Icon name="leave" large />
+                        </Button>
+                    </Tooltip>
+                </span>
+            </div>
         </div>
     );
 }

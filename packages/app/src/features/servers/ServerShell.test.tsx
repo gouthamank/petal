@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { afterEach, describe, vi } from 'vitest';
+import { afterEach, beforeEach, describe, vi } from 'vitest';
 import {
     ALL_PERMISSIONS,
     DEFAULT_EVERYONE,
@@ -27,6 +27,8 @@ import {
     sockets,
     type Routes,
 } from '#app/test/fakes';
+import { closeOverlay } from '#app/lib/overlays';
+import { sidePanel } from '#app/lib/panels';
 import { hasText } from '#app/test/text';
 
 vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
@@ -648,7 +650,10 @@ it('shows renamed members and opens a profile card with the username', async () 
 });
 
 describe('keyboard', () => {
-    afterEach(() => updatePrefs({ vimKeys: false }));
+    afterEach(() => {
+        updatePrefs({ vimKeys: false });
+        closeOverlay();
+    });
 
     it('jumps to a channel from the ctrl+k palette', async () => {
         const router = setup();
@@ -676,6 +681,177 @@ describe('keyboard', () => {
         expect(screen.getByText(strings.shell.status.normal)).toBeInTheDocument();
         await userEvent.setup().keyboard('j');
         await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
+    });
+
+    it('jumps to the last and first channel with G and gg', async () => {
+        updatePrefs({ vimKeys: true });
+        const router = setup();
+        await screen.findByRole('heading', { name: 'general' });
+        const user = userEvent.setup();
+        await user.keyboard('G');
+        await waitFor(() => expect(router.state.location.pathname).not.toBe('/servers/s1/c1'));
+        await user.keyboard('gg');
+        await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c1'));
+    });
+
+    describe('panes', () => {
+        // jsdom has no layout, so every connected element counts as on screen.
+        beforeEach(() => {
+            vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (
+                this: Element,
+            ) {
+                return (this.isConnected ? [{}] : []) as unknown as DOMRectList;
+            });
+        });
+        afterEach(() => {
+            vi.restoreAllMocks();
+            sidePanel.set(true);
+        });
+
+        const hello = {
+            id: '01900000000001',
+            channelId: 'c1',
+            threadId: null,
+            thread: null,
+            authorId: 'olive',
+            authorName: 'Olive',
+            authorImage: null,
+            content: 'hello',
+            replyTo: null,
+            mentions: [],
+            attachments: [],
+            reactions: [],
+            editedAt: null,
+            deletedAt: null,
+            createdAt: new Date().toISOString(),
+        };
+        const withMessage = {
+            routes: {
+                'GET /api/channels/c1/messages?limit=50': { messages: [hello], hasMore: false },
+            },
+        };
+
+        const region = (name: string) =>
+            document.querySelector<HTMLElement>(`[data-region="${name}"]`)!;
+
+        it('cycles focus through the panes with F6 and Ctrl+brackets', async () => {
+            setup();
+            await screen.findByRole('heading', { name: 'general' });
+            await screen.findByRole('complementary', { name: strings.servers.members.title });
+            const user = userEvent.setup();
+            await user.keyboard('{F6}');
+            expect(region('nav')).toContainElement(document.activeElement as HTMLElement);
+            await user.keyboard('{F6}');
+            expect(region('messages')).toContainElement(document.activeElement as HTMLElement);
+            await user.keyboard('{F6}');
+            expect(document.activeElement).toHaveAttribute('data-composer');
+            await user.keyboard('{Control>}]{/Control}');
+            expect(region('side')).toContainElement(document.activeElement as HTMLElement);
+            expect(document.activeElement).toHaveAttribute('data-row');
+            await user.keyboard('{Shift>}{F6}{/Shift}');
+            expect(document.activeElement).toHaveAttribute('data-composer');
+            await user.keyboard('{Control>}[[{/Control}');
+            expect(region('messages')).toContainElement(document.activeElement as HTMLElement);
+        });
+
+        it('focuses the composer with i, and from a message with Esc', async () => {
+            setup(withMessage);
+            await screen.findByText('hello');
+            await screen.findByRole('heading', { name: 'general' });
+            const user = userEvent.setup();
+            await user.keyboard('i');
+            const box = document.activeElement as HTMLElement;
+            expect(box).toHaveAttribute('data-composer');
+            expect(box).toHaveValue('');
+            await user.keyboard('{Shift>}{F6}{/Shift}');
+            expect(document.activeElement).toHaveTextContent('hello');
+            await user.keyboard('{Escape}');
+            expect(box).toHaveFocus();
+            expect(
+                screen.getByRole('complementary', { name: strings.servers.members.title }),
+            ).toBeInTheDocument();
+        });
+
+        it('makes the channel list one tab stop moved through with arrows', async () => {
+            setup({ ownerId: 'u1', permissions: ALL_PERMISSIONS });
+            await screen.findByRole('heading', { name: 'general' });
+            const nav = region('nav');
+            const rows = () => [...nav.querySelectorAll<HTMLElement>('[data-row]')];
+            await waitFor(() => expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1));
+            expect(rows().find((r) => r.tabIndex === 0)).toHaveTextContent('general');
+            expect(
+                within(nav).getByRole('button', { name: strings.nav.channel.edit('general') }),
+            ).toHaveAttribute('tabindex', '-1');
+
+            const user = userEvent.setup();
+            await user.keyboard('{F6}');
+            expect(document.activeElement).toHaveTextContent('general');
+            await user.keyboard('{ArrowDown}');
+            expect(document.activeElement).toHaveTextContent('Lounge');
+            expect(rows().filter((r) => r.tabIndex === 0)).toEqual([document.activeElement]);
+            await user.keyboard('{Home}');
+            expect(document.activeElement).toHaveTextContent('general');
+
+            await user.keyboard('{Shift>}{F10}{/Shift}');
+            const dialog = await screen.findByRole('dialog');
+            expect(dialog).toBeInTheDocument();
+            await user.keyboard('{Escape}');
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+            expect(document.activeElement).toHaveTextContent('general');
+        });
+
+        it('moves through members with arrows and opens their menu with Enter', async () => {
+            setup({ ownerId: 'u1', permissions: ALL_PERMISSIONS });
+            const pane = await screen.findByRole('complementary', {
+                name: strings.servers.members.title,
+            });
+            const rows = () => [...pane.querySelectorAll<HTMLElement>('[data-row]')];
+            await waitFor(() => expect(rows().filter((r) => r.tabIndex === 0)).toHaveLength(1));
+            const first = rows().find((r) => r.tabIndex === 0)!;
+            const user = userEvent.setup();
+            first.focus();
+            await user.keyboard('{ArrowDown}');
+            const second = document.activeElement as HTMLElement;
+            expect(second).not.toBe(first);
+            expect(rows()).toContain(second);
+            await user.keyboard('{Enter}');
+            const menu = await screen.findByRole('menu');
+            expect(
+                within(menu).getByRole('menuitem', { name: strings.servers.members.sendMessage }),
+            ).toBeInTheDocument();
+            await user.keyboard('{Escape}');
+            await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+            await user.keyboard('{ArrowUp}');
+            expect(first).toHaveFocus();
+        });
+
+        it('hands focus back when the member list closes from inside', async () => {
+            setup();
+            const pane = await screen.findByRole('complementary', {
+                name: strings.servers.members.title,
+            });
+            const user = userEvent.setup();
+            await user.keyboard('{Control>}[[{/Control}');
+            expect(pane).toContainElement(document.activeElement as HTMLElement);
+            await user.keyboard('{Escape}');
+            await waitFor(() =>
+                expect(
+                    screen.queryByRole('complementary', { name: strings.servers.members.title }),
+                ).not.toBeInTheDocument(),
+            );
+            expect(document.activeElement).toHaveAttribute('data-composer');
+        });
+    });
+
+    it('lists the bindings in the keys help', async () => {
+        setup();
+        await screen.findByRole('heading', { name: 'general' });
+        await userEvent.setup().keyboard('?');
+        const help = await screen.findByRole('dialog', { name: strings.shell.keys.title });
+        expect(within(help).getByText('Ctrl+K')).toBeInTheDocument();
+        expect(within(help).getByText('Alt+↑↓')).toBeInTheDocument();
+        expect(within(help).getByText('Ctrl+Shift+M')).toBeInTheDocument();
+        expect(within(help).queryByText('gg / G')).not.toBeInTheDocument();
     });
 });
 

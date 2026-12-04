@@ -11,6 +11,7 @@ import { strings } from '@petal/strings';
 import { cn, PaneHeader } from '@petal/ui';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { panelWidths, setPanelWidth, type PanelId } from '#app/lib/panels';
+import { handBack } from '#app/lib/regions';
 
 const STEP = 16;
 // Leave the main column at least this share of the window.
@@ -58,6 +59,14 @@ export function ResizablePanel({
     const stored = panelWidths.use()[id];
     const panel = useRef<HTMLElement>(null);
     const [width, setWidth] = useState<number>();
+    // Unmounting without a slide (the docked inspector) hands focus back the same way.
+    useLayoutEffect(() => {
+        if (side === 'left') return;
+        const opener = document.activeElement as HTMLElement | null;
+        const el = panel.current;
+        return () => handBack(el, opener);
+    }, [side]);
+
     useLayoutEffect(() => {
         const el = panel.current;
         if (!el || typeof ResizeObserver === 'undefined') return;
@@ -147,6 +156,7 @@ export function ResizablePanel({
             ref={panel as never}
             aria-label={label}
             style={style}
+            data-region={side === 'left' ? 'nav' : 'side'}
             className={cn('relative flex shrink-0 flex-col', className)}
         >
             {header && <PaneHeader className={headerClassName}>{header}</PaneHeader>}

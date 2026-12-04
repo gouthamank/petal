@@ -152,8 +152,33 @@ it('shows the call bar while connected and wires its controls', async () => {
     expect(controller.toggleCamera).toHaveBeenCalled();
     await userEvent.keyboard('{Control>}{Shift>}S{/Shift}{/Control}');
     expect(controller.toggleScreen).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: s.bar.leave }));
+
+    // jsdom has no layout, so every connected element counts as on screen for the pane cycle.
+    const rects = vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (
+        this: Element,
+    ) {
+        return (this.isConnected ? [{}] : []) as unknown as DOMRectList;
+    });
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.keyboard('{Shift>}{F6}{/Shift}');
+    expect(mute).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('button', { name: s.bar.deafen })).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    expect(screen.getByRole('button', { name: s.bar.leave })).toHaveFocus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('button', { name: s.bar.leave })).not.toHaveFocus();
+    expect(
+        within(bar)
+            .getAllByRole('button')
+            .filter((b) => b.tabIndex === 0),
+    ).toHaveLength(1);
+    screen.getByRole('button', { name: s.bar.leave }).focus();
+    await userEvent.keyboard('{Enter}');
     expect(controller.leaveVoice).toHaveBeenCalled();
+    expect(bar).not.toContainElement(document.activeElement as HTMLElement);
+    expect(document.activeElement).not.toBe(document.body);
+    rects.mockRestore();
 });
 
 it('switches layouts, pins a tile and opens a fullscreen view with its own controls', async () => {

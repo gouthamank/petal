@@ -109,7 +109,7 @@ export function ModerationMenu({
                 ) : undefined
             }
             trigger={
-                <IconButton label={s.actionsFor(name)} className={className}>
+                <IconButton label={s.actionsFor(name)} tabIndex={-1} className={className}>
                     ⋯
                 </IconButton>
             }

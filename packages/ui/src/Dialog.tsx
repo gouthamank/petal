@@ -4,6 +4,7 @@ import { strings } from '@petal/strings';
 import { cn } from './cn';
 import { CloseKey } from './Kbd';
 import { Sheet } from './Sheet';
+import { useReturnFocus } from './returnFocus';
 import { usePhone } from './useSheet';
 
 export interface DialogProps {
@@ -26,6 +27,7 @@ export function Dialog({
     className,
 }: DialogProps) {
     const phone = usePhone();
+    const onCloseAutoFocus = useReturnFocus(open);
     if (phone)
         return (
             <Sheet open={open} onOpenChange={onOpenChange} title={title}>
@@ -41,6 +43,7 @@ export function Dialog({
             <RadixDialog.Portal>
                 <RadixDialog.Overlay className="fixed inset-0 z-40 bg-bg/70 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
                 <RadixDialog.Content
+                    onCloseAutoFocus={onCloseAutoFocus}
                     className={cn(
                         'fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[calc(100vw-2rem)] max-w-[64ch] -translate-x-1/2 -translate-y-1/2 flex-col gap-4',
                         'petal-dialog rounded-box border border-accent bg-bg px-[2ch] pt-5 pb-4 outline-none data-[state=open]:animate-rise data-[state=closed]:animate-sink',

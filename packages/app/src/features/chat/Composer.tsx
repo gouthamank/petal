@@ -265,7 +265,7 @@ export function Composer({
     };
 
     return (
-        <div className="group/composer relative px-[2ch] pb-2">
+        <div data-region="composer" className="group/composer relative px-[2ch] pb-2">
             {matches.length > 0 && (
                 <CommandPicker
                     matches={matches}
@@ -379,6 +379,7 @@ export function Composer({
                     <textarea
                         ref={input}
                         data-composer={threadId ? undefined : ''}
+                        data-region-default=""
                         rows={1}
                         value={value}
                         aria-label={threadId ? s.replyInThread : s.messageLabel(target.name)}

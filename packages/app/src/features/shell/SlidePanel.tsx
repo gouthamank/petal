@@ -1,15 +1,24 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@petal/ui';
 import { PHONE, useMediaQuery } from '#app/lib/media';
+import { handBack } from '#app/lib/regions';
 
 const SLIDE_MS = 260;
 
 // Animates a side panel open and shut by easing its grid column between 0fr and 1fr.
 function SlidePanel({ open, children }: { open: boolean; children: ReactNode }) {
     const phone = useMediaQuery(PHONE);
+    const pane = useRef<HTMLDivElement>(null);
+    const opener = useRef<HTMLElement | null>(null);
+    // Runs before the browser drops focus from the now-inert panel.
+    useLayoutEffect(() => {
+        if (open) opener.current = document.activeElement as HTMLElement | null;
+        else handBack(pane.current, opener.current);
+    }, [open]);
     if (phone) return open ? children : null;
     return (
         <div
+            ref={pane}
             aria-hidden={!open || undefined}
             inert={!open}
             className={cn(

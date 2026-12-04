@@ -231,6 +231,7 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
 
     return (
         <div
+            data-region="stage"
             className={cn(
                 'flex min-h-0 flex-1 flex-col',
                 phone ? 'gap-2 p-2.5' : 'gap-[1ch] p-[2ch]',

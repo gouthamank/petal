@@ -33,6 +33,7 @@ import { PeopleProvider, UserName } from '#app/features/profile/UserName';
 import { PersonCard } from '#app/features/profile/PersonCard';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { Content } from '#app/lib/rich';
+import { rowFocus, useRovingList } from '#app/lib/roving';
 import { participants } from '#app/voice/store';
 
 const s = strings.servers.members;
@@ -127,6 +128,7 @@ export function MemberList() {
                 trigger={
                     <IconButton
                         label={s.actionsFor(member.name)}
+                        tabIndex={-1}
                         className="petal-reveal opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
                     >
                         ⋯
@@ -142,6 +144,7 @@ export function MemberList() {
         );
 
     const canInvite = perms.can('createInvites');
+    const list = useRovingList<HTMLDivElement>();
     const shown = groups
         .map((g) => ({ ...g, list: g.list.sort(byPresence) }))
         .filter((g) => g.list.length > 0);
@@ -202,120 +205,127 @@ export function MemberList() {
                         {s.invite}
                     </button>
                 )}
-                {shown.map((group) => {
-                    const list = group.list;
-                    return (
-                        <section key={group.key} className="mb-3">
-                            {(phone || shown.length > 1) && (
-                                <h2
-                                    className={cn(
-                                        'petal-section-head text-dim',
-                                        phone ? 'mb-1 px-[2ch]' : 'px-[1ch]',
-                                    )}
-                                >
-                                    <span className="tui-only">── </span>
-                                    {group.title} {list.length}
-                                </h2>
-                            )}
-                            {list.map((member) => {
-                                const isMe = member.userId === me.id;
-                                const away = presenceOf(online, member.userId);
-                                const color = colorOf(member);
-                                if (phone) {
+                <div ref={list.ref} onFocus={list.onFocus} onKeyDown={list.onKeyDown}>
+                    {shown.map((group) => {
+                        const list = group.list;
+                        return (
+                            <section key={group.key} className="mb-3">
+                                {(phone || shown.length > 1) && (
+                                    <h2
+                                        className={cn(
+                                            'petal-section-head text-dim',
+                                            phone ? 'mb-1 px-[2ch]' : 'px-[1ch]',
+                                        )}
+                                    >
+                                        <span className="tui-only">── </span>
+                                        {group.title} {list.length}
+                                    </h2>
+                                )}
+                                {list.map((member) => {
+                                    const isMe = member.userId === me.id;
+                                    const away = presenceOf(online, member.userId);
+                                    const color = colorOf(member);
+                                    if (phone) {
+                                        return (
+                                            <button
+                                                key={member.userId}
+                                                type="button"
+                                                onClick={() => setViewing(member)}
+                                                className={cn(
+                                                    'flex min-h-[52px] w-full animate-slide-in items-center gap-[1.5ch] px-[2ch] py-1 text-left outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select',
+                                                    away.status === 'offline' && 'opacity-55',
+                                                )}
+                                            >
+                                                <span className="relative shrink-0">
+                                                    <Avatar
+                                                        name={member.name}
+                                                        src={api.assetUrl(member.image)}
+                                                        size={32}
+                                                    />
+                                                    <PresenceGlyph
+                                                        userId={member.userId}
+                                                        className="absolute -right-1 -bottom-1 rounded-full bg-bg text-[0.75em] leading-none"
+                                                    />
+                                                </span>
+                                                <span className="min-w-0 flex-1 leading-tight">
+                                                    <span
+                                                        className={cn(
+                                                            'petal-content block truncate',
+                                                            !color &&
+                                                                nameColor(member.userId, isMe),
+                                                        )}
+                                                        style={color ? { color } : undefined}
+                                                    >
+                                                        {member.name}
+                                                    </span>
+                                                    <span className="petal-content block truncate text-[0.9em] text-dim">
+                                                        {away.text ?? `@${member.username}`}
+                                                    </span>
+                                                </span>
+                                                {member.userId === server.ownerId && (
+                                                    <span
+                                                        role="img"
+                                                        aria-label={s.owner}
+                                                        className="text-warn"
+                                                    >
+                                                        ♔
+                                                    </span>
+                                                )}
+                                                {isMe && <span className="text-dim">{s.you}</span>}
+                                            </button>
+                                        );
+                                    }
                                     return (
-                                        <button
+                                        <div
                                             key={member.userId}
-                                            type="button"
-                                            onClick={() => setViewing(member)}
+                                            data-row=""
+                                            tabIndex={-1}
+                                            aria-label={member.name}
                                             className={cn(
-                                                'flex min-h-[52px] w-full animate-slide-in items-center gap-[1.5ch] px-[2ch] py-1 text-left outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select',
-                                                away.status === 'offline' && 'opacity-55',
+                                                'group flex animate-slide-in items-center gap-[1ch] px-[1ch] outline-none hover:bg-bg-2',
+                                                rowFocus,
                                             )}
+                                            title={away.text ?? undefined}
                                         >
-                                            <span className="relative shrink-0">
-                                                <Avatar
-                                                    name={member.name}
-                                                    src={api.assetUrl(member.image)}
-                                                    size={32}
-                                                />
-                                                <PresenceGlyph
+                                            <PresenceGlyph userId={member.userId} />
+                                            <Avatar
+                                                name={member.name}
+                                                src={api.assetUrl(member.image)}
+                                                size={16}
+                                            />
+                                            <span className="min-w-0 flex-1 truncate">
+                                                <UserName
                                                     userId={member.userId}
-                                                    className="absolute -right-1 -bottom-1 rounded-full bg-bg text-[0.75em] leading-none"
-                                                />
-                                            </span>
-                                            <span className="min-w-0 flex-1 leading-tight">
-                                                <span
-                                                    className={cn(
-                                                        'petal-content block truncate',
-                                                        !color && nameColor(member.userId, isMe),
-                                                    )}
+                                                    className={
+                                                        color
+                                                            ? undefined
+                                                            : nameColor(member.userId, isMe)
+                                                    }
                                                     style={color ? { color } : undefined}
+                                                    title={`@${member.username}`}
                                                 >
                                                     {member.name}
-                                                </span>
-                                                <span className="petal-content block truncate text-[0.9em] text-dim">
-                                                    {away.text ?? `@${member.username}`}
-                                                </span>
+                                                </UserName>
                                             </span>
                                             {member.userId === server.ownerId && (
                                                 <span
                                                     role="img"
                                                     aria-label={s.owner}
+                                                    title={s.owner}
                                                     className="text-warn"
                                                 >
                                                     ♔
                                                 </span>
                                             )}
                                             {isMe && <span className="text-dim">{s.you}</span>}
-                                        </button>
+                                            {menu(member)}
+                                        </div>
                                     );
-                                }
-                                return (
-                                    <div
-                                        key={member.userId}
-                                        className={cn(
-                                            'group flex animate-slide-in items-center gap-[1ch] px-[1ch] hover:bg-bg-2',
-                                        )}
-                                        title={away.text ?? undefined}
-                                    >
-                                        <PresenceGlyph userId={member.userId} />
-                                        <Avatar
-                                            name={member.name}
-                                            src={api.assetUrl(member.image)}
-                                            size={16}
-                                        />
-                                        <span className="min-w-0 flex-1 truncate">
-                                            <UserName
-                                                userId={member.userId}
-                                                className={
-                                                    color
-                                                        ? undefined
-                                                        : nameColor(member.userId, isMe)
-                                                }
-                                                style={color ? { color } : undefined}
-                                                title={`@${member.username}`}
-                                            >
-                                                {member.name}
-                                            </UserName>
-                                        </span>
-                                        {member.userId === server.ownerId && (
-                                            <span
-                                                role="img"
-                                                aria-label={s.owner}
-                                                title={s.owner}
-                                                className="text-warn"
-                                            >
-                                                ♔
-                                            </span>
-                                        )}
-                                        {isMe && <span className="text-dim">{s.you}</span>}
-                                        {menu(member)}
-                                    </div>
-                                );
-                            })}
-                        </section>
-                    );
-                })}
+                                })}
+                            </section>
+                        );
+                    })}
+                </div>
                 {viewing && (
                     <ActionSheet
                         open

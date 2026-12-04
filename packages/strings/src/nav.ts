@@ -33,7 +33,6 @@ export const nav = {
         handle: (name: string) => `Move ${name}`,
     },
     channel: {
-        sortable: 'Sortable channel',
         edit: (name: string) => `Edit ${name}`,
         actionsFor: (name: string) => `Actions for ${name}`,
         markRead: 'Mark as read',

@@ -11,6 +11,7 @@ import { useServices } from '#app/lib/services';
 import { useLongPress } from '#app/lib/longPress';
 import { Content } from '#app/lib/rich';
 import { openDm } from '#app/features/dms/openDm';
+import { rowFocus } from '#app/lib/roving';
 import { ProfileCard, type Person } from '#app/features/profile/UserName';
 
 const s = strings.nav;
@@ -67,8 +68,12 @@ export function VoiceParticipant({
         <div
             ref={row}
             {...press}
+            data-row={phone ? undefined : ''}
+            tabIndex={phone ? undefined : -1}
+            aria-label={phone ? undefined : (name ?? s.channel.someone)}
             className={cn(
-                'petal-voice-row group flex animate-slide-in items-center gap-[1ch] py-[calc(var(--row-pad)/2)] pr-[1ch] pl-[3ch] text-dim',
+                'petal-voice-row group flex animate-slide-in items-center gap-[1ch] py-[calc(var(--row-pad)/2)] pr-[1ch] pl-[3ch] text-dim outline-none',
+                rowFocus,
                 elsewhere && 'opacity-50',
                 phone && 'select-none [-webkit-touch-callout:none] hover:bg-bg-2 active:bg-select',
             )}

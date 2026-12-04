@@ -11,6 +11,7 @@ import { flash } from '#app/lib/status';
 import { participants } from '#app/voice/store';
 import { activeRowClass, rowClass, SectionHead } from '#app/features/nav/NavPane';
 import { useMe } from '#app/features/shell/useMe';
+import { useRovingList } from '#app/lib/roving';
 import { PresenceGlyph } from './PresenceGlyph';
 
 const s = strings.dms.nav;
@@ -23,6 +24,7 @@ export function DmNav() {
     const dms = useSuspenseQuery(dmsQuery(api)).data;
     const { channelId } = useParams({ strict: false });
     const calls = participants.use();
+    const list = useRovingList<HTMLDivElement>();
 
     const close = async (id: string) => {
         try {
@@ -45,55 +47,74 @@ export function DmNav() {
             >
                 {s.title}
             </SectionHead>
-            {dms.map((dm) => {
-                const title = dmTitle(dm, me.id);
-                const other =
-                    dm.kind === 'dm' ? dm.participants.find((p) => p.userId !== me.id) : undefined;
-                const active = dm.id === channelId;
-                const unread = !active && isDmUnread(dm);
-                return (
-                    <div key={dm.id} className="group relative flex animate-slide-in items-center">
-                        <Link
-                            to="/dm/$channelId"
-                            params={{ channelId: dm.id }}
-                            className={cn(rowClass, 'min-w-0 flex-1', active && activeRowClass)}
+            <div ref={list.ref} onFocus={list.onFocus} onKeyDown={list.onKeyDown}>
+                {dms.map((dm) => {
+                    const title = dmTitle(dm, me.id);
+                    const other =
+                        dm.kind === 'dm'
+                            ? dm.participants.find((p) => p.userId !== me.id)
+                            : undefined;
+                    const active = dm.id === channelId;
+                    const unread = !active && isDmUnread(dm);
+                    return (
+                        <div
+                            key={dm.id}
+                            className="group relative flex animate-slide-in items-center"
                         >
-                            {other ? (
-                                <PresenceGlyph userId={other.userId} />
-                            ) : (
-                                <span className="w-[1ch] text-accent">&amp;</span>
-                            )}
-                            <span
-                                className={cn(
-                                    'petal-content truncate',
-                                    unread && 'font-bold text-fg',
-                                )}
+                            <Link
+                                data-row=""
+                                to="/dm/$channelId"
+                                params={{ channelId: dm.id }}
+                                onKeyDown={(e) => {
+                                    // The close button is mouse-only; Delete closes the focused conversation.
+                                    if (e.key !== 'Delete') return;
+                                    e.preventDefault();
+                                    void close(dm.id);
+                                }}
+                                className={cn(rowClass, 'min-w-0 flex-1', active && activeRowClass)}
                             >
-                                {title}
-                            </span>
-                            {calls[dm.id]?.length ? (
-                                <Icon name="call" label={s.inCall} className="ml-auto text-ok" />
-                            ) : (
-                                unread && (
-                                    <span
-                                        className="ml-auto text-accent group-hover:invisible"
-                                        aria-label={s.unread}
-                                    >
-                                        •
-                                    </span>
-                                )
-                            )}
-                        </Link>
-                        <IconButton
-                            label={s.close(title)}
-                            onClick={() => void close(dm.id)}
-                            className="absolute right-[1ch] petal-reveal opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                        >
-                            <Icon name="cross" />
-                        </IconButton>
-                    </div>
-                );
-            })}
+                                {other ? (
+                                    <PresenceGlyph userId={other.userId} />
+                                ) : (
+                                    <span className="w-[1ch] text-accent">&amp;</span>
+                                )}
+                                <span
+                                    className={cn(
+                                        'petal-content truncate',
+                                        unread && 'font-bold text-fg',
+                                    )}
+                                >
+                                    {title}
+                                </span>
+                                {calls[dm.id]?.length ? (
+                                    <Icon
+                                        name="call"
+                                        label={s.inCall}
+                                        className="ml-auto text-ok"
+                                    />
+                                ) : (
+                                    unread && (
+                                        <span
+                                            className="ml-auto text-accent group-hover:invisible"
+                                            aria-label={s.unread}
+                                        >
+                                            •
+                                        </span>
+                                    )
+                                )}
+                            </Link>
+                            <IconButton
+                                label={s.close(title)}
+                                tabIndex={-1}
+                                onClick={() => void close(dm.id)}
+                                className="absolute right-[1ch] petal-reveal opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                            >
+                                <Icon name="cross" />
+                            </IconButton>
+                        </div>
+                    );
+                })}
+            </div>
             {!dms.length && (
                 <button
                     type="button"

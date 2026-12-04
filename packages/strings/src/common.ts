@@ -14,9 +14,6 @@ export const common = {
     loading: 'Loading…',
     somethingWrong: 'Something went wrong.',
     keys: {
-        jump: 'Ctrl+K',
-        channels: 'Alt+↑ / Alt+↓',
-        channelsShort: 'Alt+↑↓',
         esc: 'Esc',
         enter: 'Enter',
         bold: 'Ctrl+B',

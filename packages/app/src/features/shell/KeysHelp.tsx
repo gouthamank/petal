@@ -1,40 +1,40 @@
-import type { ReactNode } from 'react';
 import { strings } from '@petal/strings';
-import { Button, Dialog, Kbd } from '@petal/ui';
+import { Button, cn, Dialog, Kbd } from '@petal/ui';
 import { closeOverlay, openOverlay, overlay } from '#app/lib/overlays';
 import { prefs } from '#app/lib/prefs';
 import { Content, rich } from '#app/lib/rich';
-import { shortcutLabel } from '#app/features/voice/shortcuts';
+import { helpRows, keyLabel, keymap, nthLabel } from '#app/lib/keymap';
 
 const s = strings.shell.keys;
 const k = strings.common.keys;
 
-const base: Array<[ReactNode, string]> = [
-    [k.jump, s.jump],
-    [k.channels, s.channels],
-    [shortcutLabel('mute'), s.mute],
-    [shortcutLabel('deafen'), s.deafen],
-    [shortcutLabel('camera'), s.camera],
-    [shortcutLabel('screen'), s.screen],
-    [shortcutLabel('inspect'), s.inspector],
-    ['?', s.help],
-    [k.esc, s.close],
-    [`${k.bold} · ${k.italic} · ${k.code}`, strings.chat.formatting.keysEntry],
-];
-const vim: Array<[ReactNode, string]> = [
-    [<Content key="jk">j / k</Content>, s.vimStep],
-    [<Content key="gg">gg / G</Content>, s.vimEnds],
+type Row = [key: string, label: string, cased: boolean];
+
+const extra: Row[] = [
+    [k.esc, s.close, false],
+    [`${k.bold} · ${k.italic} · ${k.code}`, strings.chat.formatting.keysEntry, false],
 ];
 
 export function KeysHelp() {
     const open = overlay.use() === 'keys';
-    const rows = prefs.use().vimKeys ? [...base, ...vim] : base;
+    const vim = prefs.use().vimKeys;
+    const rows: Row[] = [
+        ...helpRows
+            .filter((r) => vim || r.ids.every((id) => keymap[id].group !== 'vim'))
+            // Vim keys are case-sensitive (g vs G), so they skip the lowercase style.
+            .map((r): Row => [
+                nthLabel(r.nth ?? 0, r.ids),
+                r.label,
+                r.ids.some((id) => keymap[id].group === 'vim'),
+            ]),
+        ...extra,
+    ];
     return (
         <Dialog open={open} onOpenChange={(o) => !o && closeOverlay()} title={s.title}>
             <div className="grid grid-cols-[16ch_1fr] gap-x-[2ch] gap-y-0.5">
-                {rows.map(([key, d]) => (
-                    <div key={d} className="contents">
-                        <span className="text-accent">
+                {rows.map(([key, d, cased]) => (
+                    <div key={`${key} ${d}`} className="contents">
+                        <span className={cn('text-accent', cased && 'petal-content')}>
                             <Kbd>{key}</Kbd>
                         </span>
                         <span className="text-dim">{d}</span>
@@ -42,9 +42,16 @@ export function KeysHelp() {
                 ))}
             </div>
             <p className="text-dim">
-                {prefs.get().vimKeys
+                {vim
                     ? s.vimOn
-                    : rich(s.vimOff, { keys: <Content>j/k, gg/G</Content> })}
+                    : rich(s.vimOff, {
+                          keys: (
+                              <Content>
+                                  {keyLabel('vimNext', 'vimPrev')},{' '}
+                                  {keyLabel('vimFirst', 'vimLast')}
+                              </Content>
+                          ),
+                      })}
             </p>
             <Button variant="ghost" onClick={() => openOverlay('formatting')}>
                 {strings.chat.formatting.keysMore}

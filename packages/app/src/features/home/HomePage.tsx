@@ -8,6 +8,7 @@ import { useServices } from '#app/lib/services';
 import { useMe } from '#app/features/shell/useMe';
 import { NO_KEYS, PHONE, useMediaQuery } from '#app/lib/media';
 import { FriendsSection } from './FriendsSection';
+import { keyLabel } from '#app/lib/keymap';
 import { RootList } from './RootList';
 
 const s = strings.home;
@@ -21,7 +22,7 @@ export function HomePage() {
     if (phone) return <RootList />;
 
     return (
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <main data-region="main" className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto flex max-w-[72ch] animate-rise flex-col gap-6 px-[2ch] py-10">
                 <div className="font-mono leading-tight whitespace-pre text-accent" aria-hidden>
                     {'  ✿  '}
@@ -63,11 +64,11 @@ export function HomePage() {
                 {!touch && (
                     <Box title={s.keys.title}>
                         <div className="grid grid-cols-[14ch_1fr] gap-x-[2ch]">
-                            <Kbd>{strings.common.keys.jump}</Kbd>
+                            <Kbd>{keyLabel('palette')}</Kbd>
                             <span className="text-dim">{s.keys.jump}</span>
-                            <Kbd>{strings.common.keys.channelsShort}</Kbd>
+                            <Kbd>{keyLabel('channelPrev', 'channelNext')}</Kbd>
                             <span className="text-dim">{s.keys.channels}</span>
-                            <Kbd>?</Kbd>
+                            <Kbd>{keyLabel('help')}</Kbd>
                             <span className="text-dim">{s.keys.all}</span>
                         </div>
                     </Box>

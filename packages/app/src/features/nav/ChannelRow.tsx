@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type PointerEventHandler, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -39,17 +39,37 @@ export function ChannelRow({
     });
     const press = useLongPress(onLongPress);
     const drag = sortable ? { ...attributes, ...listeners } : {};
+    // Pointer drags start anywhere on the row; keyboard drags (Space) start from the focused link.
+    const pointerDrag =
+        sortable && !handle
+            ? { onPointerDown: listeners?.onPointerDown as PointerEventHandler | undefined }
+            : {};
+    const keyDrag =
+        sortable && !handle
+            ? {
+                  'aria-describedby': attributes['aria-describedby'],
+                  'aria-pressed': attributes['aria-pressed'],
+              }
+            : {};
     return (
         <div
             ref={setNodeRef}
             style={{ transform: CSS.Translate.toString(transform), transition }}
             className={cn('relative', isDragging && 'z-10')}
-            {...(handle ? {} : drag)}
-            aria-roledescription={sortable && !handle ? s.channel.sortable : undefined}
+            {...pointerDrag}
         >
             <Link
                 {...press}
+                {...keyDrag}
+                data-row=""
                 inert={handle}
+                onKeyDown={(e) => {
+                    if (editable && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
+                        e.preventDefault();
+                        return onEdit();
+                    }
+                    if (sortable && !handle) listeners?.onKeyDown?.(e);
+                }}
                 to="/servers/$serverId/$channelId"
                 params={{ serverId: channel.serverId, channelId: channel.id }}
                 className={cn(
@@ -89,20 +109,13 @@ export function ChannelRow({
                 {editable && (
                     <span
                         role="button"
-                        tabIndex={0}
+                        tabIndex={-1}
                         aria-label={s.channel.edit(channel.name)}
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
                             onEdit();
-                        }}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                onEdit();
-                            }
                         }}
                         className="px-[0.5ch] text-dim petal-reveal opacity-0 group-hover:opacity-100 hover:text-fg focus:opacity-100"
                     >

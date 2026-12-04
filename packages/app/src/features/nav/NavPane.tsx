@@ -8,10 +8,10 @@ import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { usePortal } from '#app/features/shell/usePortal';
 import { ServerNav } from './ServerNav';
 import { ServerSwitcher } from './ServerSwitcher';
+import { rowFocus } from '#app/lib/roving';
 import { reorderingServer, useServerMenu } from './useServerMenu';
 
-export const rowClass =
-    'petal-row group flex items-center gap-[1ch] px-[1ch] py-[var(--row-pad)] whitespace-nowrap text-dim outline-none hover:bg-bg-2 hover:text-fg focus-visible:bg-select';
+export const rowClass = `petal-row group flex items-center gap-[1ch] px-[1ch] py-[var(--row-pad)] whitespace-nowrap text-dim outline-none hover:bg-bg-2 hover:text-fg ${rowFocus}`;
 export const activeRowClass = 'petal-row-active bg-select !text-fg font-bold';
 
 export function SectionHead({ children, aside }: { children: ReactNode; aside?: ReactNode }) {

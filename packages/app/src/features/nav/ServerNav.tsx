@@ -24,6 +24,7 @@ import { sidePanel } from '#app/lib/panels';
 import { SectionHead } from './NavPane';
 import { ChannelRow } from './ChannelRow';
 import { useChannelDrag } from './useChannelDrag';
+import { useRovingList } from '#app/lib/roving';
 import { VoiceParticipant } from './VoiceParticipant';
 
 const s = strings.nav;
@@ -52,6 +53,7 @@ export function ServerNav() {
     const [sheetFor, setSheetFor] = useState<Channel | null>(null);
 
     const { sensors, onDragEnd } = useChannelDrag(server.id, channels);
+    const list = useRovingList<HTMLDivElement>();
 
     const menu = useServerMenu({ onReorder: () => setReordering(true) });
 
@@ -199,8 +201,10 @@ export function ServerNav() {
                     )}
                 </>
             ) : null}
-            {section('text')}
-            {section('voice')}
+            <div ref={list.ref} onFocus={list.onFocus} onKeyDown={list.onKeyDown}>
+                {section('text')}
+                {section('voice')}
+            </div>
 
             {menu.dialogs}
             {sheetFor && (

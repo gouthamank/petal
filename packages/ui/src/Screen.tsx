@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Dialog as RadixDialog } from 'radix-ui';
 import { cn } from './cn';
+import { useReturnFocus } from './returnFocus';
 
 export function Screen({
     open,
@@ -17,6 +18,7 @@ export function Screen({
     className?: string;
     initialFocus?(): HTMLElement | null;
 }) {
+    const onCloseAutoFocus = useReturnFocus(open);
     return (
         <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
             <RadixDialog.Portal>
@@ -25,6 +27,7 @@ export function Screen({
                 <RadixDialog.Content
                     aria-describedby={undefined}
                     data-title={title}
+                    onCloseAutoFocus={onCloseAutoFocus}
                     onOpenAutoFocus={(e) => {
                         const target = initialFocus?.();
                         if (target) {

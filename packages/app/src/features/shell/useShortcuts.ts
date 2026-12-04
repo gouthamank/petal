@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
+import { keymap, matches, type BindingId, type Combo } from '#app/lib/keymap';
 import { openOverlay, overlay } from '#app/lib/overlays';
 import { prefs } from '#app/lib/prefs';
-import { actionForKey, type CallAction } from '#app/features/voice/shortcuts';
+import { cycleRegion, focusComposer, trackRegions } from '#app/lib/regions';
 import { toggleCamera, toggleDeafen, toggleMute, toggleScreen } from '#app/voice/controller';
 import { toggleInspector } from '#app/voice/ui';
 import { useChannelNav } from './useChannelNav';
@@ -13,63 +14,71 @@ export const isTyping = (el: Element | null) =>
         el.tagName === 'SELECT' ||
         (el as HTMLElement).isContentEditable);
 
-function runCallAction(action: CallAction) {
-    switch (action) {
-        case 'mute':
-            return toggleMute();
-        case 'deafen':
-            return toggleDeafen();
-        case 'camera':
-            return toggleCamera();
-        case 'screen':
-            return toggleScreen();
-        case 'inspect':
-            return toggleInspector();
-    }
-}
+const SEQUENCE_MS = 500;
+
+const dialogOpen = () => !!document.querySelector('[role=dialog]');
 
 export function useShortcuts() {
     const step = useChannelNav();
 
     useEffect(() => {
-        let lastG = 0;
+        const run: Partial<Record<BindingId, () => void>> = {
+            palette: () => openOverlay(overlay.get() === 'palette' ? null : 'palette'),
+            channelPrev: () => step(-1),
+            channelNext: () => step(1),
+            help: () => openOverlay('keys'),
+            regionNext: () => !dialogOpen() && cycleRegion(1),
+            regionPrev: () => !dialogOpen() && cycleRegion(-1),
+            composer: () => focusComposer(),
+            mute: () => void toggleMute(),
+            deafen: () => void toggleDeafen(),
+            camera: () => void toggleCamera(),
+            screen: () => void toggleScreen(),
+            inspect: () => toggleInspector(),
+            vimNext: () => step(1),
+            vimPrev: () => step(-1),
+            vimFirst: () => step('first'),
+            vimLast: () => step('last'),
+        };
+        let pending: { first: Combo; at: number } | null = null;
+
         const onKey = (e: KeyboardEvent) => {
-            const mod = e.metaKey || e.ctrlKey;
-            if (mod && e.key.toLowerCase() === 'k') {
-                e.preventDefault();
-                openOverlay(overlay.get() === 'palette' ? null : 'palette');
-                return;
-            }
-            if (mod && e.shiftKey) {
-                const action = actionForKey(e.key.toLowerCase());
-                if (action) {
+            const busy = !!overlay.get() || isTyping(document.activeElement);
+            const vim = prefs.get().vimKeys;
+            for (const [id, binding] of Object.entries(keymap) as Array<
+                [BindingId, (typeof keymap)[BindingId]]
+            >) {
+                if (binding.group === 'vim' && !vim) continue;
+                const inFields = 'inFields' in binding && binding.inFields;
+                if (busy && !inFields) continue;
+                for (const k of binding.keys) {
+                    const hit = Array.isArray(k)
+                        ? !!pending &&
+                          pending.first === k[0] &&
+                          Date.now() - pending.at < SEQUENCE_MS &&
+                          matches(e, k[1]!)
+                        : matches(e, k);
+                    if (!hit) continue;
+                    pending = null;
                     e.preventDefault();
-                    void runCallAction(action);
+                    run[id]?.();
                     return;
                 }
             }
-            if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-                e.preventDefault();
-                step(e.key === 'ArrowDown' ? 1 : -1);
-                return;
-            }
-            if (overlay.get() || mod || e.altKey || isTyping(document.activeElement)) return;
-            if (e.key === '?') {
-                openOverlay('keys');
-                return;
-            }
-            if (!prefs.get().vimKeys) return;
-            if (e.key === 'j' || e.key === 'k') {
-                e.preventDefault();
-                step(e.key === 'j' ? 1 : -1);
-            } else if (e.key === 'G') {
-                step('last');
-            } else if (e.key === 'g') {
-                if (Date.now() - lastG < 500) step('first');
-                lastG = Date.now();
+            if (busy) return;
+            pending = null;
+            for (const binding of Object.values(keymap)) {
+                if (binding.group === 'vim' && !vim) continue;
+                for (const k of binding.keys)
+                    if (Array.isArray(k) && matches(e, k[0]!))
+                        pending = { first: k[0]!, at: Date.now() };
             }
         };
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        const untrack = trackRegions();
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            untrack();
+        };
     }, [step]);
 }

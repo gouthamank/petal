@@ -39,8 +39,13 @@ test('opens settings as a list, a section, and a dropdown as a bottom sheet', as
         .click();
     await page.getByRole('tab', { name: strings.settings.tabs.appearance }).click();
     await page.getByRole('combobox', { name: strings.settings.text.font }).click();
-    await expect(page.getByRole('dialog', { name: strings.settings.text.font })).toBeVisible();
+    const sheet = page.getByRole('dialog', { name: strings.settings.text.font });
+    await expect(sheet).toBeVisible();
+    // A sheet joins Radix's layer stack an effect after it appears, and Esc in that gap goes nowhere.
+    // Its opening slide ends well after that, and it's what a person waits for too.
+    await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0);
     await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
     await page.getByRole('button', { name: strings.settings.back }).click();
     await expect(page.getByRole('tab', { name: strings.settings.tabs.appearance })).toBeVisible();
 });

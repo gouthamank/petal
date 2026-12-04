@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Dialog as RadixDialog } from 'radix-ui';
 import { cn } from './cn';
 import { useReturnFocus } from './returnFocus';
@@ -19,13 +19,24 @@ export function Screen({
     initialFocus?(): HTMLElement | null;
 }) {
     const onCloseAutoFocus = useReturnFocus(open);
+    const content = useRef<HTMLDivElement>(null);
     return (
         <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
             <RadixDialog.Portal>
                 {/* Both start below the desktop title bar so the window stays draggable. */}
                 <RadixDialog.Overlay className="fixed inset-x-0 top-[env(titlebar-area-height,0px)] bottom-0 z-40 bg-bg/70 data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out" />
                 <RadixDialog.Content
+                    ref={content}
                     aria-describedby={undefined}
+                    // A sheet or dialog opened over the screen joins Radix's layer stack an effect after it
+                    // appears; Esc in that gap would close the screen under it, so Esc waits for it.
+                    onEscapeKeyDown={(e) => {
+                        const mine = content.current;
+                        const above = [
+                            ...document.querySelectorAll('[role="dialog"][data-state="open"]'),
+                        ].some((d) => d !== mine && !mine?.contains(d));
+                        if (above) e.preventDefault();
+                    }}
                     data-title={title}
                     onCloseAutoFocus={onCloseAutoFocus}
                     onOpenAutoFocus={(e) => {

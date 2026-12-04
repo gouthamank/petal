@@ -84,6 +84,9 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
                     ) : (
                         <p className="mb-3 text-dim">{s.empty}</p>
                     )}
+                    {here.some((p) => p.userId === me.id) && (
+                        <p className="mb-3 text-dim">{s.elsewhere}</p>
+                    )}
                     <Button
                         variant="primary"
                         disabled={!socket || v.status === 'joining'}
@@ -93,14 +96,16 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
                     >
                         {v.status === 'joining'
                             ? s.joining
-                            : rich(s.join, {
-                                  channel: (
-                                      <>
-                                          <span aria-hidden>♪ </span>
-                                          <Content>{channel.name}</Content>
-                                      </>
-                                  ),
-                              })}
+                            : here.some((p) => p.userId === me.id)
+                              ? s.moveHere
+                              : rich(s.join, {
+                                    channel: (
+                                        <>
+                                            <span aria-hidden>♪ </span>
+                                            <Content>{channel.name}</Content>
+                                        </>
+                                    ),
+                                })}
                     </Button>
                     {v.status === 'error' && v.error && (
                         <p className="mt-2 text-err">
@@ -497,6 +502,7 @@ function PhonePrejoin({
     const v = voice.use();
     const image = (userId: string) =>
         target.members.find((m) => m.userId === userId)?.image ?? null;
+    const elsewhere = here.some((p) => p.userId === me.id);
     return (
         <div className="flex min-h-0 flex-1 animate-rise flex-col gap-3 p-[2ch]">
             <section className="rounded-box border border-line p-[1.5ch]">
@@ -522,6 +528,7 @@ function PhonePrejoin({
                 )}
             </section>
             <div className="flex-1" />
+            {elsewhere && <p className="text-center text-dim">{s.elsewhere}</p>}
             {v.status === 'error' && v.error && (
                 <p className="text-err">
                     <Icon name="cross" /> {v.error}
@@ -535,14 +542,16 @@ function PhonePrejoin({
             >
                 {v.status === 'joining'
                     ? s.joining
-                    : rich(s.join, {
-                          channel: (
-                              <>
-                                  <span aria-hidden>♪ </span>
-                                  <Content>{target.name}</Content>
-                              </>
-                          ),
-                      })}
+                    : elsewhere
+                      ? s.moveHere
+                      : rich(s.join, {
+                            channel: (
+                                <>
+                                    <span aria-hidden>♪ </span>
+                                    <Content>{target.name}</Content>
+                                </>
+                            ),
+                        })}
             </button>
         </div>
     );

@@ -61,6 +61,8 @@ export const joinVoiceAck = z.object({
     routerRtpCapabilities: opaque,
     producers: z.array(remoteProducerSchema),
     participants: z.array(participantSchema),
+    // This account was in a call on another client, which just lost it to this one.
+    moved: z.boolean(),
 });
 export type JoinVoiceAck = z.infer<typeof joinVoiceAck>;
 

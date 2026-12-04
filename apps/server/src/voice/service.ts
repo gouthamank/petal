@@ -179,7 +179,8 @@ export function createVoiceService(deps: {
                 throw new AppError('BAD_REQUEST', 'That is not a voice channel');
 
             const existing = sessions.get(userId);
-            if (existing) await leave(userId, existing.socketId !== socketId ? 'moved' : undefined);
+            const moved = !!existing && existing.socketId !== socketId;
+            if (existing) await leave(userId, moved ? 'moved' : undefined);
 
             const room = await getRoom(channelId, info.serverId);
             const ring =
@@ -201,6 +202,7 @@ export function createVoiceService(deps: {
                 routerRtpCapabilities: room.rtpCapabilities as unknown as Record<string, unknown>,
                 producers: room.producersExcept(userId),
                 participants: room.participants(),
+                moved,
                 ring,
             };
         },

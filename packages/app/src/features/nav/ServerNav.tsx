@@ -478,6 +478,9 @@ function VoiceParticipant({
     const router = useRouter();
     const row = useRef<HTMLDivElement>(null);
     useSpeaking(row, p.userId, { muted: p.muted, self: isMe });
+    const local = voice.use();
+    // Your own row, when the call is on another client of yours.
+    const elsewhere = isMe && !(local.channelId === channelId && local.status !== 'idle');
     const name = person?.name ?? null;
     const moderation = useModerationActions(serverId, channelId, p);
     const [sheet, setSheet] = useState(false);
@@ -508,6 +511,7 @@ function VoiceParticipant({
             {...press}
             className={cn(
                 'petal-voice-row group flex animate-slide-in items-center gap-[1ch] py-[calc(var(--row-pad)/2)] pr-[1ch] pl-[3ch] text-dim',
+                elsewhere && 'opacity-50',
                 phone && 'select-none [-webkit-touch-callout:none] hover:bg-bg-2 active:bg-select',
             )}
         >

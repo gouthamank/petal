@@ -143,10 +143,10 @@ describe('voice', () => {
     it('moves a user who joins from a second socket and drops kicked members', async () => {
         const { owner, member, server, lounge } = await setup();
         const first = new Client(await open(member));
-        await first.join(lounge.id);
+        expect((await first.join(lounge.id)).moved).toBe(false);
         const ended = first.s.next('voice:ended');
         const second = new Client(await open(member));
-        await second.join(lounge.id);
+        expect((await second.join(lounge.id)).moved).toBe(true);
         expect(await ended).toEqual({ reason: 'moved' });
 
         const kicked = second.s.next('voice:ended');

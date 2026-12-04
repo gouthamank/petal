@@ -63,6 +63,7 @@ export async function joinVoice(socket: PetalSocket, channelId: string, serverId
     session = s;
     try {
         await s.join(channelId, serverId);
+        if (session === s && s.moved) flash(errors.movedHere);
     } catch (err) {
         if (session === s) {
             await s.leave(false);
@@ -90,7 +91,8 @@ export async function endVoice(reason: string) {
     session = null;
     if (s) await s.leave(false);
     patchVoice(idleVoice);
-    flash(endings[reason] ?? errors.disconnected, 'error');
+    // A move is the person's own doing elsewhere, not a failure.
+    flash(endings[reason] ?? errors.disconnected, reason === 'moved' ? 'info' : 'error');
 }
 
 export async function moveVoice(socket: PetalSocket, channelId: string, serverId: string) {

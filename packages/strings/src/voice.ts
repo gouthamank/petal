@@ -65,6 +65,8 @@ export const voice = {
         camera: 'Camera on',
         sharing: 'Sharing screen',
         join: 'Join {channel}',
+        elsewhere: "You're in this call on another device",
+        moveHere: 'Move the call here',
         joining: 'Joining…',
         connecting: 'Connecting to {channel}…',
         view: 'Call layout',
@@ -152,7 +154,8 @@ export const voice = {
     },
     errors: {
         join: (reason: string) => `Could not join voice: ${reason}`,
-        moved: 'Voice moved to another window',
+        moved: 'Your call moved to another device',
+        movedHere: 'Moved your call from another device',
         disconnected: 'You were disconnected from voice',
         disconnectedByModerator: 'You were disconnected from the call by a moderator',
         cameraBlocked: 'Camera blocked, check your system privacy settings',

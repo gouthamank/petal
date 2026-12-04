@@ -93,6 +93,8 @@ interface ConsumerEntry {
 export class VoiceSession {
     device?: Device;
     private iceServers: RTCIceServer[] = [];
+    // The join took the call over from another client of the same account.
+    moved = false;
     send?: types.Transport;
     recv?: types.Transport;
     readonly producers = new Map<MediaSource, types.Producer>();
@@ -161,6 +163,7 @@ export class VoiceSession {
         });
         const ack = await this.request('voice:join', { channelId });
         this.iceServers = ack.iceServers;
+        this.moved = ack.moved;
         this.device = await (this.opts.createDevice ?? (() => Device.factory()))();
         await this.device.load({
             routerRtpCapabilities: ack.routerRtpCapabilities as unknown as types.RtpCapabilities,

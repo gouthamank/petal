@@ -81,6 +81,8 @@ export const servers = {
         maxUses: 'Max uses',
         noLimit: 'No limit',
         regenerate: 'Generate a new link',
+        share: 'Share link',
+        shareText: 'Join me on Petal',
     },
     leave: {
         title: 'Leave {server}?',

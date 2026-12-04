@@ -3,6 +3,8 @@ import { Dialog as RadixDialog } from 'radix-ui';
 import { strings } from '@petal/strings';
 import { cn } from './cn';
 import { CloseKey } from './Kbd';
+import { Sheet } from './Sheet';
+import { usePhone } from './useSheet';
 
 export interface DialogProps {
     open: boolean;
@@ -23,6 +25,17 @@ export function Dialog({
     footer,
     className,
 }: DialogProps) {
+    const phone = usePhone();
+    if (phone)
+        return (
+            <Sheet open={open} onOpenChange={onOpenChange} title={title}>
+                <div className="flex flex-col gap-4 px-[2ch] pb-1">
+                    {description && <p className="text-dim">{description}</p>}
+                    {children}
+                    {footer}
+                </div>
+            </Sheet>
+        );
     return (
         <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
             <RadixDialog.Portal>
@@ -61,5 +74,5 @@ export function Dialog({
 }
 
 export function DialogFooter({ children }: { children: ReactNode }) {
-    return <div className="flex justify-end gap-[2ch] pt-1">{children}</div>;
+    return <div className="petal-dialog-footer flex justify-end gap-[2ch] pt-1">{children}</div>;
 }

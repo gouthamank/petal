@@ -395,6 +395,55 @@ html[data-skin='modern'] {
     }
 }
 
+/* Unlayered so it beats the buttons' own utilities: on phones a dialog's actions stack full width, the main one on top. */
+@media (max-width: 640px) {
+    .petal-dialog-footer {
+        flex-direction: column-reverse;
+        gap: 10px;
+    }
+    .petal-dialog-footer .petal-btn {
+        min-height: 48px;
+        width: 100%;
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-box);
+        background: transparent;
+        color: var(--color-fg);
+    }
+    .petal-dialog-footer .petal-btn:hover {
+        background: var(--color-bg-2);
+        color: var(--color-fg);
+    }
+    .petal-dialog-footer .petal-btn .tui-only {
+        display: none;
+    }
+    .petal-dialog-footer .petal-btn[data-variant='primary'],
+    .petal-dialog-footer .petal-btn[data-variant='danger'] {
+        border-color: transparent;
+        font-weight: 700;
+    }
+    .petal-dialog-footer .petal-btn[data-variant='primary'] {
+        background: var(--color-accent);
+        color: var(--color-accent-ink);
+    }
+    .petal-dialog-footer .petal-btn[data-variant='danger'] {
+        background: var(--color-err);
+        color: var(--color-bg);
+    }
+    .petal-dialog-footer .petal-btn:is([data-variant='primary'], [data-variant='danger']):hover {
+        filter: brightness(1.1);
+    }
+    /* Next to a main action, a destructive one steps back to an outline. */
+    .petal-dialog-footer:has([data-variant='primary']) .petal-btn[data-variant='danger'] {
+        border-color: var(--color-line);
+        background: transparent;
+        color: var(--color-err);
+        font-weight: 400;
+    }
+    .petal-dialog-footer .petal-btn:disabled {
+        opacity: 0.5;
+    }
+}
+
 html[data-skin='modern'] {
     .petal-radio::before,
     .petal-check::before {

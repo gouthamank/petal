@@ -6,6 +6,7 @@ import type { Channel, ChannelRead, Dm, Member, Participant } from '@petal/proto
 import { fill, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
+import { closeOverlay } from '#app/lib/overlays';
 import { updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
@@ -103,6 +104,7 @@ afterEach(() => {
     listeners.clear();
     voice.set(idleVoice);
     participants.set({});
+    closeOverlay();
 });
 
 const resize = (next: boolean) =>
@@ -276,4 +278,31 @@ it('swaps to the desktop shell and back on resize without dropping the call or t
         await screen.findByRole('button', { name: strings.shell.back('Garden') }),
     ).toBeInTheDocument();
     expect(voice.get().status).toBe('connected');
+});
+
+it('opens jump to as a search page with a cancel instead of key hints', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(await screen.findByRole('button', { name: /find a server/i }));
+    const page = await screen.findByRole('dialog', { name: strings.shell.palette.title });
+    await user.keyboard('lou');
+    expect(within(page).getByRole('option', { name: /Lounge/ })).toBeInTheDocument();
+    expect(within(page).queryByText(/esc close/i)).toBeNull();
+    await user.click(within(page).getByRole('button', { name: strings.common.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('starts a new message on its own page, with picked people as removable chips', async () => {
+    const user = userEvent.setup();
+    setup({
+        'GET /api/contacts': [{ userId: 'u2', name: 'June', username: 'june', image: null }],
+    });
+    await user.click(await tab(p.tabs.direct));
+    await user.click(await screen.findByRole('button', { name: strings.dms.nav.newMessage }));
+    const page = await screen.findByRole('dialog', { name: strings.dms.newDm.title });
+    await user.click(await within(page).findByRole('checkbox', { name: /June/ }));
+    const chip = within(page).getByRole('button', { name: strings.dms.newDm.remove('June') });
+    await user.click(chip);
+    expect(within(page).getByRole('checkbox', { name: /June/ })).not.toBeChecked();
+    expect(within(page).getByRole('button', { name: strings.dms.newDm.message })).toBeDisabled();
 });

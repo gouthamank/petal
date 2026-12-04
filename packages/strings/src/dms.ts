@@ -68,5 +68,6 @@ export const dms = {
         optional: 'Optional',
         startGroup: (count: number) => `Start group (${count})`,
         message: 'Message',
+        remove: (name: string) => `Remove ${name}`,
     },
 } as const;

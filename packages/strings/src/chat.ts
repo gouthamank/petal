@@ -16,6 +16,8 @@ export const chat = {
     formatting: {
         title: 'Formatting',
         intro: 'Messages support Markdown. Shortcuts wrap the selected text, or the caret if nothing is selected; press again to undo.',
+        phoneIntro:
+            'Messages support Markdown. Select text and use the bar above the keyboard, or type it.',
         type: 'Type',
         result: 'Result',
         shortcut: 'Shortcut',
@@ -126,6 +128,9 @@ export const chat = {
         next: 'Next',
         open: 'Open',
         download: 'Download',
+        share: 'Share',
+        save: 'Save',
+        position: (n: number, total: number) => `${n} of ${total}`,
     },
     commands: {
         me: { usage: '/me <action>', hint: 'Describe what you are doing' },

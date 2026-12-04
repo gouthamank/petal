@@ -4,7 +4,8 @@ import { useSettingsLayer } from '#app/lib/settings';
 import { useQuery } from '@tanstack/react-query';
 import { dmTitle, type ServerDetail, type ServerSummary } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { cn, Dialog } from '@petal/ui';
+import { cn, Dialog, Screen } from '@petal/ui';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import { closeOverlay, openOverlay, overlay } from '#app/lib/overlays';
 import { dmsQuery } from '#app/lib/dms';
 import { serversQuery } from '#app/lib/queries';
@@ -35,6 +36,7 @@ export function CommandPalette() {
     const meId = useMe().id;
     const [query, setQuery] = useState('');
     const [sel, setSel] = useState(0);
+    const phone = useMediaQuery(PHONE);
 
     useEffect(() => {
         if (open) {
@@ -163,6 +165,90 @@ export function CommandPalette() {
             matches[current]?.run();
         }
     };
+
+    if (phone)
+        return (
+            <Screen
+                open={open}
+                onOpenChange={(o) => !o && closeOverlay()}
+                title={s.title}
+                className="flex-col"
+            >
+                <div className="flex min-h-[56px] shrink-0 items-center gap-[1.5ch] border-b border-line px-[2ch]">
+                    <span className="flex h-[40px] flex-1 items-center gap-[1ch] rounded-box border border-accent px-[1ch]">
+                        <span aria-hidden className="text-dim">
+                            ⌕
+                        </span>
+                        <input
+                            autoFocus
+                            enterKeyHint="go"
+                            aria-label={s.input}
+                            value={query}
+                            onChange={(e) => {
+                                setQuery(e.target.value);
+                                setSel(0);
+                            }}
+                            onKeyDown={onKey}
+                            placeholder={s.placeholder}
+                            className="min-w-0 flex-1 bg-transparent caret-accent outline-none placeholder:text-dim"
+                        />
+                    </span>
+                    <button
+                        type="button"
+                        onClick={closeOverlay}
+                        className="-mr-[1ch] min-h-[44px] px-[1ch] text-dim outline-none hover:text-fg focus-visible:text-accent"
+                    >
+                        {strings.common.cancel}
+                    </button>
+                </div>
+                <ul
+                    role="listbox"
+                    aria-label={s.results}
+                    className="min-h-0 flex-1 animate-view-in overflow-y-auto"
+                >
+                    {matches.map((e, i) => (
+                        <li
+                            key={e.key}
+                            role="option"
+                            aria-selected={i === current}
+                            onClick={() => e.run()}
+                            className={cn(
+                                'flex min-h-[52px] cursor-default items-center gap-[1.5ch] px-[2ch] hover:bg-bg-2 active:bg-select',
+                                q && i === current && 'bg-select',
+                            )}
+                        >
+                            <span
+                                aria-hidden
+                                className="grid size-[32px] shrink-0 place-items-center rounded-box bg-bg-3 text-accent"
+                            >
+                                {e.glyph?.trim() || (
+                                    <span className="petal-content text-fg">
+                                        {e.label.slice(0, 1)}
+                                    </span>
+                                )}
+                            </span>
+                            <span
+                                className={cn(
+                                    'min-w-0 flex-1 truncate',
+                                    e.userLabel && 'petal-content',
+                                )}
+                            >
+                                {e.label}
+                            </span>
+                            <span
+                                className={cn(
+                                    'shrink-0 text-[0.9em] text-dim',
+                                    e.userWhere && 'petal-content',
+                                )}
+                            >
+                                {e.where}
+                            </span>
+                        </li>
+                    ))}
+                    {!matches.length && <li className="px-[2ch] py-4 text-dim">{s.empty}</li>}
+                </ul>
+            </Screen>
+        );
 
     return (
         <Dialog

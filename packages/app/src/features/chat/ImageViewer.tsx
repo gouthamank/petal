@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { strings } from '@petal/strings';
-import { Button, Dialog } from '@petal/ui';
+import { Button, Dialog, Icon, Screen } from '@petal/ui';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import { timelineQuery, type Scope } from '#app/lib/messages';
 import { Content } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
@@ -9,6 +10,7 @@ import { viewer, viewerScope } from '#app/lib/viewer';
 import { fileSize, time } from './format';
 
 const s = strings.chat.viewer;
+const SWIPE_PX = 60;
 
 export function ImageViewer({
     scope,
@@ -57,6 +59,30 @@ export function ImageViewer({
         a.click();
     };
 
+    const phone = useMediaQuery(PHONE);
+    const [dx, setDx] = useState(0);
+    const startX = useRef<number | null>(null);
+    const canShare = typeof navigator.share === 'function';
+    const share = async () => {
+        try {
+            await navigator.share({ title: shown?.name, url });
+        } catch {
+            // Closing the share sheet rejects; nothing to report.
+        }
+    };
+    const down = (e: PointerEvent<HTMLDivElement>) => {
+        startX.current = e.clientX;
+        e.currentTarget.setPointerCapture(e.pointerId);
+    };
+    const move = (e: PointerEvent) => {
+        if (startX.current !== null) setDx(e.clientX - startX.current);
+    };
+    const up = () => {
+        startX.current = null;
+        if (Math.abs(dx) > SWIPE_PX && images.length > 1) go(dx < 0 ? 1 : -1);
+        setDx(0);
+    };
+
     useEffect(() => {
         if (!image) return;
         const onKey = (e: KeyboardEvent) => {
@@ -71,6 +97,78 @@ export function ImageViewer({
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     });
+
+    if (phone)
+        return (
+            <Screen
+                open={!!image}
+                onOpenChange={(o) => !o && viewer.set(null)}
+                title={shown?.name ?? s.image}
+                className="flex-col !bg-black text-[#eee]"
+            >
+                {shown && (
+                    <>
+                        <div className="flex min-h-[52px] shrink-0 items-center gap-[1ch] px-[2ch]">
+                            <button
+                                type="button"
+                                onClick={() => viewer.set(null)}
+                                aria-label={strings.common.close}
+                                className="-ml-[1.5ch] grid h-[44px] w-[44px] place-items-center text-lg text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            >
+                                <span aria-hidden>‹</span>
+                            </button>
+                            <span className="min-w-0 flex-1 leading-tight">
+                                <span className="petal-content block truncate">{shown.name}</span>
+                                <span className="block truncate text-[0.85em] text-[#999]">
+                                    <Content>
+                                        {displayName(
+                                            shown.message.authorId,
+                                            shown.message.authorName,
+                                        )}
+                                    </Content>{' '}
+                                    · {time(shown.message.createdAt)}
+                                    {images.length > 1 &&
+                                        ` · ${s.position(shownIndex + 1, images.length)}`}
+                                </span>
+                            </span>
+                        </div>
+                        <div
+                            onPointerDown={down}
+                            onPointerMove={move}
+                            onPointerUp={up}
+                            onPointerCancel={up}
+                            className="flex min-h-0 flex-1 touch-pan-y items-center justify-center overflow-hidden"
+                        >
+                            <img
+                                key={shown.id}
+                                src={url}
+                                alt={shown.name}
+                                draggable={false}
+                                style={{
+                                    transform: dx ? `translateX(${dx}px)` : undefined,
+                                    transition:
+                                        startX.current === null
+                                            ? 'transform 160ms ease-out'
+                                            : 'none',
+                                }}
+                                className="petal-content max-h-full max-w-full animate-fade-in object-contain select-none"
+                            />
+                        </div>
+                        <div className="flex shrink-0 justify-around px-[2ch] pt-3 pb-4">
+                            {canShare && (
+                                <ViewerAction
+                                    icon="share"
+                                    label={s.share}
+                                    onClick={() => void share()}
+                                />
+                            )}
+                            <ViewerAction icon="download" label={s.save} onClick={download} />
+                            <ViewerAction icon="external" label={s.open} onClick={openExternal} />
+                        </div>
+                    </>
+                )}
+            </Screen>
+        );
 
     return (
         <Dialog
@@ -123,5 +221,26 @@ export function ImageViewer({
                 </>
             )}
         </Dialog>
+    );
+}
+
+function ViewerAction({
+    icon,
+    label,
+    onClick,
+}: {
+    icon: 'share' | 'download' | 'external';
+    label: string;
+    onClick(): void;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className="flex min-h-[48px] min-w-[64px] flex-col items-center justify-center gap-1 rounded-box text-[0.85em] outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white"
+        >
+            <Icon name={icon} large />
+            {label}
+        </button>
     );
 }

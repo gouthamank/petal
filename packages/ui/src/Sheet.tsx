@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Dialog } from 'radix-ui';
 import { cn } from './cn';
+import { useKeyboardInset } from './useSheet';
 
 const DISMISS_PX = 80;
 
@@ -19,6 +20,7 @@ export function Sheet({ open, onOpenChange, title, trigger, children }: SheetPro
     // A drag that dismisses slides the sheet off from where it was let go instead of replaying the close animation.
     const [leaving, setLeaving] = useState(false);
     const start = useRef<number | null>(null);
+    const inset = useKeyboardInset(open);
 
     const down = (e: PointerEvent<HTMLDivElement>) => {
         start.current = e.clientY;
@@ -50,6 +52,8 @@ export function Sheet({ open, onOpenChange, title, trigger, children }: SheetPro
                 <Dialog.Content
                     aria-describedby={undefined}
                     style={{
+                        bottom: inset || undefined,
+                        maxHeight: inset ? `calc(100dvh - ${inset}px - 2rem)` : undefined,
                         transform: leaving
                             ? 'translateY(100%)'
                             : drag
@@ -61,7 +65,7 @@ export function Sheet({ open, onOpenChange, title, trigger, children }: SheetPro
                         if (leaving && e.propertyName === 'transform') onOpenChange(false);
                     }}
                     className={cn(
-                        'petal-sheet fixed inset-x-0 bottom-0 z-[60] flex max-h-[70vh] flex-col rounded-t-box border-t border-accent bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] outline-none data-[state=open]:animate-sheet-up',
+                        'petal-sheet fixed inset-x-0 bottom-0 z-[60] flex max-h-[85dvh] flex-col rounded-t-box border-t border-accent bg-bg pb-[max(0.75rem,env(safe-area-inset-bottom))] outline-none data-[state=open]:animate-sheet-up',
                         leaving
                             ? 'data-[state=closed]:animate-none'
                             : 'data-[state=closed]:animate-sheet-down',

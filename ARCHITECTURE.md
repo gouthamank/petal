@@ -17,3 +17,23 @@
 - `ready` carries `protocol` and `minProtocol`. A refused client shows a blocking update screen (desktop downloads and installs through the updater, web reloads); a supported but older client gets a reload notice or a background update check.
 - Change policy: additive changes (optional fields, new events) need no bump. Reshape or rename by supporting both shapes in the server and bumping `PROTOCOL`. Raise `MIN_PROTOCOL` only when the old shape is dropped. Release order is in DEPLOY.md.
 - A deploy restarts the single server process, so sockets reconnect and calls rejoin; the version check runs again on every reconnect.
+
+## Running more than one server
+
+Petal runs as one process, and much of its live state is in that process's memory. This is the plan for when one process isn't enough. None of it is built.
+
+**When to do it:** sustained CPU on the single instance (mediasoup workers and socket fan-out share it), or a need for deploys that don't drop calls. Before that, more `RTC_WORKERS` on a bigger machine is simpler.
+
+- **Shared prerequisites.** Redis for shared state, and the S3 storage driver, since the local disk driver is only visible to the process that wrote the file. Migrations, which run at startup, need a Postgres advisory lock so instances starting together don't race. Background jobs such as the orphaned-upload sweep should run on one instance at a time (the same lock, or a Redis lease); they're idempotent, so overlap only wastes work.
+- **Sockets.** `@socket.io/redis-adapter` so rooms (`user:`, `server:`, `channel:`, `voice:`) and broadcasts span instances; `realtime.syncChannels` and the `audience` lists keep working unchanged on top of it. Sticky sessions at the load balancer matter only for the long-polling fallback, and Petal connects over websockets only, so they're mostly unnecessary.
+- **Presence.** `services/presence.ts` keeps each user's sockets and idle flags in a map. That moves to Redis: per-user socket entries with a heartbeat TTL, so a crashed instance's sockets expire on their own. Chosen status already lives in the `user` row. The "last sent" de-duplication can stay per instance, since a repeated presence event is harmless.
+- **Voice.** A mediasoup router and its transports can't span processes, so a channel's call lives on one instance.
+    - A Redis registry maps `voice:<channelId>` to the instance hosting it, set on first join and cleared when the room empties.
+    - `voice:join` on any other instance answers with the host's address, and the client opens its voice signalling socket there. Chat and presence stay on the client's main connection.
+    - The per-user session (which call you're in, used for "moved to another device"), the reconnect grace timers and the move placements go in the same registry, keyed by user.
+    - Moderation state already lives in Postgres.
+- **Rate limits.** The token buckets from `services/limits.ts` move to Redis (an atomic script per take), and better-auth's limiter switches to its secondary-storage backend, so limits hold across instances.
+- **Deploys** become rolling with a drain, so calls stop dropping on every deploy:
+    1. The instance stops accepting new voice rooms and new sockets; the load balancer sends new connections elsewhere.
+    2. It waits for its calls to end, up to a timeout, after which the remaining calls rejoin elsewhere the way they do on a restart today.
+    3. It restarts. Chat sockets reconnect to any instance immediately.

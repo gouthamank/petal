@@ -68,7 +68,7 @@ afterEach(() => {
     participants.set({});
 });
 
-function setup({ owner = true } = {}) {
+function setup({ owner = true, at = '/servers/s1' } = {}) {
     const server = { id: 's1', name: 'Garden', icon: null, ownerId: owner ? ada.id : 'o' };
     const api = fakeApi({
         'GET /api/me': ada,
@@ -82,10 +82,7 @@ function setup({ owner = true } = {}) {
         'PUT /api/servers/s1/channels/order': {},
     });
     const services = createServices(platform, { api, auth: fakeAuth() });
-    const router = createAppRouter(
-        services,
-        createMemoryHistory({ initialEntries: ['/servers/s1'] }),
-    );
+    const router = createAppRouter(services, createMemoryHistory({ initialEntries: [at] }));
     render(<Root services={services} router={router} />);
     return { router };
 }
@@ -218,4 +215,34 @@ it('reorders channels only by their handles in reorder mode', async () => {
     await user.click(within(list).getByRole('button', { name: s.reorder.done }));
     expect(within(list).queryByRole('button', { name: s.reorder.handle('general') })).toBeNull();
     expect(within(list).getByRole('heading', { name: 'Garden' })).toBeInTheDocument();
+});
+
+it('gives a long-pressed channel the same menu as its header, members included', async () => {
+    setup();
+    const list = await nav();
+    fireEvent.contextMenu(within(list).getByRole('link', { name: /general/ }));
+    const channel = await sheet(/general/);
+    expect(within(channel).getByRole('menuitem', { name: /Members/ })).toBeInTheDocument();
+    expect(within(channel).getByRole('menuitem', { name: s.channel.copyLink })).toBeInTheDocument();
+});
+
+it('opens the server menu from a long-press in the root list, dialogs included', async () => {
+    const user = userEvent.setup();
+    setup({ at: '/' });
+    fireEvent.contextMenu(await screen.findByRole('link', { name: /Garden/ }));
+    const menu = await sheet(/Garden/);
+    expect(within(menu).getByRole('menuitem', { name: s.server.invite })).toBeInTheDocument();
+    await user.click(within(menu).getByRole('menuitem', { name: s.server.settings }));
+    expect(await screen.findByRole('dialog', { name: /Settings/ })).toBeInTheDocument();
+});
+
+it('opens the server in reorder mode when asked from the root list', async () => {
+    const user = userEvent.setup();
+    const { router } = setup({ at: '/' });
+    fireEvent.contextMenu(await screen.findByRole('link', { name: /Garden/ }));
+    await user.click(
+        within(await sheet(/Garden/)).getByRole('menuitem', { name: s.server.reorder }),
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1'));
+    expect(await screen.findByText(s.reorder.hint)).toBeInTheDocument();
 });

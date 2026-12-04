@@ -1,20 +1,18 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import type { Channel } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { ActionMenu, cn, IconButton, Tooltip } from '@petal/ui';
 import { membersQuery } from '#app/lib/queries';
-import { can, channelBits } from '#app/lib/permissions';
+import { channelBits } from '#app/lib/permissions';
 import { sidePanel } from '#app/lib/panels';
-import { isUnread, readsQuery } from '#app/lib/reads';
+import { readsQuery } from '#app/lib/reads';
 import { useServices } from '#app/lib/services';
 import type { ChatTarget } from '#app/lib/target';
 import { participants, voice } from '#app/voice/store';
-import { prefs, updatePrefs } from '#app/lib/prefs';
-import { useSettingsLayer } from '#app/lib/settings';
 import { Content } from '#app/lib/rich';
 import { Elapsed } from '#app/features/voice/Elapsed';
-import { featuredTile, fullscreenTile, pinnedTile } from '#app/features/voice/stage';
 import { inspectorOpen } from '#app/voice/ui';
 import { ChatView } from '#app/features/chat/ChatView';
 import { ThreadPanel } from '#app/features/chat/ThreadPanel';
@@ -23,28 +21,29 @@ import { VoiceStage } from '#app/features/voice/VoiceStage';
 import { SideSlot } from '#app/features/shell/SlidePanel';
 import { PhoneBack } from '#app/features/shell/PhoneBack';
 import { PHONE, useMediaQuery } from '#app/lib/media';
-import {
-    channelActions,
-    useCopyChannelLink,
-    useMarkRead,
-    type ChannelEdit,
-} from '#app/features/nav/serverActions';
-import { EditChannelDialog } from './dialogs/EditChannelDialog';
+import { useChannelMenu } from './useChannelMenu';
 import { MemberList } from './MemberList';
 import { useServer } from './useServer';
 
 const s = strings.servers.channel;
 
 export function ChannelPage() {
+    const { channels } = useServer();
+    const { channelId } = useParams({ from: '/app/servers/$serverId/$channelId' });
+    const channel = channels.find((c) => c.id === channelId);
+    if (!channel) return <div className="m-auto text-dim">{s.missing}</div>;
+    return <ChannelView channel={channel} />;
+}
+
+function ChannelView({ channel }: { channel: Channel }) {
     const { api } = useServices();
     const detail = useServer();
-    const { channels, server } = detail;
+    const { server } = detail;
     const { channelId } = useParams({ from: '/app/servers/$serverId/$channelId' });
     const { thread } = useSearch({ from: '/app/servers/$serverId/$channelId' });
     const navigate = useNavigate({ from: '/servers/$serverId/$channelId' });
     const setThread = (id?: string) =>
         void navigate({ search: id ? { thread: id } : {}, replace: true });
-    const channel = channels.find((c) => c.id === channelId);
     const members = useQuery(membersQuery(api, server.id)).data;
     const reads = useQuery(readsQuery(api, server.id)).data;
     const showMembers = sidePanel.use();
@@ -52,18 +51,15 @@ export function ChannelPage() {
     const inspecting = inspectorOpen.use();
     const phone = useMediaQuery(PHONE);
     const v = voice.use();
-    const markRead = useMarkRead(server.id);
-    const p = prefs.use();
-    const settingsLayer = useSettingsLayer();
     const here = (participants.use()[channelId] ?? []).length;
     const inThisCall = v.channelId === channelId && v.status === 'connected';
-    const copyLink = useCopyChannelLink();
-    const [editing, setEditing] = useState<ChannelEdit | null>(null);
+    const channelMenu = useChannelMenu(channel, {
+        onPage: true,
+        onMembers: () => openMembers(),
+    });
     // Kept after the thread closes, so the panel can slide shut with it still inside.
     const lastThread = useRef(thread);
     if (thread) lastThread.current = thread;
-
-    if (!channel) return <div className="m-auto text-dim">{s.missing}</div>;
 
     const glyph = channel.type === 'text' ? '#' : '♪';
     const target: ChatTarget = {
@@ -88,56 +84,8 @@ export function ChannelPage() {
     const toggleMembers = () => (membersShown ? sidePanel.set(false) : openMembers());
     const menu = (
         <ActionMenu
-            title={
-                <span className="block">
-                    <span className="petal-content text-fg">
-                        <span className="text-accent">{glyph}</span> {channel.name}
-                    </span>
-                    {channel.topic && (
-                        <span className="petal-content block text-[0.9em] font-normal whitespace-normal text-dim">
-                            {channel.topic}
-                        </span>
-                    )}
-                </span>
-            }
-            groups={[
-                ...(inThisCall
-                    ? [
-                          (['grid', 'speaker'] as const).map((layout) => ({
-                              key: layout,
-                              icon: layout === 'grid' ? '▦' : '▣',
-                              label: strings.voice.stage.layouts[layout],
-                              hint: p.callLayout === layout ? '✓' : undefined,
-                              onSelect: () => {
-                                  if (layout === 'grid') pinnedTile.set(null);
-                                  updatePrefs({ callLayout: layout });
-                              },
-                          })),
-                          [
-                              {
-                                  key: 'full',
-                                  icon: '⤢',
-                                  label: strings.voice.stage.fullscreenAction,
-                                  onSelect: () => fullscreenTile.set(featuredTile.get()),
-                              },
-                              {
-                                  key: 'voice',
-                                  icon: '⚙',
-                                  label: strings.voice.stage.voiceSettings,
-                                  onSelect: () => settingsLayer.open('voice'),
-                              },
-                          ],
-                      ]
-                    : []),
-                ...channelActions({
-                    unread: isUnread(reads?.find((r) => r.channelId === channel.id)),
-                    editable: can(target.permissions, 'manageChannels'),
-                    markRead: () => markRead([channel.id]),
-                    copyLink: () => void copyLink(channel),
-                    edit: setEditing,
-                    members: { count: members?.length, open: openMembers },
-                }),
-            ]}
+            title={channelMenu.title}
+            groups={channelMenu.groups}
             trigger={
                 <IconButton
                     label={strings.nav.channel.actionsFor(channel.name)}
@@ -253,14 +201,7 @@ export function ChannelPage() {
                     )}
                 </div>
             </div>
-            {editing && (
-                <EditChannelDialog
-                    open
-                    onOpenChange={(open) => !open && setEditing(null)}
-                    channel={channel}
-                    initial={editing}
-                />
-            )}
+            {channelMenu.dialog}
             {docked ? (
                 <Inspector />
             ) : (

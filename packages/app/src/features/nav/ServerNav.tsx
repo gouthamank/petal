@@ -47,15 +47,10 @@ import { can } from '#app/lib/permissions';
 import { isUnread, readsQuery } from '#app/lib/reads';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
-import { CreateChannelDialog } from '#app/features/servers/dialogs/CreateChannelDialog';
 import { EditChannelDialog } from '#app/features/servers/dialogs/EditChannelDialog';
-import { InviteDialog } from '#app/features/servers/dialogs/InviteDialog';
-import { LeaveServerDialog } from '#app/features/servers/dialogs/LeaveServerDialog';
-import {
-    ServerSettingsDialog,
-    type SettingsTab,
-} from '#app/features/servers/dialogs/ServerSettingsDialog';
 import { usePermissions } from '#app/features/servers/useServer';
+import { useChannelMenu } from '#app/features/servers/useChannelMenu';
+import { reorderingServer, useServerMenu } from './useServerMenu';
 import { RootBack } from '#app/features/shell/PhoneBack';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { useMe } from '#app/features/shell/useMe';
@@ -64,7 +59,6 @@ import { sidePanel } from '#app/lib/panels';
 import { Content } from '#app/lib/rich';
 import { openDm } from '#app/features/dms/openDm';
 import { ProfileCard, type Person } from '#app/features/profile/UserName';
-import { actions, channelActions, useCopyChannelLink, useMarkRead } from './serverActions';
 import { activeRowClass, rowClass, SectionHead } from './NavPane';
 import { ServerSwitcher } from './ServerSwitcher';
 
@@ -72,14 +66,6 @@ const s = strings.nav;
 const sm = strings.voice.moderation;
 const tile = strings.voice.tile;
 const touchIcon = '-mr-[1ch] h-[44px] w-[44px]';
-
-type DialogState =
-    | { kind: 'invite' }
-    | { kind: 'settings'; tab: SettingsTab }
-    | { kind: 'leave' }
-    | { kind: 'create-channel'; type: ChannelType }
-    | { kind: 'edit-channel'; channel: Channel; initial?: 'overview' | 'permissions' | 'delete' }
-    | null;
 
 export function ServerNav() {
     const { api, queryClient } = useServices();
@@ -92,20 +78,16 @@ export function ServerNav() {
     const members = useQuery(membersQuery(api, server.id)).data;
     const memberById = new Map((members ?? []).map((m) => [m.userId, m]));
     const { channelId: activeId } = useParams({ strict: false });
-    const [dialog, setDialog] = useState<DialogState>(null);
-    const close = (open: boolean) => !open && setDialog(null);
+    const [editing, setEditing] = useState<Channel | null>(null);
     const phone = useMediaQuery(PHONE);
-    const navigate = useNavigate();
     const manage = perms.can('manageChannels');
-    const [reordering, setReordering] = useState(false);
+    const reorderFor = reorderingServer.use();
+    // Kept in a store, not state: the screen can be rebuilt while it opens and must stay in the mode.
+    const reordering = manage && reorderFor === server.id;
+    const setReordering = (on: boolean) => reorderingServer.set(on ? server.id : null);
     // Dragging would fight scrolling on a touch screen; phones drag by a handle in reorder mode instead.
     const sortable = manage && (!phone || reordering);
     const [sheetFor, setSheetFor] = useState<Channel | null>(null);
-    const markRead = useMarkRead(server.id);
-    const copyLink = useCopyChannelLink();
-    const readOf = (id: string) => reads?.find((r) => r.channelId === id);
-    const settings =
-        perms.can('manageServer') || perms.can('manageRoles') || perms.can('manageInvites');
 
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -144,89 +126,12 @@ export function ServerNav() {
         }
     };
 
-    const unreadIds = channels.filter((c) => isUnread(readOf(c.id))).map((c) => c.id);
-    const firstText = channels.find((c) => c.type === 'text');
-    const serverGroups: Action[][] = [
-        actions(
-            perms.can('createInvites') && {
-                key: 'invite',
-                icon: '+',
-                label: s.server.invite,
-                onSelect: () => setDialog({ kind: 'invite' }),
-            },
-            phone &&
-                firstText && {
-                    key: 'members',
-                    icon: '&',
-                    label: s.server.members,
-                    onSelect: () => {
-                        sidePanel.set(true);
-                        void navigate({
-                            to: '/servers/$serverId/$channelId',
-                            params: { serverId: server.id, channelId: firstText.id },
-                        });
-                    },
-                },
-            settings && {
-                key: 'settings',
-                icon: '⚙',
-                label: s.server.settings,
-                onSelect: () => setDialog({ kind: 'settings', tab: 'general' }),
-            },
-            manage && {
-                key: 'create',
-                icon: '#',
-                label: s.server.createChannel,
-                onSelect: () => setDialog({ kind: 'create-channel', type: 'text' }),
-            },
-            manage &&
-                phone && {
-                    key: 'reorder',
-                    icon: '≡',
-                    label: s.server.reorder,
-                    onSelect: () => setReordering(true),
-                },
-            unreadIds.length > 0 && {
-                key: 'read',
-                icon: '✓',
-                label: s.server.markAllRead,
-                onSelect: () => markRead(unreadIds),
-            },
-        ),
-        [
-            perms.owner
-                ? {
-                      key: 'delete',
-                      icon: '✗',
-                      tone: 'danger',
-                      label: s.server.delete,
-                      onSelect: () => setDialog({ kind: 'settings', tab: 'danger' }),
-                  }
-                : {
-                      key: 'leave',
-                      icon: '←',
-                      tone: 'danger',
-                      label: s.server.leave,
-                      onSelect: () => setDialog({ kind: 'leave' }),
-                  },
-        ],
-    ];
+    const menu = useServerMenu({ onReorder: () => setReordering(true) });
 
     const serverMenu = (
         <ActionMenu
-            title={
-                <span className="flex items-center gap-[1.5ch] font-normal">
-                    <Avatar name={server.name} src={api.assetUrl(server.icon)} size={28} />
-                    <span className="min-w-0">
-                        <b className="petal-content block truncate text-fg">{server.name}</b>
-                        <span className="block text-[0.9em] text-dim">
-                            {members && s.server.memberCount(members.length)}
-                            {perms.owner && <> · {s.server.youOwn}</>}
-                        </span>
-                    </span>
-                </span>
-            }
-            groups={serverGroups}
+            title={menu.title}
+            groups={menu.groups}
             trigger={
                 <IconButton label={s.server.menu} className={cn(phone && touchIcon)}>
                     ⋯
@@ -234,15 +139,6 @@ export function ServerNav() {
             }
         />
     );
-
-    const channelGroups = (c: Channel): Action[][] =>
-        channelActions({
-            unread: isUnread(readOf(c.id)),
-            editable: can(perms.channel(c.id), 'manageChannels'),
-            markRead: () => markRead([c.id]),
-            copyLink: () => void copyLink(c),
-            edit: (initial) => setDialog({ kind: 'edit-channel', channel: c, initial }),
-        });
 
     const joinIfEmpty = (channelId: string) => {
         const current = voice.get();
@@ -269,7 +165,7 @@ export function ServerNav() {
                 sortable={sortable}
                 handle={reordering}
                 editable={!phone && can(perms.channel(channel.id), 'manageChannels')}
-                onEdit={() => setDialog({ kind: 'edit-channel', channel })}
+                onEdit={() => setEditing(channel)}
                 onLongPress={phone && !reordering ? () => setSheetFor(channel) : undefined}
                 onOpen={
                     channel.type === 'voice' && !phone ? () => joinIfEmpty(channel.id) : undefined
@@ -302,7 +198,7 @@ export function ServerNav() {
                             <IconButton
                                 label={s.server.createOfType[type]}
                                 className={cn(phone && touchIcon)}
-                                onClick={() => setDialog({ kind: 'create-channel', type })}
+                                onClick={() => menu.createChannel(type)}
                             >
                                 +
                             </IconButton>
@@ -362,7 +258,7 @@ export function ServerNav() {
                     {perms.can('createInvites') && (
                         <button
                             type="button"
-                            onClick={() => setDialog({ kind: 'invite' })}
+                            onClick={menu.invite}
                             className="mx-[2ch] mt-3 flex min-h-[48px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-dashed border-line px-[1.5ch] text-left text-accent outline-none focus-visible:border-accent"
                         >
                             <span aria-hidden>+</span>
@@ -381,58 +277,65 @@ export function ServerNav() {
             {section('text')}
             {section('voice')}
 
-            <InviteDialog
-                open={dialog?.kind === 'invite'}
-                onOpenChange={close}
-                serverId={server.id}
-            />
-            <ServerSettingsDialog
-                open={dialog?.kind === 'settings'}
-                onOpenChange={close}
-                initialTab={dialog?.kind === 'settings' ? dialog.tab : 'general'}
-            />
-            <LeaveServerDialog open={dialog?.kind === 'leave'} onOpenChange={close} />
-            <CreateChannelDialog
-                open={dialog?.kind === 'create-channel'}
-                onOpenChange={close}
-                serverId={server.id}
-                initialType={dialog?.kind === 'create-channel' ? dialog.type : 'text'}
-            />
+            {menu.dialogs}
             {sheetFor && (
-                <ActionSheet
-                    open
-                    onOpenChange={(open) => !open && setSheetFor(null)}
-                    title={
-                        <span className="flex items-baseline gap-[1ch]">
-                            <span aria-hidden>{sheetFor.type === 'text' ? '#' : '♪'}</span>
-                            <span className="min-w-0">
-                                <span className="petal-content block truncate text-fg">
-                                    {sheetFor.name}
-                                </span>
-                                {sheetFor.topic && (
-                                    <span className="petal-content block truncate text-[0.9em] font-normal text-dim">
-                                        {sheetFor.topic}
-                                    </span>
-                                )}
-                            </span>
-                        </span>
+                <ChannelSheet
+                    channel={sheetFor}
+                    onDone={() => setSheetFor(null)}
+                    onEditRoles={
+                        perms.can('manageRoles') ? () => menu.openSettings('roles') : undefined
                     }
-                    groups={channelGroups(sheetFor)}
                 />
             )}
-            {dialog?.kind === 'edit-channel' && (
+            {editing && (
                 <EditChannelDialog
                     open
-                    onOpenChange={close}
-                    channel={dialog.channel}
-                    initial={dialog.initial}
+                    onOpenChange={(open) => !open && setEditing(null)}
+                    channel={editing}
                     onEditRoles={
-                        perms.can('manageRoles')
-                            ? () => setDialog({ kind: 'settings', tab: 'roles' })
-                            : undefined
+                        perms.can('manageRoles') ? () => menu.openSettings('roles') : undefined
                     }
                 />
             )}
+        </>
+    );
+}
+
+// Stays mounted after its sheet closes, so a dialog opened from it can finish.
+function ChannelSheet({
+    channel,
+    onDone,
+    onEditRoles,
+}: {
+    channel: Channel;
+    onDone(): void;
+    onEditRoles?(): void;
+}) {
+    const navigate = useNavigate();
+    const [open, setOpen] = useState(true);
+    const channelMenu = useChannelMenu(channel, {
+        onPage: false,
+        onEditRoles,
+        onMembers: () => {
+            sidePanel.set(true);
+            void navigate({
+                to: '/servers/$serverId/$channelId',
+                params: { serverId: channel.serverId, channelId: channel.id },
+            });
+        },
+    });
+    useEffect(() => {
+        if (!open && !channelMenu.busy) onDone();
+    }, [open, channelMenu.busy, onDone]);
+    return (
+        <>
+            <ActionSheet
+                open={open}
+                onOpenChange={setOpen}
+                title={channelMenu.title}
+                groups={channelMenu.groups}
+            />
+            {channelMenu.dialog}
         </>
     );
 }

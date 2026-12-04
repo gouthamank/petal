@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { dmTitle, type Dm } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
-import { Avatar, Button, cn, Icon } from '@petal/ui';
+import { ActionSheet, Avatar, Button, cn, Icon } from '@petal/ui';
 import { dmsQuery, isDmUnread } from '#app/lib/dms';
 import { friendsQuery } from '#app/lib/friends';
 import { openOverlay } from '#app/lib/overlays';
@@ -19,6 +19,9 @@ import { PresenceGlyph } from '#app/features/dms/PresenceGlyph';
 import { StatusMenu } from '#app/features/dms/StatusMenu';
 import { useMe } from '#app/features/shell/useMe';
 import { AddFriendDialog } from './AddFriendDialog';
+import { useLongPress } from '#app/lib/longPress';
+import { ServerScope } from '#app/features/servers/useServer';
+import { reorderingServer, useServerMenu } from '#app/features/nav/useServerMenu';
 import { FriendsSection } from './FriendsSection';
 
 const s = strings.home.phone;
@@ -77,6 +80,7 @@ function useServerRows() {
 function ServersTab() {
     const { api } = useServices();
     const rows = useServerRows();
+    const [sheetFor, setSheetFor] = useState<string | null>(null);
     if (!rows.length) {
         return (
             <div className="mx-[2ch] flex flex-col gap-3 rounded-box border border-dashed border-line p-[2ch] text-dim">
@@ -94,11 +98,7 @@ function ServersTab() {
         <ul>
             {rows.map(({ server, unread, mentions, voice }) => (
                 <li key={server.id}>
-                    <Link
-                        to="/servers/$serverId"
-                        params={{ serverId: server.id }}
-                        className={rowClass}
-                    >
+                    <ServerLink serverId={server.id} onLongPress={() => setSheetFor(server.id)}>
                         <Avatar name={server.name} src={api.assetUrl(server.icon)} size={36} />
                         <span className="min-w-0 flex-1">
                             <span
@@ -121,10 +121,67 @@ function ServersTab() {
                         </span>
                         <Badge count={mentions} unread={unread} />
                         <Chevron />
-                    </Link>
+                    </ServerLink>
                 </li>
             ))}
+            {sheetFor && <ServerSheet serverId={sheetFor} onDone={() => setSheetFor(null)} />}
         </ul>
+    );
+}
+
+function ServerLink({
+    serverId,
+    onLongPress,
+    children,
+}: {
+    serverId: string;
+    onLongPress(): void;
+    children: ReactNode;
+}) {
+    const press = useLongPress(onLongPress);
+    return (
+        <Link
+            {...press}
+            to="/servers/$serverId"
+            params={{ serverId }}
+            className={cn(rowClass, 'select-none [-webkit-touch-callout:none]')}
+        >
+            {children}
+        </Link>
+    );
+}
+
+// The server's ⋯ menu without opening it; stays mounted until any dialog it opened is done.
+function ServerSheet({ serverId, onDone }: { serverId: string; onDone(): void }) {
+    return (
+        <ServerScope serverId={serverId}>
+            <ServerSheetBody serverId={serverId} onDone={onDone} />
+        </ServerScope>
+    );
+}
+
+function ServerSheetBody({ serverId, onDone }: { serverId: string; onDone(): void }) {
+    const navigate = useNavigate();
+    const [open, setOpen] = useState(true);
+    const menu = useServerMenu({
+        onReorder: () => {
+            reorderingServer.set(serverId);
+            void navigate({ to: '/servers/$serverId', params: { serverId } });
+        },
+    });
+    useEffect(() => {
+        if (!open && !menu.busy) onDone();
+    }, [open, menu.busy, onDone]);
+    return (
+        <>
+            <ActionSheet
+                open={open}
+                onOpenChange={setOpen}
+                title={menu.title}
+                groups={menu.groups}
+            />
+            {menu.dialogs}
+        </>
     );
 }
 

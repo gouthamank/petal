@@ -8,6 +8,7 @@ import { createAppRouter } from '#app/router';
 import { ApiError } from '#app/lib/api';
 import { installReporter, reportError, resetReporterForTests } from '#app/lib/report';
 import { createServices } from '#app/lib/services';
+import { quietErrors } from '#app/test/quiet';
 import {
     ada,
     apiCalls,
@@ -99,6 +100,7 @@ it('refreshes from ready on reconnect without refetching servers', async () => {
 });
 
 it('shows a retrying screen when the server is unreachable and recovers on its own', async () => {
+    quietErrors('Failed to fetch');
     let up = false;
     const api = fakeApi({
         'GET /api/me': () => {
@@ -139,6 +141,7 @@ it('signs out with a notice when the socket reports an expired session', async (
 });
 
 it('reports a crash once, and leaves being offline alone', async () => {
+    quietErrors('boom');
     const sent = vi.fn(
         async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }),
     );

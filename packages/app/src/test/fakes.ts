@@ -1,3 +1,4 @@
+import { act } from '@testing-library/react';
 import { vi } from 'vitest';
 import {
     PROTOCOL,
@@ -188,8 +189,11 @@ export class FakeSocket {
             ? { ok: true, data: await handler(payload as never) }
             : { ok: true, data: {} };
     }
+    // Server events change state outside any test interaction, so React has to be told.
     fire(event: string, payload?: unknown) {
-        for (const handler of this.handlers.get(event) ?? []) handler(payload);
+        act(() => {
+            for (const handler of this.handlers.get(event) ?? []) handler(payload);
+        });
     }
 }
 

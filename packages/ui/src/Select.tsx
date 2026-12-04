@@ -68,17 +68,23 @@ function PopoverSelect<T extends string>({
         >
             <RadixSelect.Trigger
                 aria-label={label}
-                className={cn(triggerClass, className)}
+                // Radix's value span takes no class, so the trigger sizes it.
+                className={cn(
+                    triggerClass,
+                    '[&>span:first-child]:min-w-0 [&>span:first-child]:flex-1 [&>span:first-child]:truncate',
+                    className,
+                )}
                 {...aria}
             >
-                <RadixSelect.Value placeholder={placeholder} asChild>
-                    <span className="contents">
-                        <TriggerBody
-                            text={current?.label ?? placeholder}
-                            content={current?.content}
-                        />
+                {/* No asChild: with nothing picked Radix swaps in a fragment, which can't take its style. */}
+                <RadixSelect.Value placeholder={placeholder}>
+                    <span className={cn(current?.content && 'petal-content')}>
+                        {current?.label ?? placeholder}
                     </span>
                 </RadixSelect.Value>
+                <span aria-hidden className="petal-select-arrow text-dim">
+                    ▾
+                </span>
             </RadixSelect.Trigger>
             <RadixSelect.Portal>
                 <RadixSelect.Content

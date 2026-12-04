@@ -5,7 +5,7 @@ import { PHONE, useMediaQuery } from '#app/lib/media';
 const SLIDE_MS = 260;
 
 // Animates a side panel open and shut by easing its grid column between 0fr and 1fr.
-export function SlidePanel({ open, children }: { open: boolean; children: ReactNode }) {
+function SlidePanel({ open, children }: { open: boolean; children: ReactNode }) {
     const phone = useMediaQuery(PHONE);
     if (phone) return open ? children : null;
     return (

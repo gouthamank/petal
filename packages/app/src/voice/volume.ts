@@ -2,7 +2,7 @@ import { prefs, updatePrefs } from '#app/lib/prefs';
 
 export type AudioSource = 'mic' | 'screen-audio';
 
-export const volumeKey = (userId: string, source: AudioSource) =>
+const volumeKey = (userId: string, source: AudioSource) =>
     source === 'mic' ? userId : `${userId}:screen`;
 
 export const volumeOf = (volumes: Record<string, number>, userId: string, source: AudioSource) =>

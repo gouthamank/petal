@@ -34,7 +34,7 @@ function useInsertMode() {
     return insert;
 }
 
-export function Location() {
+function Location() {
     const { api } = useServices();
     const { serverId, channelId } = useParams({ strict: false });
     const path = useRouterState({ select: (s) => s.location.pathname });

@@ -1,15 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { prefs } from '#app/lib/prefs';
 import { voice } from '#app/voice/store';
+import { volumeOf } from '#app/voice/volume';
 
 function AudioSink({
     track,
     muted,
     sinkId,
+    volume,
 }: {
     track: MediaStreamTrack;
     muted: boolean;
     sinkId: string | null;
+    volume: number;
 }) {
     const ref = useRef<HTMLAudioElement>(null);
     useEffect(() => {
@@ -23,12 +26,15 @@ function AudioSink({
             (HTMLAudioElement & { setSinkId?(id: string): Promise<void> }) | null;
         if (el?.setSinkId && sinkId) void el.setSinkId(sinkId).catch(() => {});
     }, [sinkId]);
+    useEffect(() => {
+        if (ref.current) ref.current.volume = volume;
+    }, [volume]);
     return <audio ref={ref} autoPlay muted={muted} />;
 }
 
 export function RemoteAudio() {
     const { remotes, deafened } = voice.use();
-    const sinkId = prefs.use().speakerId;
+    const { speakerId: sinkId, volumes } = prefs.use();
     return (
         <div hidden>
             {Object.entries(remotes).flatMap(([userId, media]) =>
@@ -41,6 +47,7 @@ export function RemoteAudio() {
                                   track={m.track}
                                   muted={deafened}
                                   sinkId={sinkId}
+                                  volume={volumeOf(volumes, userId, source)}
                               />,
                           ]
                         : [];

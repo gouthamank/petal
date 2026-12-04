@@ -32,6 +32,8 @@ export interface Prefs {
     callStrip: CallStrip;
     imagePreviews: boolean;
     rootTab: RootTab;
+    // How loud each person (and their screen share) plays for you, 0 to 1; missing means full.
+    volumes: Record<string, number>;
 }
 
 export const fonts = ['jetbrains', 'fira', 'geist', 'cascadia', 'source', 'system'] as const;
@@ -61,6 +63,7 @@ const defaults: Prefs = {
     callStrip: 'bottom',
     imagePreviews: true,
     rootTab: 'servers',
+    volumes: {},
 };
 
 // v2 added a roomier cozy (old compact is now dense); v3 split theme into a mode plus a theme per scheme;

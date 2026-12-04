@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { vi } from 'vitest';
@@ -15,6 +15,7 @@ import { strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
+import { prefs, updatePrefs } from '#app/lib/prefs';
 import { status } from '#app/lib/status';
 import {
     ada,
@@ -189,6 +190,64 @@ it('hides the menu from members without moderation permissions', async () => {
     await joinCall(everyoneInCall);
     await screen.findByRole('region', { name: s.bar.region });
     expect(screen.queryAllByRole('button', { name: sm.actionsFor('Bob') })).toHaveLength(0);
+});
+
+it('lets anyone in the call set how loud someone plays for them', async () => {
+    vi.stubGlobal(
+        'MediaStream',
+        class {
+            constructor(readonly tracks: unknown[]) {}
+        },
+    );
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    setup({ myRoles: [] });
+    await joinCall(everyoneInCall);
+    act(() =>
+        patchVoice({
+            remotes: {
+                bob: {
+                    mic: {
+                        consumerId: 'k1',
+                        producerId: 'p1',
+                        track: {} as MediaStreamTrack,
+                        paused: false,
+                    },
+                },
+            },
+        }),
+    );
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByRole('button', { name: sm.actionsFor('Bob') }))[0]!);
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).queryAllByRole('menuitem')).toHaveLength(0);
+    const slider = within(menu).getByRole('slider', { name: sm.volumeFor('Bob') });
+    fireEvent.change(slider, { target: { value: '40' } });
+    expect(prefs.get().volumes).toEqual({ bob: 0.4 });
+    expect(document.querySelector('audio')!.volume).toBe(0.4);
+    await user.keyboard('{Escape}');
+
+    act(() =>
+        patchVoice((v) => ({
+            remotes: {
+                bob: {
+                    ...v.remotes.bob,
+                    screen: {
+                        consumerId: 'k2',
+                        producerId: 'p2',
+                        track: {} as MediaStreamTrack,
+                        paused: false,
+                    },
+                },
+            },
+        })),
+    );
+    await user.click(screen.getAllByRole('button', { name: sm.actionsFor('Bob') })[0]!);
+    const shared = await screen.findByRole('menu');
+    expect(within(shared).getByRole('slider', { name: sm.screenVolumeFor('Bob') })).toBeDisabled();
+    expect(within(shared).getByText(sm.screenSilent)).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: sm.actionsFor('Olive') })).toHaveLength(0);
+    act(() => updatePrefs({ volumes: {} }));
+    vi.unstubAllGlobals();
 });
 
 it('marks you as server muted and locks your own mute button', async () => {

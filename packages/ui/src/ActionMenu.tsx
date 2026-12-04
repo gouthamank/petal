@@ -82,11 +82,14 @@ export function ActionMenu({
     title,
     groups,
     align = 'end',
+    children,
 }: {
     trigger: ReactElement;
     title: ReactNode;
     groups: Action[][];
     align?: 'start' | 'center' | 'end';
+    // Shown above the actions, like a volume slider.
+    children?: ReactNode;
 }) {
     const sheet = useSheet();
     const [open, setOpen] = useState(false);
@@ -98,16 +101,19 @@ export function ActionMenu({
                 title={title}
                 groups={groups}
                 trigger={trigger}
-            />
+            >
+                {children}
+            </ActionSheet>
         );
     }
     return (
         <Menu>
             <MenuTrigger asChild>{trigger}</MenuTrigger>
             <MenuContent align={align}>
+                {children}
                 {nonEmpty(groups).map((group, i) => (
                     <Fragment key={group[0]!.key}>
-                        {i > 0 && <MenuSeparator />}
+                        {(i > 0 || !!children) && <MenuSeparator />}
                         {group.map((a) => (
                             <MenuItem key={a.key} icon={a.icon} tone={a.tone} onSelect={a.onSelect}>
                                 {a.label}

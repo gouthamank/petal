@@ -10,6 +10,7 @@ import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
 import { emitAck } from '#app/lib/socket';
+import { useHasVolume, VolumeControls } from './VolumeControls';
 
 const s = strings.voice.moderation;
 
@@ -96,11 +97,17 @@ export function ModerationMenu({
     className?: string;
 }) {
     const groups = useModerationActions(serverId, channelId, participant);
-    if (!groups.length) return null;
+    const volume = useHasVolume(participant.userId, channelId);
+    if (!groups.length && !volume) return null;
     return (
         <ActionMenu
             title={<Content>{name}</Content>}
             groups={groups}
+            children={
+                volume ? (
+                    <VolumeControls userId={participant.userId} channelId={channelId} name={name} />
+                ) : undefined
+            }
             trigger={
                 <IconButton label={s.actionsFor(name)} className={className}>
                     ⋯

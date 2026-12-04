@@ -38,6 +38,7 @@ import {
 import { strings } from '@petal/strings';
 import { joinVoice } from '#app/voice/controller';
 import { participants, voice } from '#app/voice/store';
+import { VolumeControls } from '#app/features/voice/VolumeControls';
 import { useRealtime } from '#app/lib/realtime';
 import { ModerationMenu, useModerationActions } from '#app/features/voice/ModerationMenu';
 import { useSpeaking } from '#app/features/voice/useSpeaking';
@@ -571,7 +572,9 @@ function VoiceParticipant({
                     onOpenChange={setSheet}
                     title={<Content>{person.name}</Content>}
                     groups={groups}
-                />
+                >
+                    <VolumeControls userId={p.userId} channelId={channelId} name={person.name} />
+                </ActionSheet>
             )}
             {person && (
                 <Sheet

@@ -413,7 +413,10 @@ function FullscreenView({ tiles }: { tiles: Tile[] }) {
             role="dialog"
             aria-label={s.fullscreenLabel}
             onMouseMove={wake}
-            className={cn('fixed inset-0 z-50 flex flex-col bg-bg', !controls && 'cursor-none')}
+            className={cn(
+                'fixed inset-0 z-50 flex flex-col bg-bg pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]',
+                !controls && 'cursor-none',
+            )}
         >
             <div className="flex min-h-0 flex-1 p-[1ch]">
                 {featured && <VideoTile key={featured.id} {...featured.props} fill />}

@@ -164,7 +164,9 @@ export function IncomingCalls() {
         <div
             className={cn(
                 'pointer-events-none fixed z-40 flex flex-col gap-4',
-                phone ? 'inset-x-2 top-2 gap-2' : 'top-10 right-4',
+                phone
+                    ? 'inset-x-2 top-[max(0.5rem,env(safe-area-inset-top))] gap-2'
+                    : 'top-10 right-4',
             )}
         >
             {calls.map((c) =>

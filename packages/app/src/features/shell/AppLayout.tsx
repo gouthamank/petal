@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { Outlet } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
-import { TooltipProvider } from '@petal/ui';
+import { cn, TooltipProvider } from '@petal/ui';
 import { closeOverlay, overlay } from '#app/lib/overlays';
 import { RealtimeProvider } from '#app/lib/realtime';
 import { IncomingCalls } from '#app/features/dms/IncomingCalls';
@@ -12,6 +12,7 @@ import { NavPane } from '#app/features/nav/NavPane';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { CallBar } from '#app/features/voice/CallBar';
 import { RemoteAudio } from '#app/features/voice/RemoteAudio';
+import { voice } from '#app/voice/store';
 import { CreateServerDialog } from '#app/features/servers/dialogs/CreateServerDialog';
 import { CommandPalette } from './CommandPalette';
 import { KeysHelp } from './KeysHelp';
@@ -90,10 +91,20 @@ function ServerDialogs() {
 export function AppLayout() {
     const me = useMe();
     const phone = useMediaQuery(PHONE);
+    // The call bar pads itself for the home indicator, so the spacer only stands in without it.
+    const status = voice.use().status;
+    const calling = status !== 'idle' && status !== 'error';
     return (
         <RealtimeProvider meId={me.id}>
             <TooltipProvider>
-                <div className="flex h-dvh flex-col overflow-hidden">
+                {/* Phones draw under the browser's bars and notch, so edges keep clear of them. */}
+                <div
+                    className={cn(
+                        'flex h-dvh flex-col overflow-hidden',
+                        phone &&
+                            'pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]',
+                    )}
+                >
                     <SkipLink />
                     <TitleBar />
                     {phone && <PhoneBanner />}
@@ -107,6 +118,9 @@ export function AppLayout() {
                         <CallBar />
                     </div>
                     {!phone && <StatusLine />}
+                    {phone && !calling && (
+                        <div aria-hidden className="h-[env(safe-area-inset-bottom)] shrink-0" />
+                    )}
                 </div>
                 <RemoteAudio />
                 <Shortcuts />

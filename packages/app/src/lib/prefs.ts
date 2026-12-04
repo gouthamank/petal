@@ -140,6 +140,10 @@ export function applyPrefs(p: Prefs = prefs.get()) {
     }
     root.dataset.density = p.density;
     root.dataset.font = p.font;
+    // Browsers tint their own bars from this, so they match the theme rather than the system scheme.
+    document
+        .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+        .forEach((meta) => (meta.content = colors.bg));
     if (activeScheme.get() !== scheme) activeScheme.set(scheme);
 }
 

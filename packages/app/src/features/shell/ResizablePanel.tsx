@@ -107,7 +107,7 @@ export function ResizablePanel({
             <Tag
                 aria-label={label}
                 className={cn(
-                    'fixed inset-0 z-30 flex animate-view-in flex-col bg-bg',
+                    'fixed inset-0 z-30 flex animate-view-in flex-col bg-bg pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]',
                     className,
                     'border-0',
                 )}

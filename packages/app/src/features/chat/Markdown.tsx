@@ -112,7 +112,10 @@ export function Markdown({
           )
         : children;
     return (
-        <div data-markdown className="petal-content min-w-0 break-words [&>*+*]:mt-1">
+        <div
+            data-markdown
+            className="petal-content min-w-0 break-words [&>*+*]:mt-1 [&>p+p]:mt-[1lh]"
+        >
             <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkBreaks]}
                 allowedElements={allowed}

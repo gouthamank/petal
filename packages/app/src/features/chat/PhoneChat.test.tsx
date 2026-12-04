@@ -9,6 +9,7 @@ import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
 import { sidePanel } from '#app/lib/panels';
 import { ada, fakeApi, fakeAuth, platform, serverDetail, sockets } from '#app/test/fakes';
+import { hasText } from '#app/test/text';
 
 vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
@@ -200,6 +201,54 @@ describe('on a phone', () => {
         expect(
             await screen.findByRole('complementary', { name: strings.servers.members.title }),
         ).toBeInTheDocument();
+    });
+
+    it('opens a thread as a page with the root on top and a way back', async () => {
+        const user = userEvent.setup();
+        const root = message('olive', 'Olive Hart', 'thread root');
+        const { router } = setup([root], `/servers/s1/c1?thread=${root.id}`, {
+            [`GET /api/messages/${root.id}/thread?limit=50`]: {
+                root,
+                messages: [],
+                hasMore: false,
+            },
+        });
+        const thread = await screen.findByRole('complementary', { name: s.thread.label });
+        expect(within(thread).getByText(hasText('#general'))).toBeInTheDocument();
+        expect(within(thread).getByText(s.list.noReplies)).toBeInTheDocument();
+        await user.click(
+            within(thread).getByRole('button', {
+                name: strings.shell.panel.close(s.thread.label),
+            }),
+        );
+        await waitFor(() => expect(router.state.location.search).toEqual({}));
+    });
+
+    it('opens a member sheet with their card and what you may do', async () => {
+        const user = userEvent.setup();
+        setup([]);
+        await screen.findByRole('log');
+        await user.click(
+            screen.getByRole('button', { name: strings.nav.channel.actionsFor('general') }),
+        );
+        await user.click(
+            within(await screen.findByRole('dialog', { name: /general/ })).getByRole('menuitem', {
+                name: /Members/,
+            }),
+        );
+        const list = await screen.findByRole('complementary', {
+            name: strings.servers.members.title,
+        });
+        expect(within(list).getByText(hasText('Garden · 2'))).toBeInTheDocument();
+        await user.click(within(list).getByRole('button', { name: /Olive Hart/ }));
+        const sheet = await screen.findByRole('dialog', { name: /Olive Hart/ });
+        expect(within(sheet).getByText('@olivehart')).toBeInTheDocument();
+        expect(
+            within(sheet).getByRole('menuitem', { name: strings.servers.members.sendMessage }),
+        ).toBeInTheDocument();
+        expect(
+            within(sheet).queryByRole('menuitem', { name: strings.servers.members.kick }),
+        ).toBeNull();
     });
 });
 

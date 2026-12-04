@@ -3,17 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import type { Member } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import {
-    Avatar,
-    cn,
-    IconButton,
-    Menu,
-    MenuContent,
-    MenuItem,
-    MenuSeparator,
-    MenuTrigger,
-    nameColor,
-} from '@petal/ui';
+import { ActionMenu, ActionSheet, Avatar, cn, IconButton, nameColor, type Action } from '@petal/ui';
 import { presence, presenceOf } from '#app/lib/presence';
 import { errorMessage } from '#app/lib/errors';
 import { memberRoles, rolesHighestFirst } from '#app/lib/permissions';
@@ -30,6 +20,9 @@ import { InviteDialog } from './dialogs/InviteDialog';
 import { MemberRolesDialog } from './dialogs/MemberRolesDialog';
 import { usePermissions } from './useServer';
 import { PeopleProvider, UserName } from '#app/features/profile/UserName';
+import { PHONE, useMediaQuery } from '#app/lib/media';
+import { Content } from '#app/lib/rich';
+import { participants } from '#app/voice/store';
 
 const s = strings.servers.members;
 
@@ -45,6 +38,9 @@ export function MemberList() {
     const { data: members = [] } = useQuery(membersQuery(api, server.id));
     const [assigning, setAssigning] = useState<Member | null>(null);
     const [inviting, setInviting] = useState(false);
+    const [viewing, setViewing] = useState<Member | null>(null);
+    const phone = useMediaQuery(PHONE);
+    const calls = participants.use();
 
     const act = async (fn: () => Promise<unknown>) => {
         try {
@@ -72,61 +68,66 @@ export function MemberList() {
     ];
     const colorOf = (m: Member) => memberRoles(detail, m).find((r) => r.color)?.color ?? undefined;
 
-    const actions = (member: Member) => {
+    const actionsFor = (member: Member): Action[][] => {
         const self = member.userId === me.id;
         const outranks = perms.outranks(member);
-        const items = [];
+        const manage: Action[] = [];
         if (perms.can('manageRoles') && (self || outranks)) {
-            items.push(
-                <MenuItem key="roles" icon="◆" onSelect={() => setAssigning(member)}>
-                    {s.roles}
-                </MenuItem>,
-            );
+            manage.push({
+                key: 'roles',
+                icon: '◆',
+                label: s.roles,
+                onSelect: () => setAssigning(member),
+            });
         }
         if (!self && perms.can('kickMembers') && outranks) {
-            items.push(
-                <MenuItem
-                    key="kick"
-                    tone="danger"
-                    icon="✗"
-                    onSelect={() =>
-                        void act(() =>
-                            api.delete(`/api/servers/${server.id}/members/${member.userId}`),
-                        )
-                    }
-                >
-                    {s.kick}
-                </MenuItem>,
-            );
+            manage.push({
+                key: 'kick',
+                icon: '✗',
+                tone: 'danger',
+                label: s.kick,
+                onSelect: () =>
+                    void act(() =>
+                        api.delete(`/api/servers/${server.id}/members/${member.userId}`),
+                    ),
+            });
         }
-        if (self && !items.length) return null;
-        const message = !self && (
-            <MenuItem
-                key="message"
-                icon="✉"
-                onSelect={() => void openDm(services, router, [member.userId])}
-            >
-                {s.sendMessage}
-            </MenuItem>
-        );
+        const message: Action[] = self
+            ? []
+            : [
+                  {
+                      key: 'message',
+                      icon: '✉',
+                      label: s.sendMessage,
+                      onSelect: () => void openDm(services, router, [member.userId]),
+                  },
+              ];
+        return [message, manage].filter((g) => g.length > 0);
+    };
+
+    const menu = (member: Member) => {
+        const groups = actionsFor(member);
+        if (!groups.length) return null;
         return (
-            <Menu>
-                <MenuTrigger asChild>
+            <ActionMenu
+                title={<Content>{member.name}</Content>}
+                groups={groups}
+                trigger={
                     <IconButton
                         label={s.actionsFor(member.name)}
                         className="petal-reveal opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
                     >
                         ⋯
                     </IconButton>
-                </MenuTrigger>
-                <MenuContent align="end">
-                    {message}
-                    {message && items.length > 0 && <MenuSeparator />}
-                    {items}
-                </MenuContent>
-            </Menu>
+                }
+            />
         );
     };
+
+    const inCall = (userId: string) =>
+        detail.channels.find(
+            (c) => c.type === 'voice' && calls[c.id]?.some((p) => p.userId === userId),
+        );
 
     return (
         <PeopleProvider people={members}>
@@ -138,6 +139,11 @@ export function MemberList() {
                 min={180}
                 max={420}
                 onClose={toggleSidePanel}
+                subtitle={
+                    <>
+                        <Content>{server.name}</Content> · {members.length}
+                    </>
+                }
                 className="petal-sidebar border-l border-line"
                 bodyClassName="petal-sidebar-body overflow-y-auto py-2"
             >
@@ -145,7 +151,11 @@ export function MemberList() {
                     <button
                         type="button"
                         onClick={() => setInviting(true)}
-                        className={cn(rowClass, 'mb-2 w-full')}
+                        className={cn(
+                            phone
+                                ? 'mx-[2ch] mt-1 mb-3 flex min-h-[48px] w-[calc(100%-4ch)] items-center gap-[1ch] rounded-box border border-dashed border-line px-[1.5ch] text-accent outline-none focus-visible:border-accent'
+                                : cn(rowClass, 'mb-2 w-full'),
+                        )}
                     >
                         <span aria-hidden className="w-[1ch] text-accent">
                             +
@@ -158,7 +168,12 @@ export function MemberList() {
                     if (!list.length) return null;
                     return (
                         <section key={group.key} className="mb-3">
-                            <h2 className="petal-section-head px-[1ch] text-dim">
+                            <h2
+                                className={cn(
+                                    'petal-section-head text-dim',
+                                    phone ? 'mb-1 px-[2ch]' : 'px-[1ch]',
+                                )}
+                            >
                                 <span className="tui-only">── </span>
                                 {group.title} {list.length}
                             </h2>
@@ -166,6 +181,55 @@ export function MemberList() {
                                 const isMe = member.userId === me.id;
                                 const away = presenceOf(online, member.userId);
                                 const color = colorOf(member);
+                                if (phone) {
+                                    return (
+                                        <button
+                                            key={member.userId}
+                                            type="button"
+                                            onClick={() => setViewing(member)}
+                                            className={cn(
+                                                'flex min-h-[52px] w-full animate-slide-in items-center gap-[1.5ch] px-[2ch] py-1 text-left outline-none active:bg-select focus-visible:bg-select',
+                                                away.status === 'offline' && 'opacity-55',
+                                            )}
+                                        >
+                                            <span className="relative shrink-0">
+                                                <Avatar
+                                                    name={member.name}
+                                                    src={api.assetUrl(member.image)}
+                                                    size={32}
+                                                />
+                                                <PresenceGlyph
+                                                    userId={member.userId}
+                                                    className="absolute -right-1 -bottom-1 rounded-full bg-bg text-[0.75em] leading-none"
+                                                />
+                                            </span>
+                                            <span className="min-w-0 flex-1 leading-tight">
+                                                <span
+                                                    className={cn(
+                                                        'petal-content block truncate',
+                                                        !color && nameColor(member.userId, isMe),
+                                                    )}
+                                                    style={color ? { color } : undefined}
+                                                >
+                                                    {member.name}
+                                                </span>
+                                                <span className="petal-content block truncate text-[0.9em] text-dim">
+                                                    {away.text ?? `@${member.username}`}
+                                                </span>
+                                            </span>
+                                            {member.userId === server.ownerId && (
+                                                <span
+                                                    role="img"
+                                                    aria-label={s.owner}
+                                                    className="text-warn"
+                                                >
+                                                    ♔
+                                                </span>
+                                            )}
+                                            {isMe && <span className="text-dim">{s.you}</span>}
+                                        </button>
+                                    );
+                                }
                                 return (
                                     <div
                                         key={member.userId}
@@ -205,13 +269,32 @@ export function MemberList() {
                                             </span>
                                         )}
                                         {isMe && <span className="text-dim">{s.you}</span>}
-                                        {actions(member)}
+                                        {menu(member)}
                                     </div>
                                 );
                             })}
                         </section>
                     );
                 })}
+                {viewing && (
+                    <ActionSheet
+                        open
+                        onOpenChange={(open) => !open && setViewing(null)}
+                        title={
+                            <MemberCard
+                                member={viewing}
+                                isMe={viewing.userId === me.id}
+                                color={colorOf(viewing)}
+                                inCall={inCall(viewing.userId)?.name}
+                            />
+                        }
+                        groups={actionsFor(viewing)}
+                    >
+                        <RoleChips
+                            roles={memberRoles(detail, viewing).filter((r) => !r.everyone)}
+                        />
+                    </ActionSheet>
+                )}
                 {assigning && (
                     <MemberRolesDialog
                         open
@@ -222,5 +305,84 @@ export function MemberList() {
                 <InviteDialog open={inviting} onOpenChange={setInviting} serverId={server.id} />
             </ResizablePanel>
         </PeopleProvider>
+    );
+}
+
+function MemberCard({
+    member,
+    isMe,
+    color,
+    inCall,
+}: {
+    member: Member;
+    isMe: boolean;
+    color: string | undefined;
+    inCall: string | undefined;
+}) {
+    const { api } = useServices();
+    const { status, text } = presenceOf(presence.use(), member.userId);
+    return (
+        <span className="flex items-center gap-[1.5ch] font-normal text-fg">
+            <Avatar
+                name={member.name}
+                src={api.assetUrl(member.image)}
+                size={52}
+                className={cn('text-xl font-bold', !member.image && nameColor(member.userId, isMe))}
+            />
+            <span className="min-w-0 leading-snug">
+                <b
+                    className={cn(
+                        'petal-content block truncate',
+                        !color && nameColor(member.userId, isMe),
+                    )}
+                    style={color ? { color } : undefined}
+                >
+                    {member.name}
+                </b>
+                <span className="petal-content block truncate text-[0.9em] text-dim">
+                    @{member.username}
+                </span>
+                <span className="block truncate text-[0.9em]">
+                    <PresenceGlyph userId={member.userId} /> {strings.dms.status[status]}
+                    {text && (
+                        <>
+                            {' · '}
+                            <Content>{text}</Content>
+                        </>
+                    )}
+                    {inCall && (
+                        <span className="text-ok">
+                            {' · ♪ '}
+                            <Content>{inCall}</Content>
+                        </span>
+                    )}
+                </span>
+            </span>
+        </span>
+    );
+}
+
+function RoleChips({
+    roles,
+}: {
+    roles: Array<{ id: string; name: string; color: string | null }>;
+}) {
+    if (!roles.length) return null;
+    return (
+        <div className="flex flex-wrap gap-[1ch] border-b border-line px-[2ch] pb-3">
+            {roles.map((r) => (
+                <span
+                    key={r.id}
+                    className="inline-flex items-center gap-[0.75ch] rounded-full border border-line px-[1ch] text-[0.9em]"
+                >
+                    <span
+                        aria-hidden
+                        className="size-2 rounded-full bg-dim"
+                        style={r.color ? { background: r.color } : undefined}
+                    />
+                    <span className="petal-content">{r.name}</span>
+                </span>
+            ))}
+        </div>
     );
 }

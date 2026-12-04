@@ -202,7 +202,8 @@ export function MessageList({
                 onKeyDown={(e) => moveFocus(e)}
                 className="flex min-h-0 flex-1 flex-col overflow-y-auto py-2"
             >
-                <div className="flex-1" />
+                {/* Messages settle at the bottom like a chat; a phone thread reads down from its root. */}
+                {!(inThread && phone) && <div className="flex-1" />}
                 {data?.hasMore ? (
                     <div className="py-1 text-center text-dim">
                         {loadingOlder ? (
@@ -219,6 +220,21 @@ export function MessageList({
                             </button>
                         )}
                     </div>
+                ) : data?.root && phone ? (
+                    <>
+                        <div className="mx-[2ch] mt-1 rounded-box border border-line pb-1.5">
+                            <MessageRun
+                                messages={[data.root]}
+                                layout={layout === 'inline' ? 'tree' : layout}
+                                {...lineProps}
+                            />
+                        </div>
+                        <p className="my-2 flex items-center gap-[1ch] px-[2ch] text-dim">
+                            <span className="h-px flex-1 bg-line" />
+                            {data.messages.length ? s.replies : s.noReplies}
+                            <span className="h-px flex-1 bg-line" />
+                        </p>
+                    </>
                 ) : data?.root ? (
                     <div className="border-b border-line pb-2">
                         {layout === 'inline' ? (

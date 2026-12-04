@@ -28,6 +28,9 @@ export interface ResizablePanelProps {
     bodyClassName?: string;
     // Phones show the panel full screen, so it needs its own way out when it has no header.
     onClose?(): void;
+    // Phones: the header's title (defaults to the label) and a line of context under it.
+    title?: ReactNode;
+    subtitle?: ReactNode;
     children: ReactNode;
 }
 
@@ -42,6 +45,8 @@ export function ResizablePanel({
     className,
     bodyClassName,
     onClose,
+    title,
+    subtitle,
     children,
 }: ResizablePanelProps) {
     const phone = useMediaQuery(PHONE);
@@ -108,16 +113,23 @@ export function ResizablePanel({
                 )}
             >
                 {onClose && (
-                    <div className="flex shrink-0 items-center justify-between border-b border-line px-[2ch] py-3">
-                        <span className="font-bold">{label}</span>
+                    <div className="flex min-h-[52px] shrink-0 items-center gap-[1ch] border-b border-line px-[2ch]">
                         <button
                             type="button"
                             onClick={onClose}
                             aria-label={strings.shell.panel.close(label)}
-                            className="text-dim outline-none hover:text-fg focus-visible:text-accent"
+                            className="-ml-[1.5ch] grid h-[44px] w-[44px] shrink-0 place-items-center text-lg text-accent outline-none focus-visible:bg-select"
                         >
-                            ✕
+                            <span aria-hidden>‹</span>
                         </button>
+                        <span className="min-w-0 flex-1 leading-tight">
+                            <span className="block truncate font-bold">{title ?? label}</span>
+                            {subtitle && (
+                                <span className="block truncate text-[0.85em] text-dim">
+                                    {subtitle}
+                                </span>
+                            )}
+                        </span>
                     </div>
                 )}
                 <div className={cn('min-h-0 flex-1', bodyClassName)}>{children}</div>

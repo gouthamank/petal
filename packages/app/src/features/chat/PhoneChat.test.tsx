@@ -7,6 +7,7 @@ import { strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
+import { closeOverlay } from '#app/lib/overlays';
 import { sidePanel } from '#app/lib/panels';
 import { ada, fakeApi, fakeAuth, platform, serverDetail, sockets } from '#app/test/fakes';
 import { hasText } from '#app/test/text';
@@ -80,7 +81,10 @@ describe('on a phone', () => {
             removeEventListener: vi.fn(),
         })),
     );
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        closeOverlay();
+    });
 
     it('opens a sheet on long-press instead of a hover toolbar', async () => {
         const user = userEvent.setup();
@@ -148,6 +152,33 @@ describe('on a phone', () => {
 
         fireEvent.pointerDown(box());
         await waitFor(() => expect(line).toHaveClass('select-none'));
+    });
+
+    it('shows a format bar for a selection and keeps it selected after bold', async () => {
+        const user = userEvent.setup();
+        setup([]);
+        await screen.findByRole('log');
+        const input = box() as HTMLTextAreaElement;
+        await user.type(input, 'make this bold');
+        input.setSelectionRange(5, 9);
+        fireEvent.select(input);
+        const bar = await screen.findByRole('toolbar', { name: s.composer.formatBar });
+        await user.click(within(bar).getByRole('button', { name: s.formatting.rows.bold.label }));
+        expect(input).toHaveValue('make **this** bold');
+        expect([input.selectionStart, input.selectionEnd]).toEqual([7, 11]);
+    });
+
+    it('offers attach and formatting help behind the + button', async () => {
+        const user = userEvent.setup();
+        setup([]);
+        await screen.findByRole('log');
+        await user.click(screen.getByRole('button', { name: s.composer.add }));
+        const sheet = await screen.findByRole('dialog', { name: s.composer.add });
+        expect(
+            within(sheet).getByRole('menuitem', { name: s.composer.attach }),
+        ).toBeInTheDocument();
+        await user.click(within(sheet).getByRole('menuitem', { name: s.composer.formattingHelp }));
+        expect(await screen.findByRole('dialog', { name: s.formatting.title })).toBeInTheDocument();
     });
 
     it('edits and deletes your own message from its sheet, deleting after a confirm', async () => {

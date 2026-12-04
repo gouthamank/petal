@@ -105,13 +105,7 @@ export function ChatView({
                     lastReadId={lastReadId ?? null}
                 />
             </PeopleProvider>
-            {state === 'offline' ? (
-                <div className="h-[1.55em] animate-fade-in px-[2ch] text-warn" role="status">
-                    {strings.shell.offline.composer}
-                </div>
-            ) : (
-                <TypingLine channelId={channelId} />
-            )}
+            <TypingLine channelId={channelId} />
             <ImageViewer scope={chat.scope} displayName={chat.displayName} />
             <Composer
                 {...chat.composerProps(data)}

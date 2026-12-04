@@ -10,12 +10,14 @@ import { updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
 import {
     ada,
+    apiCalls,
     fakeApi,
     fakeAuth,
     platform,
     readyFromRoutes,
     sockets,
     serverDetail,
+    type Routes,
 } from '#app/test/fakes';
 import { hasText } from '#app/test/text';
 
@@ -76,7 +78,7 @@ const message = (
     ...extra,
 });
 
-function setup(history: Message[], reads: ChannelRead[] = []) {
+function setup(history: Message[], reads: ChannelRead[] = [], extra: Routes = {}) {
     const server = { id: 's1', name: 'Garden', icon: null, ownerId: 'olive' };
     const api = fakeApi({
         'GET /api/me': ada,
@@ -85,6 +87,7 @@ function setup(history: Message[], reads: ChannelRead[] = []) {
         'GET /api/servers/s1/members': [member('u1', 'Ada'), member('olive', 'Olive Hart')],
         'GET /api/servers/s1/reads': reads,
         'GET /api/channels/c1/messages?limit=50': { messages: history, hasMore: false },
+        ...extra,
     });
     const services = createServices(platform, { api, auth: fakeAuth() });
     const router = createAppRouter(
@@ -94,6 +97,14 @@ function setup(history: Message[], reads: ChannelRead[] = []) {
     render(<Root services={services} router={router} />);
     return { router, socket: () => sockets.at(-1)! };
 }
+
+const image = (id: string, name: string) => ({
+    id,
+    name,
+    size: 2048,
+    mime: 'image/png',
+    url: `/api/files/${name}`,
+});
 
 const log = () => screen.getByRole('log', { name: s.list.label('general') });
 
@@ -179,6 +190,30 @@ it('queues a message typed offline and sends it once on reconnect', async () => 
     expect(sent.nonce).toMatch(/^[0-9a-f]{32}$/);
 });
 
+it('holds an upload added offline and starts it once the connection is back', async () => {
+    const { socket } = setup([], [], {
+        'POST /api/channels/c1/attachments': image('a9', 'later.png'),
+    });
+    await screen.findByRole('log');
+    act(() => {
+        socket().connected = false;
+        socket().fire('disconnect');
+    });
+    await userEvent.upload(
+        document.querySelector<HTMLInputElement>('input[type=file]')!,
+        new File(['x'], 'later.png', { type: 'image/png' }),
+    );
+    expect(await screen.findByText(s.composer.waiting)).toBeInTheDocument();
+    expect(apiCalls).not.toContain('POST /api/channels/c1/attachments');
+    act(() => {
+        socket().connected = true;
+        socket().fire('connect');
+        socket().fire('ready', readyFromRoutes());
+    });
+    await waitFor(() => expect(apiCalls).toContain('POST /api/channels/c1/attachments'));
+    await waitFor(() => expect(screen.queryByText(s.composer.waiting)).toBeNull());
+});
+
 it('drops a failed copy once the server copy with its nonce arrives', async () => {
     const { socket } = setup([]);
     await screen.findByRole('log');
@@ -262,7 +297,8 @@ it('formats the selection with shortcuts and opens the formatting guide', async 
     await user.keyboard('{Control>}b{/Control}');
     expect(box).toHaveValue('make this loud');
 
-    await user.click(screen.getByRole('button', { name: s.formatting.open }));
+    await user.click(screen.getByRole('button', { name: /help/ }));
+    await user.click(await screen.findByRole('button', { name: s.formatting.keysMore }));
     const guide = await screen.findByRole('dialog', { name: s.formatting.title });
     expect(within(guide).getByText(strings.common.keys.bold)).toBeInTheDocument();
     await user.keyboard('{Escape}');
@@ -405,14 +441,6 @@ describe('mentions', () => {
 });
 
 describe('image viewer', () => {
-    const image = (id: string, name: string) => ({
-        id,
-        name,
-        size: 2048,
-        mime: 'image/png',
-        url: `/api/files/${name}`,
-    });
-
     it('opens from a preview, steps through images and closes', async () => {
         setup([
             message('olive', 'Olive Hart', 'first', '2026-11-28T09:00:00Z', {

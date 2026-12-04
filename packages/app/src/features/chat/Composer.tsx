@@ -5,10 +5,12 @@ import {
     useState,
     type ClipboardEvent,
     type KeyboardEvent,
+    type ReactNode,
 } from 'react';
 import type { Attachment, Member } from '@petal/protocol';
 import { strings } from '@petal/strings';
-import { Avatar, cn, Icon, IconButton, Spinner } from '@petal/ui';
+import { ActionSheet, Avatar, cn, Icon, IconButton, Spinner } from '@petal/ui';
+import { ApiError } from '#app/lib/api';
 import { errorMessage } from '#app/lib/errors';
 import type { ChatMessage } from '#app/lib/messages';
 import { decodeMentions, encodeMentions, mentionQuery } from '#app/lib/mentions';
@@ -24,6 +26,7 @@ import { openOverlay } from '#app/lib/overlays';
 import { apply, format, formatForKey, type Format } from './formatting';
 import { readDraft, saveDraft } from '#app/lib/drafts';
 import { NO_KEYS, PHONE, useMediaQuery } from '#app/lib/media';
+import { useRealtime } from '#app/lib/realtime';
 
 const TYPING_INTERVAL_MS = 3000;
 const s = strings.chat.composer;
@@ -35,7 +38,18 @@ interface Upload {
     file: File;
     attachment?: Attachment;
     error?: string;
+    // Added while offline; starts once the connection is back.
+    waiting?: boolean;
 }
+
+const BAR: Array<{ kind: Format; glyph: ReactNode; label: string }> = [
+    { kind: 'bold', glyph: 'B', label: strings.chat.formatting.rows.bold.label },
+    { kind: 'italic', glyph: 'I', label: strings.chat.formatting.rows.italic.label },
+    { kind: 'strike', glyph: 'S', label: strings.chat.formatting.rows.strike.label },
+    { kind: 'code', glyph: '`', label: strings.chat.formatting.rows.code.label },
+    { kind: 'link', glyph: <Icon name="link" />, label: strings.chat.formatting.rows.link.label },
+    { kind: 'quote', glyph: '>', label: strings.chat.formatting.rows.quote.label },
+];
 
 export interface ComposerProps {
     target: ChatTarget;
@@ -69,12 +83,15 @@ export function Composer({
     registerFileDrop,
 }: ComposerProps) {
     const services = useServices();
+    const offline = useRealtime().state === 'offline';
     const touch = useMediaQuery(NO_KEYS);
     const phone = useMediaQuery(PHONE);
     const [value, setValue] = useState(() => readDraft(target.channelId, threadId));
     const [sel, setSel] = useState(0);
     const [uploads, setUploads] = useState<Upload[]>([]);
     const [caret, setCaret] = useState(0);
+    const [selecting, setSelecting] = useState(false);
+    const [adding, setAdding] = useState(false);
     const [mentionSel, setMentionSel] = useState(0);
     const [mentionDismissed, setMentionDismissed] = useState(false);
     const input = useRef<HTMLTextAreaElement>(null);
@@ -86,6 +103,7 @@ export function Composer({
     const matches = matchCommands(value, target);
     const current = Math.min(sel, Math.max(0, matches.length - 1));
     const uploading = uploads.some((u) => !u.attachment && !u.error);
+    const waiting = uploads.some((u) => u.waiting);
     const label = (id: string) => displayName(id, strings.chat.unknownUser);
     const labelRef = useRef(label);
     labelRef.current = label;
@@ -152,25 +170,39 @@ export function Composer({
         el.style.height = `${Math.min(el.scrollHeight, window.innerHeight * 0.4)}px`;
     }, [value]);
 
+    const patchUpload = (key: string, patch: Partial<Upload>) =>
+        setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+
+    const startUpload = (key: string, file: File) => {
+        patchUpload(key, { waiting: false, error: undefined });
+        const form = new FormData();
+        form.append('file', file);
+        services.api
+            .post<Attachment>(`/api/channels/${target.channelId}/attachments`, form)
+            .then((attachment) => patchUpload(key, { attachment }))
+            .catch((err: unknown) =>
+                // A dropped network surfaces as the browser's own wording, which differs per browser.
+                patchUpload(key, {
+                    error: err instanceof ApiError ? errorMessage(err) : s.uploadFailed,
+                }),
+            );
+    };
+
     const addFiles = (files: File[]) => {
         if (!canAttach) return flash(access.cannotAttach, 'error');
         for (const file of files) {
             const key = `${file.name}-${file.size}-${Math.random()}`;
-            setUploads((u) => [...u, { key, file }]);
-            const form = new FormData();
-            form.append('file', file);
-            services.api
-                .post<Attachment>(`/api/channels/${target.channelId}/attachments`, form)
-                .then((attachment) =>
-                    setUploads((u) => u.map((x) => (x.key === key ? { ...x, attachment } : x))),
-                )
-                .catch((err: unknown) =>
-                    setUploads((u) =>
-                        u.map((x) => (x.key === key ? { ...x, error: errorMessage(err) } : x)),
-                    ),
-                );
+            setUploads((u) => [...u, { key, file, waiting: offline }]);
+            if (!offline) startUpload(key, file);
         }
     };
+
+    useEffect(() => {
+        if (offline) return;
+        for (const u of uploads) if (u.waiting) startUpload(u.key, u.file);
+        // Only the connection coming back should start held uploads.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [offline]);
 
     useEffect(() => {
         registerFileDrop(addFiles);
@@ -326,7 +358,7 @@ export function Composer({
     };
 
     return (
-        <div className="relative px-[2ch] pb-2">
+        <div className="group/composer relative px-[2ch] pb-2">
             {matches.length > 0 && (
                 <ul
                     role="listbox"
@@ -485,11 +517,25 @@ export function Composer({
                                 <span className="text-accent">▣</span>
                             ) : u.error ? (
                                 <Icon name="cross" />
+                            ) : u.waiting ? (
+                                <span aria-hidden>…</span>
                             ) : (
                                 <Spinner />
                             )}
                             <span className="petal-content truncate">{u.file.name}</span>
-                            <span>{u.error ?? fileSize(u.file.size)}</span>
+                            <span className="shrink-0">
+                                {u.error ?? (u.waiting ? s.waiting : fileSize(u.file.size))}
+                            </span>
+                            {u.error && !offline && (
+                                <button
+                                    type="button"
+                                    aria-label={s.retryFile(u.file.name)}
+                                    onClick={() => startUpload(u.key, u.file)}
+                                    className="shrink-0 text-fg underline outline-none hover:text-accent focus-visible:text-accent"
+                                >
+                                    {strings.common.retry}
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 aria-label={s.removeFile(u.file.name)}
@@ -509,15 +555,69 @@ export function Composer({
                     ))}
                 </div>
             )}
+            {phone && selecting && (
+                <div
+                    role="toolbar"
+                    aria-label={s.formatBar}
+                    className="mb-1.5 flex animate-rise gap-1 overflow-x-auto"
+                >
+                    {BAR.map((b) => (
+                        <button
+                            key={b.kind}
+                            type="button"
+                            aria-label={b.label}
+                            // Keeps the selection and the keyboard; a focus change would drop both.
+                            onPointerDown={(e) => e.preventDefault()}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => applyFormat(b.kind)}
+                            className={cn(
+                                'grid h-[40px] min-w-[44px] place-items-center rounded-box border border-line text-fg normal-case outline-none hover:bg-bg-2 active:bg-select',
+                                b.kind === 'bold' && 'font-bold',
+                                b.kind === 'italic' && 'italic',
+                                b.kind === 'strike' && 'line-through',
+                            )}
+                        >
+                            {b.glyph}
+                        </button>
+                    ))}
+                </div>
+            )}
             <div className="flex items-end gap-[1ch]">
-                {phone && canAttach && (
+                {phone && canSend && (
                     <IconButton
-                        label={s.attach}
-                        onClick={() => fileInput.current?.click()}
+                        label={s.add}
+                        onClick={() => setAdding(true)}
                         className="h-[44px] w-[44px] shrink-0 text-lg"
                     >
                         +
                     </IconButton>
+                )}
+                {phone && (
+                    <ActionSheet
+                        open={adding}
+                        onOpenChange={setAdding}
+                        title={s.add}
+                        groups={[
+                            [
+                                ...(canAttach
+                                    ? [
+                                          {
+                                              key: 'attach',
+                                              icon: '▣',
+                                              label: s.attach,
+                                              onSelect: () => fileInput.current?.click(),
+                                          },
+                                      ]
+                                    : []),
+                                {
+                                    key: 'formatting',
+                                    icon: <span className="font-bold normal-case">B</span>,
+                                    label: s.formattingHelp,
+                                    onSelect: () => openOverlay('formatting'),
+                                },
+                            ],
+                        ]}
+                    />
                 )}
                 <div
                     className={cn(
@@ -542,7 +642,12 @@ export function Composer({
                         }
                         disabled={!canSend && !editing}
                         onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
-                        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+                        onSelect={(e) => {
+                            const el = e.currentTarget;
+                            setCaret(el.selectionStart);
+                            setSelecting(el.selectionStart !== el.selectionEnd);
+                        }}
+                        onBlur={() => setSelecting(false)}
                         onKeyDown={onKeyDown}
                         onPaste={onPaste}
                         className="min-h-[1.55em] flex-1 resize-none bg-transparent caret-accent outline-none placeholder:text-dim"
@@ -578,34 +683,37 @@ export function Composer({
                     </button>
                 )}
             </div>
-            {touch ? (
-                uploading && <div className="px-[0.5ch] pt-1 text-dim">{s.uploading}</div>
+            {offline ? (
+                <div role="status" className="truncate px-[0.5ch] pt-1 text-warn">
+                    {strings.shell.offline.composer}
+                </div>
+            ) : touch ? (
+                uploading && (
+                    <div className="px-[0.5ch] pt-1 text-dim">
+                        {waiting ? s.waiting : s.uploading}
+                    </div>
+                )
             ) : (
                 <div className="flex justify-between gap-[2ch] px-[0.5ch] pt-1 whitespace-nowrap text-dim">
-                    <span className="min-w-0 truncate">
+                    {/* Hidden, not removed, so the row keeps its height as focus comes and goes. */}
+                    <span className="invisible min-w-0 truncate group-focus-within/composer:visible">
                         {rich(s.footer, {
                             slash: keyHint('/'),
                             up: keyHint('↑'),
                             newline: keyHint(s.shiftEnter),
                         })}
                     </span>
-                    <span className="shrink-0">
-                        {uploading ? (
-                            s.uploading
-                        ) : (
-                            <>
-                                <button
-                                    type="button"
-                                    onClick={() => openOverlay('formatting')}
-                                    className="outline-none hover:text-fg focus-visible:text-accent"
-                                >
-                                    {strings.chat.formatting.open}
-                                </button>
-                                {' · '}
-                                {rich(s.keys, { help: keyHint('?') })}
-                            </>
-                        )}
-                    </span>
+                    {uploading ? (
+                        <span className="shrink-0">{waiting ? s.waiting : s.uploading}</span>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => openOverlay('keys')}
+                            className="shrink-0 outline-none hover:text-fg focus-visible:text-accent"
+                        >
+                            {rich(s.help, { key: keyHint('?') })}
+                        </button>
+                    )}
                 </div>
             )}
         </div>

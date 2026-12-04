@@ -15,7 +15,6 @@ export const chat = {
     },
     formatting: {
         title: 'Formatting',
-        open: 'Formatting',
         intro: 'Messages support Markdown. Shortcuts wrap the selected text, or the caret if nothing is selected; press again to undo.',
         type: 'Type',
         result: 'Result',
@@ -52,8 +51,14 @@ export const chat = {
         file: 'File',
         footer: '{slash} commands · {up} edit last · {newline} new line',
         shiftEnter: 'Shift+Enter',
-        keys: '{help} keys',
+        help: '{key} help',
         uploading: 'Uploading…',
+        uploadFailed: 'Upload failed',
+        waiting: 'Waiting for connection',
+        retryFile: (name: string) => `Retry ${name}`,
+        add: 'Add to message',
+        formattingHelp: 'Formatting help',
+        formatBar: 'Format selection',
         unknownCommand: 'Unknown command {name} · type / to see them',
     },
     message: {

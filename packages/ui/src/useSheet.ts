@@ -1,22 +1,26 @@
 import { useEffect, useState } from 'react';
 
 const SHEET_QUERY = '(pointer: coarse), (max-width: 640px)';
+const PHONE_QUERY = '(max-width: 640px)';
 
-const query = () =>
-    typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(SHEET_QUERY);
+const match = (q: string) =>
+    typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(q);
 
-export function useSheet() {
-    const [sheet, setSheet] = useState(() => {
-        const q = query();
-        return q ? q.matches : false;
+function useMedia(q: string) {
+    const [on, setOn] = useState(() => {
+        const m = match(q);
+        return m ? m.matches : false;
     });
     useEffect(() => {
-        const q = query();
-        if (!q) return;
-        const sync = () => setSheet(q.matches);
+        const m = match(q);
+        if (!m) return;
+        const sync = () => setOn(m.matches);
         sync();
-        q.addEventListener('change', sync);
-        return () => q.removeEventListener('change', sync);
-    }, []);
-    return sheet;
+        m.addEventListener('change', sync);
+        return () => m.removeEventListener('change', sync);
+    }, [q]);
+    return on;
 }
+
+export const useSheet = () => useMedia(SHEET_QUERY);
+export const usePhone = () => useMedia(PHONE_QUERY);

@@ -2,6 +2,9 @@ export const settings = {
     title: 'Settings',
     sections: 'Settings sections',
     back: 'Back to settings',
+    you: 'You',
+    status: 'Status',
+    close: 'Back',
     tabs: {
         profile: 'Profile',
         appearance: 'Appearance',

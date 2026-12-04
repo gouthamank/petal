@@ -16,7 +16,9 @@ import {
     MenuItem,
     MenuSeparator,
     MenuTrigger,
+    Sheet,
 } from '@petal/ui';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import { presenceTone } from '#app/lib/presence';
 import { keys } from '#app/lib/queries';
 import { useRealtime } from '#app/lib/realtime';
@@ -28,21 +30,21 @@ import { Content } from '#app/lib/rich';
 
 const s = strings.dms.statusMenu;
 
-const options: Array<{ status: SelectableStatus; label: string; hint: string }> = [
+export const statusOptions: Array<{ status: SelectableStatus; label: string; hint: string }> = [
     { status: 'online', label: strings.dms.status.online, hint: '' },
     { status: 'idle', label: strings.dms.status.idle, hint: '' },
     { status: 'dnd', label: strings.dms.status.dnd, hint: s.hints.dnd },
     { status: 'invisible', label: strings.dms.status.invisible, hint: s.hints.invisible },
 ];
 
-const shown = (status: SelectableStatus) => (status === 'invisible' ? 'offline' : status);
+export const shown = (status: SelectableStatus) => (status === 'invisible' ? 'offline' : status);
 
-export function StatusMenu({ compact = false }: { compact?: boolean }) {
-    const { api } = useServices();
+// Setting your status and its text, shared by the desktop menu and the phone's you screen.
+export function useStatusControls() {
     const { socket } = useRealtime();
     const qc = useQueryClient();
-    const { open: openSettings } = useSettingsLayer();
     const me = useMe();
+    const phone = useMediaQuery(PHONE);
     const [editing, setEditing] = useState(false);
     const [text, setText] = useState('');
 
@@ -65,67 +67,119 @@ export function StatusMenu({ compact = false }: { compact?: boolean }) {
         setEditing(false);
     };
 
+    const field = (
+        <Field label={s.field}>
+            <Input
+                autoFocus
+                value={text}
+                maxLength={STATUS_TEXT_MAX}
+                placeholder={s.placeholder}
+                onChange={(e) => setText(e.target.value)}
+            />
+        </Field>
+    );
+    const editor = phone ? (
+        <Sheet open={editing} onOpenChange={setEditing} title={s.dialogTitle}>
+            <form onSubmit={submit} className="flex flex-col gap-3 px-[2ch] pb-2">
+                {field}
+                <p className="text-[0.9em] text-dim">{s.dialogDescription}</p>
+                <button
+                    type="submit"
+                    className="min-h-[48px] rounded-box bg-accent font-bold text-accent-ink outline-none focus-visible:ring-2 focus-visible:ring-fg"
+                >
+                    {strings.common.save}
+                </button>
+            </form>
+        </Sheet>
+    ) : (
+        <Dialog
+            open={editing}
+            onOpenChange={setEditing}
+            title={s.dialogTitle}
+            description={s.dialogDescription}
+        >
+            <form onSubmit={submit} className="flex flex-col gap-4">
+                {field}
+                <DialogFooter>
+                    <Button type="submit" variant="primary">
+                        {strings.common.save}
+                    </Button>
+                </DialogFooter>
+            </form>
+        </Dialog>
+    );
+
+    return { me, set, edit: () => setEditing(true), editor };
+}
+
+export function StatusMenu({ compact = false }: { compact?: boolean }) {
+    const { api } = useServices();
+    const { open: openSettings } = useSettingsLayer();
+    const { me, set, edit, editor } = useStatusControls();
+
     const tone = presenceTone[shown(me.status)];
+    if (compact) {
+        return (
+            <button
+                type="button"
+                onClick={() => openSettings()}
+                className="relative -mr-[1ch] grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[4px] outline-none focus-visible:bg-select"
+            >
+                <span aria-hidden className="contents">
+                    <Avatar name={me.name} src={api.assetUrl(me.image)} size={28} />
+                </span>
+                <span
+                    aria-hidden
+                    className={cn(
+                        'absolute right-1 bottom-1 rounded-full bg-bg px-px text-[0.7em] leading-none',
+                        tone,
+                    )}
+                >
+                    {presenceGlyph[shown(me.status)]}
+                </span>
+                <span className="sr-only">
+                    <Content>{me.name}</Content>, {s.trigger}
+                </span>
+            </button>
+        );
+    }
     return (
         <>
             <Menu>
                 <MenuTrigger asChild>
-                    {compact ? (
-                        <button
-                            type="button"
-                            className="relative -mr-[1ch] grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[4px] outline-none focus-visible:bg-select data-[state=open]:bg-select"
-                        >
-                            <span aria-hidden className="contents">
-                                <Avatar name={me.name} src={api.assetUrl(me.image)} size={28} />
+                    <button
+                        type="button"
+                        className="flex max-w-[40ch] items-center gap-[1ch] border-l border-line px-[1ch] text-left outline-none hover:bg-bg-2 focus-visible:bg-select data-[state=open]:bg-select"
+                    >
+                        <span aria-hidden className={tone}>
+                            {presenceGlyph[shown(me.status)]}
+                        </span>
+                        <span aria-hidden className="contents">
+                            <Avatar
+                                name={me.name}
+                                src={api.assetUrl(me.image)}
+                                size={14}
+                                className="-translate-y-px"
+                            />
+                        </span>
+                        <span className="petal-content text-accent">{me.name}</span>
+                        {me.statusText ? (
+                            <span className="petal-content min-w-0 truncate text-dim">
+                                {me.statusText}
                             </span>
-                            <span
-                                aria-hidden
-                                className={cn(
-                                    'absolute right-1 bottom-1 rounded-full bg-bg px-px text-[0.7em] leading-none',
-                                    tone,
-                                )}
-                            >
-                                {presenceGlyph[shown(me.status)]}
+                        ) : (
+                            <span className="min-w-0 truncate text-dim">
+                                {statusOptions.find((o) => o.status === me.status)?.label}
                             </span>
-                            <span className="sr-only">
-                                <Content>{me.name}</Content>, {s.trigger}
-                            </span>
-                        </button>
-                    ) : (
-                        <button
-                            type="button"
-                            className="flex max-w-[40ch] items-center gap-[1ch] border-l border-line px-[1ch] text-left outline-none hover:bg-bg-2 focus-visible:bg-select data-[state=open]:bg-select"
-                        >
-                            <span aria-hidden className={tone}>
-                                {presenceGlyph[shown(me.status)]}
-                            </span>
-                            <span aria-hidden className="contents">
-                                <Avatar
-                                    name={me.name}
-                                    src={api.assetUrl(me.image)}
-                                    size={14}
-                                    className="-translate-y-px"
-                                />
-                            </span>
-                            <span className="petal-content text-accent">{me.name}</span>
-                            {me.statusText ? (
-                                <span className="petal-content min-w-0 truncate text-dim">
-                                    {me.statusText}
-                                </span>
-                            ) : (
-                                <span className="min-w-0 truncate text-dim">
-                                    {options.find((o) => o.status === me.status)?.label}
-                                </span>
-                            )}
-                            <span className="text-dim" aria-hidden>
-                                ▴
-                            </span>
-                            <span className="sr-only">, {s.trigger}</span>
-                        </button>
-                    )}
+                        )}
+                        <span className="text-dim" aria-hidden>
+                            ▴
+                        </span>
+                        <span className="sr-only">, {s.trigger}</span>
+                    </button>
                 </MenuTrigger>
                 <MenuContent align="end">
-                    {options.map((o) => (
+                    {statusOptions.map((o) => (
                         <MenuItem
                             key={o.status}
                             icon={
@@ -142,7 +196,7 @@ export function StatusMenu({ compact = false }: { compact?: boolean }) {
                         </MenuItem>
                     ))}
                     <MenuSeparator />
-                    <MenuItem icon="✎" onSelect={() => setEditing(true)}>
+                    <MenuItem icon="✎" onSelect={edit}>
                         {me.statusText ? s.editText : s.setText}
                     </MenuItem>
                     {me.statusText && (
@@ -159,29 +213,7 @@ export function StatusMenu({ compact = false }: { compact?: boolean }) {
                     </MenuItem>
                 </MenuContent>
             </Menu>
-            <Dialog
-                open={editing}
-                onOpenChange={setEditing}
-                title={s.dialogTitle}
-                description={s.dialogDescription}
-            >
-                <form onSubmit={submit} className="flex flex-col gap-4">
-                    <Field label={s.field}>
-                        <Input
-                            autoFocus
-                            value={text}
-                            maxLength={STATUS_TEXT_MAX}
-                            placeholder={s.placeholder}
-                            onChange={(e) => setText(e.target.value)}
-                        />
-                    </Field>
-                    <DialogFooter>
-                        <Button type="submit" variant="primary">
-                            {strings.common.save}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </Dialog>
+            {editor}
         </>
     );
 }

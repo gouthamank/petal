@@ -1,4 +1,5 @@
 import { cn } from './cn';
+import { usePhone } from './useSheet';
 
 export interface ChoiceOption<T extends string> {
     value: T;
@@ -18,8 +19,17 @@ export function Choice<T extends string>({
     label: string;
     disabled?: boolean;
 }) {
+    const phone = usePhone();
     return (
-        <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-x-[3ch] gap-y-1">
+        <div
+            role="radiogroup"
+            aria-label={label}
+            className={cn(
+                phone
+                    ? 'flex flex-col divide-y divide-line overflow-hidden rounded-box border border-line'
+                    : 'flex flex-wrap gap-x-[3ch] gap-y-1',
+            )}
+        >
             {options.map((o) => {
                 const on = o.value === value;
                 return (
@@ -33,12 +43,27 @@ export function Choice<T extends string>({
                         className={cn(
                             'petal-radio outline-none hover:text-fg focus-visible:text-accent disabled:pointer-events-none disabled:opacity-50',
                             on ? 'text-fg' : 'text-dim',
+                            phone &&
+                                'flex min-h-[48px] items-center px-[1.5ch] text-left active:bg-select',
                         )}
                     >
-                        <span aria-hidden className={cn('tui-only', on && 'text-accent')}>
-                            {on ? '(•)' : '( )'}
-                        </span>{' '}
-                        {o.label}
+                        {phone ? (
+                            <>
+                                <span className="flex-1">{o.label}</span>
+                                {on && (
+                                    <span aria-hidden className="font-bold text-accent">
+                                        ✓
+                                    </span>
+                                )}
+                            </>
+                        ) : (
+                            <>
+                                <span aria-hidden className={cn('tui-only', on && 'text-accent')}>
+                                    {on ? '(•)' : '( )'}
+                                </span>{' '}
+                                {o.label}
+                            </>
+                        )}
                     </button>
                 );
             })}

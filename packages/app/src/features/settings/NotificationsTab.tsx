@@ -39,13 +39,16 @@ export function NotificationsTab() {
     };
     const web = platform.kind === 'web';
     return (
-        <Section title={s.notifications.title} className="flex flex-col gap-1">
+        <Section title={s.notifications.title} className="flex flex-col gap-1 max-[640px]:gap-2.5">
             <Check
                 checked={p.notifications && permission === 'granted'}
                 onChange={(on) => void toggle(on)}
             >
                 {s.notifications.desktop}{' '}
-                <span className="text-dim">· {s.notifications.desktopNote}</span>
+                <span className="text-dim max-[640px]:block max-[640px]:text-[0.9em]">
+                    <span className="max-[640px]:hidden">· </span>
+                    {s.notifications.desktopNote}
+                </span>
             </Check>
             {web && p.notifications && permission === 'default' && (
                 <div className="flex flex-wrap items-center gap-x-[2ch] gap-y-1">

@@ -8,7 +8,7 @@ import { createAppRouter } from '#app/router';
 import { prefs, updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
 import type { Platform } from '#app/platform/types';
-import { ada, fakeApi, fakeAuth, platform } from '#app/test/fakes';
+import { ada, fakeApi, fakeAuth, platform, sockets } from '#app/test/fakes';
 
 const s = strings.settings;
 
@@ -417,6 +417,36 @@ describe('notifications', () => {
 
 describe('on a phone', () => {
     afterEach(() => vi.unstubAllGlobals());
+
+    it('opens the you screen from the avatar, with status, sections and sign out', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query.includes('(max-width: 640px)'),
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        }));
+        const user = userEvent.setup();
+        setup('/');
+        await user.click(
+            await screen.findByRole('button', { name: new RegExp(strings.dms.statusMenu.trigger) }),
+        );
+        expect(await screen.findByRole('heading', { name: s.you })).toBeInTheDocument();
+        const status = screen.getByRole('radiogroup', { name: s.status });
+        expect(within(status).getByRole('radio', { name: /Online/ })).toHaveAttribute(
+            'aria-checked',
+            'true',
+        );
+        await user.click(within(status).getByRole('radio', { name: /Do not disturb/ }));
+        await waitFor(() =>
+            expect(sockets.at(-1)!.emitted).toContainEqual(['presence:set', { status: 'dnd' }]),
+        );
+        expect(screen.getByRole('tab', { name: s.tabs.privacy })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: s.account.signOut })).toBeInTheDocument();
+
+        await user.click(screen.getByRole('tab', { name: s.tabs.profile }));
+        expect(await screen.findByText(s.profile.displayName)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: s.account.signOut })).toBeNull();
+    });
 
     it('shows the section list first and steps into a section and back', async () => {
         vi.stubGlobal('matchMedia', (query: string) => ({

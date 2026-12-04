@@ -12,6 +12,7 @@ import { NotificationsTab } from './NotificationsTab';
 import { PrivacyTab } from './PrivacyTab';
 import { ProfileTab } from './ProfileTab';
 import { VoiceTab } from './VoiceTab';
+import { SignOutRow, YouSection } from './YouSection';
 
 const s = strings.settings;
 
@@ -95,21 +96,51 @@ function SettingsBody({
             {showList && (
                 <div
                     className={cn(
-                        'petal-sidebar shrink-0 py-3',
-                        phone ? 'flex-1 animate-view-in' : 'w-[24ch] border-r border-line',
+                        'petal-sidebar shrink-0',
+                        phone
+                            ? 'flex-1 animate-view-in overflow-y-auto pb-6'
+                            : 'w-[24ch] border-r border-line py-3',
                     )}
                 >
-                    <div className="flex items-center justify-between px-[1ch] pb-3">
-                        <h1 className="petal-screen-heading font-bold">
-                            <span className="text-accent">⚙</span> {s.title}
-                        </h1>
-                        {phone && <span className="pr-[1ch]">{closeButton}</span>}
-                    </div>
+                    {phone ? (
+                        <>
+                            <div className="sticky top-0 z-10 flex min-h-[52px] items-center gap-[1ch] border-b border-line bg-bg px-[2ch]">
+                                <button
+                                    type="button"
+                                    onClick={close}
+                                    aria-label={s.close}
+                                    className="-ml-[1.5ch] grid h-[44px] w-[44px] place-items-center text-lg text-accent outline-none focus-visible:text-fg"
+                                >
+                                    <span aria-hidden>‹</span>
+                                </button>
+                                <h1 className="petal-screen-heading font-bold">{s.you}</h1>
+                            </div>
+                            <YouSection
+                                onProfile={() => {
+                                    select('profile');
+                                    setListing(false);
+                                }}
+                            />
+                            <h2 className="mt-4 px-[2ch] pb-1.5 text-[0.9em] text-dim">
+                                {s.title}
+                            </h2>
+                        </>
+                    ) : (
+                        <div className="flex items-center justify-between px-[1ch] pb-3">
+                            <h1 className="petal-screen-heading font-bold">
+                                <span className="text-accent">⚙</span> {s.title}
+                            </h1>
+                        </div>
+                    )}
                     <div
                         role="tablist"
                         aria-orientation="vertical"
                         aria-label={s.sections}
-                        className="petal-sidebar-body"
+                        className={cn(
+                            'petal-sidebar-body',
+                            phone &&
+                                'mx-[2ch] divide-y divide-line overflow-hidden rounded-box border border-line',
+                        )}
                     >
                         {tabs.map((t) => (
                             <button
@@ -126,7 +157,9 @@ function SettingsBody({
                                 className={cn(
                                     rowClass,
                                     'w-full',
-                                    phone ? 'min-h-[48px]' : t === tab && activeRowClass,
+                                    phone
+                                        ? 'min-h-[48px] gap-[1.5ch] px-[1.5ch] active:bg-select'
+                                        : t === tab && activeRowClass,
                                 )}
                             >
                                 <span aria-hidden className="w-[1ch] text-accent">
@@ -141,6 +174,7 @@ function SettingsBody({
                             </button>
                         ))}
                     </div>
+                    {phone && <SignOutRow />}
                 </div>
             )}
             {showPanel && (
@@ -151,17 +185,16 @@ function SettingsBody({
                     className="flex min-w-0 flex-1 flex-col overflow-y-auto"
                 >
                     {phone ? (
-                        <div className="sticky top-0 z-10 flex items-center gap-[2ch] border-b border-line bg-bg px-[2ch] py-3">
+                        <div className="sticky top-0 z-10 flex min-h-[52px] items-center gap-[1ch] border-b border-line bg-bg px-[2ch]">
                             <button
                                 type="button"
                                 onClick={() => setListing(true)}
                                 aria-label={s.back}
-                                className="text-accent outline-none focus-visible:text-fg"
+                                className="-ml-[1.5ch] grid h-[44px] w-[44px] place-items-center text-lg text-accent outline-none focus-visible:text-fg"
                             >
-                                ‹
+                                <span aria-hidden>‹</span>
                             </button>
                             <span className="flex-1 font-bold">{s.tabs[tab]}</span>
-                            {closeButton}
                         </div>
                     ) : (
                         <div className="petal-screen-close absolute top-3 right-[2ch] z-10">
@@ -172,7 +205,10 @@ function SettingsBody({
                         key={tab}
                         className={cn(
                             'mx-auto flex w-full max-w-[84ch] animate-view-in flex-col gap-7',
-                            phone ? 'px-[2ch] py-5' : 'px-[3ch] py-8',
+                            // Phones get full-width, thumb-sized buttons throughout a section.
+                            phone
+                                ? 'px-[2ch] py-5 [&_.petal-btn]:min-h-[48px] [&_.petal-btn]:w-full'
+                                : 'px-[3ch] py-8',
                         )}
                     >
                         <TabContent tab={tab} />

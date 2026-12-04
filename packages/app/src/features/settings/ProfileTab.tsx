@@ -11,14 +11,17 @@ import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
 import { UsernameField, useUsernameCheck } from '#app/features/auth/UsernameField';
 import { Section } from './Section';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 
 const s = strings.settings;
 
 export function ProfileTab() {
+    // Phones sign out from the bottom of the you screen instead.
+    const phone = useMediaQuery(PHONE);
     return (
         <>
             <ProfileBox />
-            <AccountBox />
+            {!phone && <AccountBox />}
         </>
     );
 }
@@ -30,6 +33,7 @@ function ProfileBox() {
     const [name, setName] = useState(me.name);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const phone = useMediaQuery(PHONE);
 
     const save = (updated: Me, text: string) => {
         queryClient.setQueryData(meQuery(api).queryKey, updated);
@@ -90,13 +94,15 @@ function ProfileBox() {
                 <Field
                     label={s.profile.displayName}
                     aside={
-                        <Button
-                            type="submit"
-                            variant="primary"
-                            disabled={busy || name.trim() === me.name}
-                        >
-                            {s.profile.save}
-                        </Button>
+                        !phone && (
+                            <Button
+                                type="submit"
+                                variant="primary"
+                                disabled={busy || name.trim() === me.name}
+                            >
+                                {s.profile.save}
+                            </Button>
+                        )
                     }
                 >
                     <Input
@@ -106,6 +112,11 @@ function ProfileBox() {
                         onChange={(e) => setName(e.target.value)}
                     />
                 </Field>
+                {phone && name.trim() !== me.name && (
+                    <Button type="submit" variant="primary" disabled={busy} className="mt-2">
+                        {s.profile.save}
+                    </Button>
+                )}
             </form>
             <UsernameForm />
             <Field label={s.profile.email}>
@@ -122,6 +133,7 @@ function UsernameForm() {
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const state = useUsernameCheck(username, me.username);
+    const phone = useMediaQuery(PHONE);
     const changed = username.trim().toLowerCase() !== me.username;
 
     const submit = async (e: FormEvent) => {
@@ -148,15 +160,27 @@ function UsernameForm() {
                 state={state}
                 hint={s.profile.usernameCooldown}
                 aside={
-                    <Button
-                        type="submit"
-                        variant="primary"
-                        disabled={busy || !changed || state === 'taken' || state === 'invalid'}
-                    >
-                        {s.profile.save}
-                    </Button>
+                    !phone && (
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            disabled={busy || !changed || state === 'taken' || state === 'invalid'}
+                        >
+                            {s.profile.save}
+                        </Button>
+                    )
                 }
             />
+            {phone && changed && (
+                <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={busy || state === 'taken' || state === 'invalid'}
+                    className="mt-1"
+                >
+                    {s.profile.save}
+                </Button>
+            )}
             {error && <Notice tone="error">{error}</Notice>}
         </form>
     );

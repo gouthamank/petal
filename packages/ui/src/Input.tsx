@@ -13,7 +13,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         <input
             ref={ref}
             className={cn(
-                'petal-input h-[2.3em] w-full rounded-box border border-line bg-transparent px-[1ch] text-fg caret-accent outline-none',
+                'petal-input h-[2.3em] w-full max-[640px]:h-[48px] rounded-box border border-line bg-transparent px-[1ch] text-fg caret-accent outline-none',
                 'placeholder:text-dim focus:border-accent aria-invalid:border-err',
                 'disabled:border-dashed disabled:text-dim',
                 adornment !== undefined && '!pl-[2.2ch]',

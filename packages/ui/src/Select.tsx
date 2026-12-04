@@ -30,7 +30,7 @@ const toRadix = (v: string) => (v === '' ? EMPTY : v);
 const fromRadix = (v: string) => (v === EMPTY ? '' : v);
 
 const triggerClass =
-    'petal-input petal-select flex h-[2.3em] w-full items-center gap-[1ch] rounded-box border border-line bg-bg px-[1ch] text-left text-fg outline-none focus:border-accent disabled:opacity-50 data-[state=open]:border-accent';
+    'petal-input petal-select flex h-[2.3em] w-full max-[640px]:h-[48px] items-center gap-[1ch] rounded-box border border-line bg-bg px-[1ch] text-left text-fg outline-none focus:border-accent disabled:opacity-50 data-[state=open]:border-accent';
 
 function TriggerBody({ text, content }: { text: ReactNode; content?: boolean }) {
     return (

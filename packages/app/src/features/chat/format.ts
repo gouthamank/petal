@@ -34,3 +34,11 @@ export function ago(iso: string, now = Date.now()): string {
     if (secs < 86_400) return unit(s.ago.hours, 3600);
     return unit(s.ago.days, 86_400);
 }
+
+export function shortWhen(iso: string, now = new Date()): string {
+    const at = new Date(iso);
+    if (at.toDateString() === now.toDateString()) return time(iso);
+    if (now.getTime() - at.getTime() < 6 * 86_400_000)
+        return at.toLocaleDateString(undefined, { weekday: 'short' });
+    return at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}

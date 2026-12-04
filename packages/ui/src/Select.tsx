@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Select as RadixSelect } from 'radix-ui';
 import { cn } from './cn';
 import { Sheet } from './Sheet';
+import { useSheet } from './useSheet';
 
 export interface SelectOption<T extends string> {
     value: T;
@@ -27,25 +28,6 @@ export interface SelectProps<T extends string> {
 const EMPTY = '\u0000';
 const toRadix = (v: string) => (v === '' ? EMPTY : v);
 const fromRadix = (v: string) => (v === EMPTY ? '' : v);
-
-const SHEET_QUERY = '(pointer: coarse), (max-width: 640px)';
-
-function useSheet() {
-    const query = () =>
-        typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(SHEET_QUERY);
-    const [sheet, setSheet] = useState(() => {
-        const q = query();
-        return q ? q.matches : false;
-    });
-    useEffect(() => {
-        const q = query();
-        if (!q) return;
-        const sync = () => setSheet(q.matches);
-        q.addEventListener('change', sync);
-        return () => q.removeEventListener('change', sync);
-    }, []);
-    return sheet;
-}
 
 const triggerClass =
     'petal-input petal-select flex h-[2.3em] w-full items-center gap-[1ch] rounded-box border border-line bg-bg px-[1ch] text-left text-fg outline-none focus:border-accent disabled:opacity-50 data-[state=open]:border-accent';
@@ -180,7 +162,7 @@ function SheetSelect<T extends string>({
                                 setOpen(false);
                             }}
                             className={cn(
-                                'flex min-h-12 w-full items-center gap-[1ch] px-[2ch] text-left outline-none active:bg-select focus-visible:bg-select',
+                                'flex min-h-[48px] w-full items-center gap-[1ch] px-[2ch] text-left outline-none active:bg-select focus-visible:bg-select',
                                 on ? 'text-fg' : 'text-dim',
                             )}
                         >

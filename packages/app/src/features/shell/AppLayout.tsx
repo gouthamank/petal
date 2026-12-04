@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { Outlet, useParams } from '@tanstack/react-router';
+import { Outlet } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
 import { TooltipProvider } from '@petal/ui';
 import { closeOverlay, overlay } from '#app/lib/overlays';
@@ -8,7 +8,7 @@ import { IncomingCalls } from '#app/features/dms/IncomingCalls';
 import { NewDmDialog } from '#app/features/dms/NewDmDialog';
 import { InspectorWindow } from '#app/features/voice/InspectorWindow';
 import { ScreenPicker } from '#app/features/voice/ScreenPicker';
-import { NavPane, NavToggle } from '#app/features/nav/NavPane';
+import { NavPane } from '#app/features/nav/NavPane';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { CallBar } from '#app/features/voice/CallBar';
 import { RemoteAudio } from '#app/features/voice/RemoteAudio';
@@ -17,7 +17,8 @@ import { CommandPalette } from './CommandPalette';
 import { KeysHelp } from './KeysHelp';
 import { Pending } from './Pending';
 import { PlatformSync } from './PlatformSync';
-import { Location, StatusLine } from './StatusLine';
+import { PhoneBanner, PhoneToast } from './PhoneNotices';
+import { StatusLine } from './StatusLine';
 import { TitleBar } from './TitleBar';
 import { useMe } from './useMe';
 import { usePortal } from './usePortal';
@@ -26,26 +27,10 @@ import { usePushToTalk } from '#app/features/voice/usePushToTalk';
 import { FormattingHelp } from '#app/features/chat/FormattingHelp';
 import { SettingsLayer } from '#app/features/settings/SettingsPage';
 
-// Channel and DM pages carry the nav toggle in their own header; everything else gets this strip on phones.
-function PhoneStrip() {
-    const phone = useMediaQuery(PHONE);
-    const { channelId } = useParams({ strict: false });
-    if (!phone || channelId) return null;
-    return (
-        <header className="flex shrink-0 items-baseline gap-[1ch] border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
-            <NavToggle />
-            <span className="min-w-0 truncate font-bold">
-                <Location />
-            </span>
-        </header>
-    );
-}
-
 function Portal() {
     const portal = usePortal();
     return (
         <div key={portal} className="flex min-w-0 flex-1 animate-portal-in flex-col">
-            <PhoneStrip />
             <div className="flex min-h-0 min-w-0 flex-1 *:min-w-0">
                 <Suspense fallback={<Pending variant="page" />}>
                     <Outlet />
@@ -101,20 +86,27 @@ function ServerDialogs() {
     );
 }
 
+// The phone and desktop shells swap on resize; voice, audio and drafts live outside them and carry over.
 export function AppLayout() {
     const me = useMe();
+    const phone = useMediaQuery(PHONE);
     return (
         <RealtimeProvider meId={me.id}>
             <TooltipProvider>
-                <div className="flex h-screen flex-col overflow-hidden">
+                <div className="flex h-dvh flex-col overflow-hidden">
                     <SkipLink />
                     <TitleBar />
+                    {phone && <PhoneBanner />}
                     <div className="flex min-h-0 flex-1">
-                        <NavPane />
+                        {!phone && <NavPane />}
                         <Portal />
                     </div>
-                    <CallBar />
-                    <StatusLine />
+                    {phone && <PhoneToast />}
+                    {/* Clips the call bar's slide so it rises from behind the status line. */}
+                    <div className="shrink-0 overflow-hidden">
+                        <CallBar />
+                    </div>
+                    {!phone && <StatusLine />}
                 </div>
                 <RemoteAudio />
                 <Shortcuts />

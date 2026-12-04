@@ -5,7 +5,6 @@ import { Avatar, cn } from '@petal/ui';
 import { dmTitle } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { dmsQuery } from '#app/lib/dms';
-import { PHONE, useMediaQuery } from '#app/lib/media';
 import { prefs } from '#app/lib/prefs';
 import { serverQuery } from '#app/lib/queries';
 import { Content } from '#app/lib/rich';
@@ -17,7 +16,6 @@ import { newerAvailable } from '#app/lib/upgrade';
 import { StatusMenu } from '#app/features/dms/StatusMenu';
 import { isTyping } from './useShortcuts';
 import { useMe } from './useMe';
-import { voice } from '#app/voice/store';
 
 const s = strings.shell;
 
@@ -86,8 +84,6 @@ export function StatusLine() {
     const { platform } = useServices();
     const update = updateReady.use();
     const newer = newerAvailable.use();
-    const phone = useMediaQuery(PHONE);
-    const call = voice.use().status;
 
     return (
         <footer
@@ -99,17 +95,14 @@ export function StatusLine() {
                     <Content>{insert ? s.status.insert : s.status.normal}</Content>
                 </span>
             )}
-            {!phone && (
-                <span className="min-w-0 truncate border-r border-line px-[1ch]">
-                    <Location />
-                </span>
-            )}
+            <span className="min-w-0 truncate border-r border-line px-[1ch]">
+                <Location />
+            </span>
             <span
                 role="status"
                 className={cn(
                     'min-w-0 flex-1 truncate px-[1ch]',
                     !message && 'text-dim',
-                    !message && phone && 'invisible',
                     message?.tone === 'error' && 'text-err',
                     message?.tone === 'success' && 'text-ok',
                 )}
@@ -133,14 +126,6 @@ export function StatusLine() {
                 >
                     <span aria-hidden>↑</span> {s.status.update(update)}
                 </button>
-            )}
-            {phone && (call === 'joining' || call === 'reconnecting') && (
-                <span
-                    role="status"
-                    className="animate-fade-in border-l border-line px-[1ch] text-warn"
-                >
-                    ☏ {strings.voice.bar.status[call]}
-                </span>
             )}
             {state !== 'online' && (
                 <span

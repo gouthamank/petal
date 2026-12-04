@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { fill, strings as allStrings } from '@petal/strings';
-import { Avatar, Button, cn, IconButton, nameColor } from '@petal/ui';
+import { Avatar, Button, cn, Icon, IconButton, nameColor } from '@petal/ui';
 import { useServices } from '#app/lib/services';
 import { preferWidth, toggleScreen } from '#app/voice/controller';
 import { previewOwnShare } from './stage';
@@ -156,19 +156,19 @@ export function VideoTile({
                 <span className="ml-auto text-dim">
                     {serverDeafened ? (
                         <span className="text-warn">
-                            <span aria-hidden>⊗</span> {sm.serverDeafened}
+                            <Icon boxed name="headphones" off /> {sm.serverDeafened}
                         </span>
                     ) : serverMuted ? (
                         <span className="text-warn">
-                            <span aria-hidden>⊗</span> {sm.serverMuted}
+                            <Icon boxed name="mic" off /> {sm.serverMuted}
                         </span>
                     ) : deafened ? (
                         <span className="text-err">
-                            <span aria-hidden>⊘</span> {s.deafened}
+                            <Icon name="headphones" off /> {s.deafened}
                         </span>
                     ) : muted ? (
                         <span className="text-err">
-                            <span aria-hidden>⊘</span> {s.muted}
+                            <Icon name="mic" off /> {s.muted}
                         </span>
                     ) : (
                         ''

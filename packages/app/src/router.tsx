@@ -10,6 +10,7 @@ import {
     type RouterHistory,
 } from '@tanstack/react-router';
 import { z } from 'zod';
+import { rootTabs } from '#app/lib/prefs';
 import { AuthLayout } from './features/auth/AuthLayout';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
@@ -115,6 +116,7 @@ const appRoute = createRoute({
 const homeRoute = createRoute({
     getParentRoute: () => appRoute,
     path: '/',
+    validateSearch: z.object({ tab: z.enum(rootTabs).optional() }),
     component: HomePage,
 });
 

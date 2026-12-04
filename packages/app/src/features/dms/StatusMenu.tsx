@@ -24,7 +24,7 @@ import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
 import { emitAck } from '#app/lib/socket';
-import { PHONE, useMediaQuery } from '#app/lib/media';
+import { Content } from '#app/lib/rich';
 
 const s = strings.dms.statusMenu;
 
@@ -37,12 +37,11 @@ const options: Array<{ status: SelectableStatus; label: string; hint: string }> 
 
 const shown = (status: SelectableStatus) => (status === 'invisible' ? 'offline' : status);
 
-export function StatusMenu() {
+export function StatusMenu({ compact = false }: { compact?: boolean }) {
     const { api } = useServices();
     const { socket } = useRealtime();
     const qc = useQueryClient();
     const { open: openSettings } = useSettingsLayer();
-    const phone = useMediaQuery(PHONE);
     const me = useMe();
     const [editing, setEditing] = useState(false);
     const [text, setText] = useState('');
@@ -71,36 +70,59 @@ export function StatusMenu() {
         <>
             <Menu>
                 <MenuTrigger asChild>
-                    <button
-                        type="button"
-                        className="flex max-w-[40ch] items-center gap-[1ch] border-l border-line px-[1ch] text-left outline-none hover:bg-bg-2 focus-visible:bg-select data-[state=open]:bg-select"
-                    >
-                        <span aria-hidden className={tone}>
-                            {presenceGlyph[shown(me.status)]}
-                        </span>
-                        <span aria-hidden className="contents">
-                            <Avatar
-                                name={me.name}
-                                src={api.assetUrl(me.image)}
-                                size={14}
-                                className="-translate-y-px"
-                            />
-                        </span>
-                        <span className="petal-content text-accent">{me.name}</span>
-                        {phone ? null : me.statusText ? (
-                            <span className="petal-content min-w-0 truncate text-dim">
-                                {me.statusText}
+                    {compact ? (
+                        <button
+                            type="button"
+                            className="relative -mr-[1ch] grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[4px] outline-none focus-visible:bg-select data-[state=open]:bg-select"
+                        >
+                            <span aria-hidden className="contents">
+                                <Avatar name={me.name} src={api.assetUrl(me.image)} size={28} />
                             </span>
-                        ) : (
-                            <span className="min-w-0 truncate text-dim">
-                                {options.find((o) => o.status === me.status)?.label}
+                            <span
+                                aria-hidden
+                                className={cn(
+                                    'absolute right-1 bottom-1 rounded-full bg-bg px-px text-[0.7em] leading-none',
+                                    tone,
+                                )}
+                            >
+                                {presenceGlyph[shown(me.status)]}
                             </span>
-                        )}
-                        <span className="text-dim" aria-hidden>
-                            ▴
-                        </span>
-                        <span className="sr-only">, {s.trigger}</span>
-                    </button>
+                            <span className="sr-only">
+                                <Content>{me.name}</Content>, {s.trigger}
+                            </span>
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            className="flex max-w-[40ch] items-center gap-[1ch] border-l border-line px-[1ch] text-left outline-none hover:bg-bg-2 focus-visible:bg-select data-[state=open]:bg-select"
+                        >
+                            <span aria-hidden className={tone}>
+                                {presenceGlyph[shown(me.status)]}
+                            </span>
+                            <span aria-hidden className="contents">
+                                <Avatar
+                                    name={me.name}
+                                    src={api.assetUrl(me.image)}
+                                    size={14}
+                                    className="-translate-y-px"
+                                />
+                            </span>
+                            <span className="petal-content text-accent">{me.name}</span>
+                            {me.statusText ? (
+                                <span className="petal-content min-w-0 truncate text-dim">
+                                    {me.statusText}
+                                </span>
+                            ) : (
+                                <span className="min-w-0 truncate text-dim">
+                                    {options.find((o) => o.status === me.status)?.label}
+                                </span>
+                            )}
+                            <span className="text-dim" aria-hidden>
+                                ▴
+                            </span>
+                            <span className="sr-only">, {s.trigger}</span>
+                        </button>
+                    )}
                 </MenuTrigger>
                 <MenuContent align="end">
                     {options.map((o) => (

@@ -4,8 +4,6 @@ export const voice = {
     bar: {
         region: 'Current call',
         open: (name: string) => `Open ${name}`,
-        inCallFor: 'In call for {time}',
-        inCallJoining: 'In call',
         inCall: (count: number) => plural(count, { one: '# in call', other: '# in call' }),
         status: {
             joining: 'Connecting…',
@@ -16,6 +14,7 @@ export const voice = {
         retryMic: 'Retry',
         holdToTalk: 'Hold {key} to talk',
         talking: 'Talking',
+        speaking: '{name} speaking',
         mute: 'Mute',
         unmute: 'Unmute',
         deafen: 'Deafen',
@@ -92,6 +91,7 @@ export const voice = {
         undeafen: 'Undeafen for everyone',
         moveTo: 'Move to {channel}',
         disconnect: 'Disconnect',
+        viewProfile: 'View profile',
     },
     tile: {
         ownShare: "You're sharing your screen",

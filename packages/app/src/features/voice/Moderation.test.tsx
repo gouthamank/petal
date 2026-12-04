@@ -147,8 +147,8 @@ it('offers mute, deafen, move and disconnect only on people below you', async ()
         .getAllByRole('menuitem')
         .map((i) => i.textContent?.replace('›', '').trim());
     expect(items).toEqual([
-        `⊘${sm.mute}`,
-        `⊗${sm.deafen}`,
+        sm.mute,
+        sm.deafen,
         `♪${sm.moveTo.replace('{channel}', 'Late Night')}`,
         `✗${sm.disconnect}`,
     ]);

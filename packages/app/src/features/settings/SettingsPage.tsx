@@ -126,7 +126,7 @@ function SettingsBody({
                                 className={cn(
                                     rowClass,
                                     'w-full',
-                                    phone ? 'min-h-12' : t === tab && activeRowClass,
+                                    phone ? 'min-h-[48px]' : t === tab && activeRowClass,
                                 )}
                             >
                                 <span aria-hidden className="w-[1ch] text-accent">

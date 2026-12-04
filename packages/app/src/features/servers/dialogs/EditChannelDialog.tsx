@@ -22,14 +22,16 @@ export function EditChannelDialog({
     onOpenChange,
     channel: opened,
     onEditRoles,
+    initial = 'overview',
 }: {
     open: boolean;
     onOpenChange(open: boolean): void;
     channel: Channel;
     onEditRoles?(): void;
+    initial?: Tab | 'delete';
 }) {
     const channel = usePermissions().detail.channels.find((x) => x.id === opened.id) ?? opened;
-    const [tab, setTab] = useState<Tab>('overview');
+    const [tab, setTab] = useState<Tab>(initial === 'delete' ? 'overview' : initial);
     const tabs = (['overview', 'permissions'] as Tab[]).map((value) => ({
         value,
         label: p.tabs[value],
@@ -65,18 +67,30 @@ export function EditChannelDialog({
                         onEditRoles={onEditRoles && (() => unsaved.guard(onEditRoles))}
                     />
                 ) : (
-                    <OverviewTab channel={channel} onDeleted={() => onOpenChange(false)} />
+                    <OverviewTab
+                        channel={channel}
+                        deleting={initial === 'delete'}
+                        onDeleted={() => onOpenChange(false)}
+                    />
                 )}
             </unsaved.Provider>
         </Dialog>
     );
 }
 
-function OverviewTab({ channel, onDeleted }: { channel: Channel; onDeleted(): void }) {
+function OverviewTab({
+    channel,
+    deleting,
+    onDeleted,
+}: {
+    channel: Channel;
+    deleting: boolean;
+    onDeleted(): void;
+}) {
     const { api, queryClient } = useServices();
     const [name, setName] = useState(channel.name);
     const [topic, setTopic] = useState(channel.topic ?? '');
-    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState(deleting);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const text = channel.type === 'text';

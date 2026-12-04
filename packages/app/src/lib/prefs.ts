@@ -6,6 +6,8 @@ export type MessageLayout = 'inline' | 'grouped' | 'boxed' | 'tree';
 
 export type CallLayout = 'grid' | 'speaker';
 export type CallStrip = 'bottom' | 'side';
+export const rootTabs = ['servers', 'direct', 'friends'] as const;
+export type RootTab = (typeof rootTabs)[number];
 
 export interface Prefs {
     skin: Skin;
@@ -29,6 +31,7 @@ export interface Prefs {
     callLayout: CallLayout;
     callStrip: CallStrip;
     imagePreviews: boolean;
+    rootTab: RootTab;
 }
 
 export const fonts = ['jetbrains', 'fira', 'geist', 'cascadia', 'source', 'system'] as const;
@@ -57,6 +60,7 @@ const defaults: Prefs = {
     callLayout: 'grid',
     callStrip: 'bottom',
     imagePreviews: true,
+    rootTab: 'servers',
 };
 
 // v2 added a roomier cozy (old compact is now dense); v3 split theme into a mode plus a theme per scheme;
@@ -86,6 +90,7 @@ function load(): Prefs {
             stored.noiseSuppression = stored.noiseSuppression ? 'strong' : 'off';
         if ((stored.font as string) === 'bundled') stored.font = 'jetbrains';
         if (stored.font && !fonts.includes(stored.font)) delete stored.font;
+        if (stored.rootTab && !rootTabs.includes(stored.rootTab)) delete stored.rootTab;
         delete stored.v;
         delete stored.theme;
         return { ...defaults, ...(stored as Partial<Prefs>) };

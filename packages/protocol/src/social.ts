@@ -83,6 +83,6 @@ export const dmTitle = (dm: Pick<Dm, 'name' | 'participants'>, meId: string) =>
 export const presenceGlyph: Record<PresenceStatus, string> = {
     online: '●',
     idle: '◐',
-    dnd: '⊘',
+    dnd: '⊖',
     offline: '○',
 };

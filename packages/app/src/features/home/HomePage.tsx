@@ -6,8 +6,9 @@ import { openOverlay } from '#app/lib/overlays';
 import { serversQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
 import { useMe } from '#app/features/shell/useMe';
-import { NO_KEYS, useMediaQuery } from '#app/lib/media';
+import { NO_KEYS, PHONE, useMediaQuery } from '#app/lib/media';
 import { FriendsSection } from './FriendsSection';
+import { RootList } from './RootList';
 
 const s = strings.home;
 
@@ -16,6 +17,8 @@ export function HomePage() {
     const servers = useSuspenseQuery(serversQuery(api)).data;
     const me = useMe();
     const touch = useMediaQuery(NO_KEYS);
+    const phone = useMediaQuery(PHONE);
+    if (phone) return <RootList />;
 
     return (
         <main className="min-w-0 flex-1 overflow-y-auto">

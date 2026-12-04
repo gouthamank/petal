@@ -20,7 +20,7 @@ import { Inspector } from '#app/features/voice/Inspector';
 import { VoiceStage } from '#app/features/voice/VoiceStage';
 import { ResizablePanel } from '#app/features/shell/ResizablePanel';
 import { SlidePanel } from '#app/features/shell/SlidePanel';
-import { NavToggle } from '#app/features/nav/NavPane';
+import { PhoneBack } from '#app/features/shell/PhoneBack';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { PresenceGlyph } from './PresenceGlyph';
 import { PeopleProvider, UserName } from '#app/features/profile/UserName';
@@ -111,7 +111,10 @@ export function DmPage() {
             <main className="flex min-h-0 flex-1">
                 <div className="flex min-w-0 flex-1 flex-col">
                     <header className="flex shrink-0 items-baseline gap-[1ch] overflow-hidden border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
-                        <NavToggle />
+                        <PhoneBack
+                            to={strings.home.phone.tabs.direct}
+                            onBack={() => void navigate({ to: '/', search: { tab: 'direct' } })}
+                        />
                         {other ? (
                             <PresenceGlyph userId={other.userId} />
                         ) : (

@@ -16,7 +16,7 @@ import { ThreadPanel } from '#app/features/chat/ThreadPanel';
 import { Inspector } from '#app/features/voice/Inspector';
 import { VoiceStage } from '#app/features/voice/VoiceStage';
 import { SlidePanel } from '#app/features/shell/SlidePanel';
-import { NavToggle } from '#app/features/nav/NavPane';
+import { PhoneBack } from '#app/features/shell/PhoneBack';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { MemberList } from './MemberList';
 import { useServer } from './useServer';
@@ -59,7 +59,15 @@ export function ChannelPage() {
         <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
                 <header className="flex shrink-0 items-baseline gap-[1ch] overflow-hidden border-b border-line px-[2ch] py-1.5 whitespace-nowrap">
-                    <NavToggle />
+                    <PhoneBack
+                        to={server.name}
+                        onBack={() =>
+                            void navigate({
+                                to: '/servers/$serverId',
+                                params: { serverId: server.id },
+                            })
+                        }
+                    />
                     <span className="font-bold text-accent">{glyph}</span>
                     <h1 className="petal-content min-w-0 shrink-0 truncate font-bold max-[640px]:shrink">
                         {channel.name}

@@ -85,7 +85,6 @@ export const shell = {
     panel: {
         resize: (panel: string) => `Resize ${panel.toLowerCase()}`,
         close: (panel: string) => `Close ${panel.toLowerCase()}`,
-        openNav: 'Open navigation',
-        closeNav: 'Close navigation',
     },
+    back: (to: string) => `Back to ${to}`,
 } as const;

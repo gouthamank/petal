@@ -315,32 +315,6 @@ describe('notifications', () => {
     });
 });
 
-describe('on a phone', () => {
-    beforeEach(() =>
-        vi.stubGlobal('matchMedia', (query: string) => ({
-            matches: query === '(max-width: 640px)',
-            media: query,
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-        })),
-    );
-    afterEach(() => vi.unstubAllGlobals());
-
-    it('keeps the nav in a drawer opened from the status line', async () => {
-        const { router } = setup({
-            'GET /api/channels/d1/messages?limit=50': { messages: [], hasMore: false },
-        });
-        const open = await screen.findByRole('button', { name: strings.shell.panel.openNav });
-        expect(screen.queryByRole('navigation', { name: strings.nav.label })).toBeNull();
-
-        await userEvent.click(open);
-        const nav = await screen.findByRole('navigation', { name: strings.nav.label });
-        await userEvent.click(within(nav).getByRole('link', { name: /June/ }));
-        await waitFor(() => expect(router.state.location.pathname).toBe('/dm/d1'));
-        expect(screen.queryByRole('navigation', { name: strings.nav.label })).toBeNull();
-    });
-});
-
 it('pops the inspector out into its own window', async () => {
     setup();
     await ready();

@@ -57,7 +57,7 @@ function useActivity(): (userId: string) => Activity | null {
     };
 }
 
-export function FriendsSection() {
+export function FriendsSection({ addButton = true }: { addButton?: boolean }) {
     const services = useServices();
     const { api, queryClient } = services;
     const phone = useMediaQuery(PHONE);
@@ -136,10 +136,12 @@ export function FriendsSection() {
                     </>
                 }
                 aside={
-                    <Button variant="ghost" onClick={() => setAdding(true)}>
-                        <span aria-hidden>+ </span>
-                        {s.add}
-                    </Button>
+                    addButton && (
+                        <Button variant="ghost" onClick={() => setAdding(true)}>
+                            <span aria-hidden>+ </span>
+                            {s.add}
+                        </Button>
+                    )
                 }
                 className="flex flex-col"
             >

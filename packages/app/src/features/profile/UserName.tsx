@@ -76,7 +76,7 @@ export function UserName({
     );
 }
 
-function ProfileCard({ person }: { person: Person }) {
+export function ProfileCard({ person }: { person: Person }) {
     const services = useServices();
     const router = useRouter();
     const me = useMe();

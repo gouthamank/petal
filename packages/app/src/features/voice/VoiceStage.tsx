@@ -1,7 +1,8 @@
 import type { Participant } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { useEffect, useRef, useState } from 'react';
-import { Box, Button, Choice, cn, Kbd, nameColor, Spinner } from '@petal/ui';
+import { Avatar, Box, Button, Choice, cn, Kbd, nameColor, Spinner } from '@petal/ui';
+import { useServices } from '#app/lib/services';
 import { useRealtime } from '#app/lib/realtime';
 import { Content, rich } from '#app/lib/rich';
 import type { ChatTarget } from '#app/lib/target';
@@ -12,6 +13,7 @@ import { overlay } from '#app/lib/overlays';
 import { prefs, updatePrefs } from '#app/lib/prefs';
 import { isTyping } from '#app/features/shell/useShortcuts';
 import {
+    featuredTile,
     fullscreenTile,
     pinnedTile,
     tileId,
@@ -37,6 +39,11 @@ export function VoiceStage({ target }: { target: ChatTarget }) {
         return m?.name ?? s.someone;
     };
     const inCall = v.channelId === channel.id && v.status !== 'idle' && v.status !== 'error';
+    const phone = useMediaQuery(PHONE);
+
+    if (!inCall && phone) {
+        return <PhonePrejoin target={target} here={here} name={name} />;
+    }
 
     if (!inCall) {
         return (
@@ -205,6 +212,11 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
         tiles[0];
 
     useEffect(() => {
+        featuredTile.set(featured?.id ?? null);
+        return () => featuredTile.set(null);
+    }, [featured?.id]);
+
+    useEffect(() => {
         if (pinned && !tiles.some((t) => t.id === pinned)) pinnedTile.set(null);
         if (full && !tiles.some((t) => t.id === full)) fullscreenTile.set(null);
     }, [tiles, pinned, full]);
@@ -245,12 +257,30 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
                 )
             }
             pinned={pinned === id}
-            onPin={() => {
-                if (pinned !== id && p.callLayout === 'grid')
-                    updatePrefs({ callLayout: 'speaker' });
-                togglePin(id);
-            }}
-            onFullscreen={() => fullscreenTile.set(id)}
+            onPin={
+                phone
+                    ? undefined
+                    : () => {
+                          if (pinned !== id && p.callLayout === 'grid')
+                              updatePrefs({ callLayout: 'speaker' });
+                          togglePin(id);
+                      }
+            }
+            onFullscreen={phone ? undefined : () => fullscreenTile.set(id)}
+            onTap={
+                phone
+                    ? () => {
+                          // Tapping the pinned tile goes back to the grid; any other tile takes the stage.
+                          if (pinned === id && p.callLayout === 'speaker') {
+                              pinnedTile.set(null);
+                              updatePrefs({ callLayout: 'grid' });
+                          } else {
+                              pinnedTile.set(id);
+                              updatePrefs({ callLayout: 'speaker' });
+                          }
+                      }
+                    : undefined
+            }
         />
     );
 
@@ -259,30 +289,49 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
     const side = p.callStrip === 'side' && !phone;
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col gap-[1ch] p-[2ch]">
-            <div className="flex flex-wrap items-center gap-x-[3ch] gap-y-1">
-                <Choice
-                    label={s.view}
-                    value={p.callLayout}
-                    onChange={(callLayout) => updatePrefs({ callLayout })}
-                    options={(['grid', 'speaker'] as const).map((value) => ({
-                        value,
-                        label: s.layouts[value],
-                    }))}
-                />
-                {p.callLayout === 'speaker' && others.length > 0 && !phone && (
+        <div
+            className={cn(
+                'flex min-h-0 flex-1 flex-col',
+                phone ? 'gap-2 p-2.5' : 'gap-[1ch] p-[2ch]',
+            )}
+        >
+            {!phone && (
+                <div className="flex flex-wrap items-center gap-x-[3ch] gap-y-1">
                     <Choice
-                        label={s.strip}
-                        value={p.callStrip}
-                        onChange={(callStrip) => updatePrefs({ callStrip })}
-                        options={(['bottom', 'side'] as const).map((value) => ({
+                        label={s.view}
+                        value={p.callLayout}
+                        onChange={(callLayout) => updatePrefs({ callLayout })}
+                        options={(['grid', 'speaker'] as const).map((value) => ({
                             value,
-                            label: s.strips[value],
+                            label: s.layouts[value],
                         }))}
                     />
-                )}
-            </div>
-            {p.callLayout === 'grid' ? (
+                    {p.callLayout === 'speaker' && others.length > 0 && !phone && (
+                        <Choice
+                            label={s.strip}
+                            value={p.callStrip}
+                            onChange={(callStrip) => updatePrefs({ callStrip })}
+                            options={(['bottom', 'side'] as const).map((value) => ({
+                                value,
+                                label: s.strips[value],
+                            }))}
+                        />
+                    )}
+                </div>
+            )}
+            {phone && p.callLayout === 'grid' ? (
+                <div
+                    className={cn(
+                        'grid min-h-0 flex-1 gap-2 overflow-y-auto',
+                        // One or two people share the height; more go into two columns that scroll.
+                        tiles.length <= 2
+                            ? 'auto-rows-fr'
+                            : 'grid-cols-2 auto-rows-[minmax(160px,1fr)]',
+                    )}
+                >
+                    {tiles.map((t) => tile(t, { fill: true }))}
+                </div>
+            ) : p.callLayout === 'grid' ? (
                 <div className="flex min-h-0 flex-1 flex-col gap-[1ch] overflow-y-auto">
                     {screens.map((t) => tile(t, { large: true }))}
                     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,32ch),1fr))] gap-[1ch]">
@@ -303,10 +352,12 @@ function CallView({ target, name }: { target: ChatTarget; name: (userId: string)
                                 'flex shrink-0 gap-[1ch]',
                                 side
                                     ? 'w-[30ch] flex-col overflow-y-auto'
-                                    : 'flex-row overflow-x-auto [&>*]:w-[28ch] [&>*]:shrink-0',
+                                    : phone
+                                      ? 'h-[96px] flex-row gap-2 overflow-x-auto [&>*]:w-[96px] [&>*]:shrink-0'
+                                      : 'flex-row overflow-x-auto [&>*]:w-[28ch] [&>*]:shrink-0',
                             )}
                         >
-                            {others.map((t) => tile(t))}
+                            {others.map((t) => tile(t, phone ? { fill: true } : {}))}
                         </div>
                     )}
                 </div>
@@ -422,6 +473,68 @@ function FullscreenView({ tiles }: { tiles: Tile[] }) {
                     })}
                 </span>
             </div>
+        </div>
+    );
+}
+
+function PhonePrejoin({
+    target,
+    here,
+    name,
+}: {
+    target: ChatTarget;
+    here: Participant[];
+    name(userId: string): string;
+}) {
+    const { api } = useServices();
+    const { socket } = useRealtime();
+    const me = useMe();
+    const v = voice.use();
+    const image = (userId: string) =>
+        target.members.find((m) => m.userId === userId)?.image ?? null;
+    return (
+        <div className="flex min-h-0 flex-1 animate-rise flex-col gap-3 p-[2ch]">
+            <section className="rounded-box border border-line p-[1.5ch]">
+                <h2 className="mb-2 text-[0.9em] text-dim">{here.length ? s.here : s.empty}</h2>
+                {here.length > 0 && (
+                    <ul className="flex flex-wrap gap-[2ch]">
+                        {here.map((p) => (
+                            <li key={p.userId} className="flex w-[8ch] flex-col items-center gap-1">
+                                <Avatar
+                                    name={name(p.userId)}
+                                    src={api.assetUrl(image(p.userId))}
+                                    size={44}
+                                    className={cn(
+                                        !image(p.userId) && nameColor(p.userId, p.userId === me.id),
+                                    )}
+                                />
+                                <span className="petal-content w-full truncate text-center text-[0.9em]">
+                                    {name(p.userId)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
+            <div className="flex-1" />
+            {v.status === 'error' && v.error && <p className="text-err">✗ {v.error}</p>}
+            <button
+                type="button"
+                disabled={!socket || v.status === 'joining'}
+                onClick={() => socket && void joinVoice(socket, target.channelId, target.serverId)}
+                className="min-h-[52px] rounded-box bg-accent font-bold text-accent-ink outline-none focus-visible:ring-2 focus-visible:ring-fg disabled:opacity-60"
+            >
+                {v.status === 'joining'
+                    ? s.joining
+                    : rich(s.join, {
+                          channel: (
+                              <>
+                                  <span aria-hidden>♪ </span>
+                                  <Content>{target.name}</Content>
+                              </>
+                          ),
+                      })}
+            </button>
         </div>
     );
 }

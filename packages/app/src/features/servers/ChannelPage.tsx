@@ -9,7 +9,12 @@ import { sidePanel } from '#app/lib/panels';
 import { isUnread, readsQuery } from '#app/lib/reads';
 import { useServices } from '#app/lib/services';
 import type { ChatTarget } from '#app/lib/target';
-import { voice } from '#app/voice/store';
+import { participants, voice } from '#app/voice/store';
+import { prefs, updatePrefs } from '#app/lib/prefs';
+import { useSettingsLayer } from '#app/lib/settings';
+import { Content } from '#app/lib/rich';
+import { Elapsed } from '#app/features/voice/Elapsed';
+import { featuredTile, fullscreenTile, pinnedTile } from '#app/features/voice/stage';
 import { inspectorOpen } from '#app/voice/ui';
 import { ChatView } from '#app/features/chat/ChatView';
 import { ThreadPanel } from '#app/features/chat/ThreadPanel';
@@ -48,6 +53,10 @@ export function ChannelPage() {
     const phone = useMediaQuery(PHONE);
     const v = voice.use();
     const markRead = useMarkRead(server.id);
+    const p = prefs.use();
+    const settingsLayer = useSettingsLayer();
+    const here = (participants.use()[channelId] ?? []).length;
+    const inThisCall = v.channelId === channelId && v.status === 'connected';
     const copyLink = useCopyChannelLink();
     const [editing, setEditing] = useState<ChannelEdit | null>(null);
     // Kept after the thread closes, so the panel can slide shut with it still inside.
@@ -91,14 +100,44 @@ export function ChannelPage() {
                     )}
                 </span>
             }
-            groups={channelActions({
-                unread: isUnread(reads?.find((r) => r.channelId === channel.id)),
-                editable: can(target.permissions, 'manageChannels'),
-                markRead: () => markRead([channel.id]),
-                copyLink: () => void copyLink(channel),
-                edit: setEditing,
-                members: { count: members?.length, open: openMembers },
-            })}
+            groups={[
+                ...(inThisCall
+                    ? [
+                          (['grid', 'speaker'] as const).map((layout) => ({
+                              key: layout,
+                              icon: layout === 'grid' ? '▦' : '▣',
+                              label: strings.voice.stage.layouts[layout],
+                              hint: p.callLayout === layout ? '✓' : undefined,
+                              onSelect: () => {
+                                  if (layout === 'grid') pinnedTile.set(null);
+                                  updatePrefs({ callLayout: layout });
+                              },
+                          })),
+                          [
+                              {
+                                  key: 'full',
+                                  icon: '⤢',
+                                  label: strings.voice.stage.fullscreenAction,
+                                  onSelect: () => fullscreenTile.set(featuredTile.get()),
+                              },
+                              {
+                                  key: 'voice',
+                                  icon: '⚙',
+                                  label: strings.voice.stage.voiceSettings,
+                                  onSelect: () => settingsLayer.open('voice'),
+                              },
+                          ],
+                      ]
+                    : []),
+                ...channelActions({
+                    unread: isUnread(reads?.find((r) => r.channelId === channel.id)),
+                    editable: can(target.permissions, 'manageChannels'),
+                    markRead: () => markRead([channel.id]),
+                    copyLink: () => void copyLink(channel),
+                    edit: setEditing,
+                    members: { count: members?.length, open: openMembers },
+                }),
+            ]}
             trigger={
                 <IconButton
                     label={strings.nav.channel.actionsFor(channel.name)}
@@ -141,10 +180,21 @@ export function ChannelPage() {
                                 <span className="text-accent">{glyph}</span>{' '}
                                 <span className="petal-content">{channel.name}</span>
                             </h1>
-                            {channel.topic && (
-                                <span className="petal-content block truncate text-[0.85em] text-dim">
-                                    {channel.topic}
+                            {channel.type === 'voice' ? (
+                                <span className="block truncate text-[0.85em] text-dim">
+                                    {inThisCall && v.since ? (
+                                        <Elapsed since={v.since} />
+                                    ) : (
+                                        <Content>{server.name}</Content>
+                                    )}
+                                    {here > 0 && <> · {strings.voice.bar.inCall(here)}</>}
                                 </span>
+                            ) : (
+                                channel.topic && (
+                                    <span className="petal-content block truncate text-[0.85em] text-dim">
+                                        {channel.topic}
+                                    </span>
+                                )
                             )}
                         </button>
                     ) : (

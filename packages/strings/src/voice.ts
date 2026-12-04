@@ -57,6 +57,9 @@ export const voice = {
     stage: {
         someone: 'Someone',
         empty: 'Nobody is here yet.',
+        here: 'In the call',
+        fullscreenAction: 'Full screen',
+        voiceSettings: 'Voice settings',
         muted: 'Muted',
         deafened: 'Deafened',
         camera: 'Camera on',

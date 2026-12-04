@@ -8,6 +8,8 @@ export const tileId = (kind: 'cam' | 'screen', userId: string): TileId => `${kin
 
 export const pinnedTile = createStore<TileId | null>(null);
 export const fullscreenTile = createStore<TileId | null>(null);
+// The tile the stage is showing biggest, so a menu outside the stage can take it full screen.
+export const featuredTile = createStore<TileId | null>(null);
 export const previewOwnShare = createStore(false);
 
 export function togglePin(id: TileId) {

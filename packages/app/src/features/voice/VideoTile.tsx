@@ -28,6 +28,8 @@ export interface TileProps {
     pinned?: boolean;
     onPin?(): void;
     onFullscreen?(): void;
+    // Phones: tapping the tile pins it, in place of the hover pin button.
+    onTap?(): void;
     actions?: ReactNode;
 }
 
@@ -49,6 +51,7 @@ export function VideoTile({
     pinned,
     onPin,
     onFullscreen,
+    onTap,
     actions,
 }: TileProps) {
     const { api } = useServices();
@@ -79,8 +82,12 @@ export function VideoTile({
     return (
         <div
             ref={box}
+            onClick={(e) => {
+                if (!(e.target as HTMLElement).closest('button')) onTap?.();
+            }}
             className={cn(
                 'group relative flex animate-rise flex-col overflow-hidden rounded-box border border-line bg-bg-2 transition-colors duration-200',
+                onTap && 'cursor-pointer select-none',
                 filled ? 'h-full min-h-0 w-full' : large ? 'min-h-[40vh]' : 'aspect-video',
                 track && 'data-[speaking]:border-ok',
             )}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
 import { Button, cn, Icon, Kbd, Spinner, Tooltip, type IconName } from '@petal/ui';
@@ -106,16 +106,18 @@ export function CallBar() {
     };
     const silenced = v.serverDeafened ? sm.deafenedHint : v.serverMuted ? sm.mutedHint : undefined;
 
-    // Phones keep the controls for the call's own page; everywhere else a dock links back to it.
-    if (phone && viewing !== v.channelId) {
+    // One component for both phone states, so its buttons can glide between them.
+    if (phone) {
         return (
-            <PhoneDock
+            <PhoneCallBar
+                expanded={viewing === v.channelId}
                 title={title}
                 titleIsContent={call.title !== null}
                 place={call.place}
                 nameOf={call.name}
                 onOpen={openCall}
                 silenced={silenced}
+                canShare={canShare}
             />
         );
     }
@@ -134,14 +136,14 @@ export function CallBar() {
                 aria-label={s.open(title)}
                 className="-mx-[0.5ch] flex min-w-0 items-center gap-[1ch] rounded-[3px] px-[0.5ch] text-left outline-none hover:bg-accent/15 focus-visible:bg-accent/15"
             >
-                {v.status !== 'connected' && !phone && <Spinner />}
+                {v.status !== 'connected' && <Spinner />}
                 <span className="truncate font-bold text-accent">
                     <span aria-hidden data-call-origin>
                         {call.glyph}
                     </span>{' '}
                     <span className={cn(call.title !== null && 'petal-content')}>{title}</span>
                 </span>
-                {call.place.text && !phone && (
+                {call.place.text && (
                     <span
                         className={cn('truncate text-dim', call.place.content && 'petal-content')}
                     >
@@ -153,7 +155,7 @@ export function CallBar() {
                     <span className="text-fg">
                         <Elapsed since={v.since} />
                     </span>
-                ) : phone ? null : (
+                ) : (
                     <span className="text-warn">{s.status[v.status]}</span>
                 )}
                 {here > 0 && <span className="text-dim">· {s.inCall(here)}</span>}
@@ -182,13 +184,7 @@ export function CallBar() {
                     {v.serverDeafened ? sm.serverDeafened : sm.serverMuted}
                 </span>
             )}
-            <span
-                className={cn(
-                    phone
-                        ? 'grid w-full auto-cols-fr grid-flow-col gap-x-[1ch] [&_button]:min-h-[44px] [&_button]:w-full'
-                        : 'ml-auto flex flex-wrap items-center gap-x-[2ch]',
-                )}
-            >
+            <span className="ml-auto flex flex-wrap items-center gap-x-[2ch]">
                 {ptt && !silenced && !v.muted && !v.deafened && (
                     <span
                         aria-live="polite"
@@ -240,8 +236,7 @@ export function CallBar() {
                         'screen',
                         () => void toggleScreen(),
                     )}
-                {!phone &&
-                    toggle(inspecting, s.inspect, 'inspect', undefined, 'inspect', toggleInspector)}
+                {toggle(inspecting, s.inspect, 'inspect', undefined, 'inspect', toggleInspector)}
                 <Tooltip content={s.leave}>
                     <Button
                         variant="danger"
@@ -280,96 +275,275 @@ function useSpeaker(channelId: string | null): string | null {
     return talking.at(-1) ?? null;
 }
 
-function PhoneDock({
+const MORPH_MS = 320;
+const MORPH_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
+
+// Plays the change between the compact and expanded bar: kept buttons glide from their old box to
+// the new one, the bar eases to its new height, and anything that just appeared fades in.
+function useMorph(expanded: boolean) {
+    const bar = useRef<HTMLDivElement | null>(null);
+    const mic = useRef<HTMLButtonElement>(null);
+    const hangUp = useRef<HTMLButtonElement>(null);
+    const last = useRef<{ expanded: boolean; mic?: DOMRect; hangUp?: DOMRect; height?: number }>(
+        null,
+    );
+    useLayoutEffect(() => {
+        const now = {
+            expanded,
+            mic: mic.current?.getBoundingClientRect(),
+            hangUp: hangUp.current?.getBoundingClientRect(),
+            height: bar.current?.getBoundingClientRect().height,
+        };
+        const prev = last.current;
+        last.current = now;
+        const el = bar.current;
+        if (!prev || prev.expanded === expanded || !el || typeof el.animate !== 'function') return;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+        const glide = (node: HTMLElement | null, from?: DOMRect, to?: DOMRect) => {
+            if (!node || !from?.width || !to?.width) return;
+            node.animate(
+                [
+                    {
+                        transformOrigin: '0 0',
+                        transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+                    },
+                    { transformOrigin: '0 0', transform: 'none' },
+                ],
+                { duration: MORPH_MS, easing: MORPH_EASE },
+            );
+        };
+        glide(mic.current, prev.mic, now.mic);
+        glide(hangUp.current, prev.hangUp, now.hangUp);
+        if (prev.height && now.height) {
+            el.animate([{ height: `${prev.height}px` }, { height: `${now.height}px` }], {
+                duration: MORPH_MS,
+                easing: MORPH_EASE,
+            });
+        }
+        el.querySelectorAll<HTMLElement>('[data-morph-in]').forEach((node, i) =>
+            node.animate(
+                [
+                    { opacity: 0, transform: 'scale(0.6)' },
+                    { opacity: 1, transform: 'none' },
+                ],
+                {
+                    duration: MORPH_MS,
+                    delay: 30 * i,
+                    easing: MORPH_EASE,
+                    fill: 'backwards',
+                },
+            ),
+        );
+    }, [expanded]);
+    return { bar, mic, hangUp };
+}
+
+function PhoneCallBar({
+    expanded,
     title,
     titleIsContent,
     place,
     nameOf,
     onOpen,
     silenced,
+    canShare,
 }: {
+    expanded: boolean;
     title: string;
     titleIsContent: boolean;
     place: { text: string; content: boolean };
     nameOf(id?: string): string;
     onOpen(): void;
     silenced?: string;
+    canShare: boolean;
 }) {
     const v = voice.use();
+    const { platform } = useServices();
     const enter = useCallBarEntry();
+    const { bar, mic, hangUp } = useMorph(expanded);
+    const attach = useCallback(
+        (el: HTMLDivElement | null) => {
+            bar.current = el;
+            enter(el);
+        },
+        [bar, enter],
+    );
     const speaker = useSpeaker(v.channelId);
     const off = v.muted || v.deafened;
-    const square =
-        'grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[6px] border outline-none focus-visible:ring-2 focus-visible:ring-accent';
+    const size = expanded ? 'h-[56px] w-[56px] rounded-[16px]' : 'h-[44px] w-[44px] rounded-[6px]';
+    const control =
+        'grid shrink-0 place-items-center border outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60';
+    const toggleClass = (on: boolean, filled = false) =>
+        on
+            ? filled
+                ? 'border-accent bg-accent text-accent-ink'
+                : 'border-accent bg-bg text-accent'
+            : 'border-line bg-bg text-fg';
+
     return (
         <div
             role="region"
             data-call-bar
-            ref={enter}
+            ref={attach}
             aria-label={s.region}
-            className="relative flex shrink-0 items-center gap-[1.5ch] border-t-2 border-accent bg-accent/10 px-[2ch] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+            className="relative shrink-0 overflow-hidden border-t-2 border-accent bg-accent/10 px-[2ch] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         >
-            <button
-                type="button"
-                onClick={onOpen}
-                aria-label={s.open(title)}
-                className="flex min-h-[44px] min-w-0 flex-1 items-center gap-[1ch] text-left outline-none focus-visible:bg-accent/15"
-            >
-                <span aria-hidden data-call-origin className="text-ok">
-                    ♪
-                </span>
-                <span className="min-w-0">
-                    <span className="block truncate font-bold text-accent">
-                        <span className={cn(titleIsContent && 'petal-content')}>{title}</span>
-                    </span>
-                    <span className="block truncate text-[0.9em] text-dim">
-                        {v.status === 'connected' && v.since ? (
-                            <Elapsed since={v.since} />
-                        ) : (
-                            <span className="text-warn">{s.status.joining}</span>
-                        )}
-                        {' · '}
-                        {speaker ? (
-                            rich(s.speaking, {
-                                name: (
-                                    <span className="petal-content text-ok">{nameOf(speaker)}</span>
-                                ),
-                            })
-                        ) : (
-                            <span className={cn(place.content && 'petal-content')}>
-                                {place.text}
-                            </span>
-                        )}
-                    </span>
-                </span>
-            </button>
-            <button
-                type="button"
-                onClick={() => void toggleMute()}
-                disabled={!!silenced}
-                aria-label={silenced ?? (v.muted ? s.unmute : s.mute)}
-                aria-pressed={v.muted}
+            {expanded && (v.serverMuted || v.serverDeafened || v.error) && (
+                <p
+                    key="notice"
+                    data-morph-in
+                    className="mb-2 flex items-center gap-[1ch] rounded-box border border-warn px-[1.5ch] py-1.5 text-[0.9em] text-warn"
+                >
+                    {v.serverMuted || v.serverDeafened ? (
+                        <>
+                            <Icon boxed off name={v.serverDeafened ? 'headphones' : 'mic'} />
+                            {v.serverDeafened ? sm.deafenedHint : sm.mutedHint}
+                        </>
+                    ) : (
+                        <>
+                            <span className="min-w-0 flex-1">{v.error}</span>
+                            {v.error === MIC_UNAVAILABLE && (
+                                <Button variant="ghost" onClick={() => void retryMic()}>
+                                    {s.retryMic}
+                                </Button>
+                            )}
+                            {v.error === MIC_BLOCKED && platform.openPrivacySettings && (
+                                <Button
+                                    variant="ghost"
+                                    onClick={() => platform.openPrivacySettings?.('microphone')}
+                                >
+                                    {s.openSettings}
+                                </Button>
+                            )}
+                        </>
+                    )}
+                </p>
+            )}
+            <div
                 className={cn(
-                    square,
-                    off ? 'border-accent text-accent' : 'border-line bg-bg text-fg',
-                    silenced && 'opacity-50',
+                    'flex items-center',
+                    expanded ? 'justify-between gap-2 pb-1' : 'gap-[1.5ch]',
                 )}
             >
-                <Icon
-                    boxed={!!silenced}
-                    name={v.deafened ? 'headphones' : 'mic'}
-                    off={off}
-                    className="text-[18px]"
-                />
-            </button>
-            <button
-                type="button"
-                onClick={(e) => leave(e.currentTarget)}
-                aria-label={s.leave}
-                className={cn(square, 'border-err bg-err text-bg')}
-            >
-                <span aria-hidden>✕</span>
-            </button>
+                {!expanded && (
+                    <button
+                        key="info"
+                        data-morph-in
+                        type="button"
+                        onClick={onOpen}
+                        aria-label={s.open(title)}
+                        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-[1ch] text-left outline-none focus-visible:bg-accent/15"
+                    >
+                        <span aria-hidden data-call-origin className="text-ok">
+                            ♪
+                        </span>
+                        <span className="min-w-0">
+                            <span className="block truncate font-bold text-accent">
+                                <span className={cn(titleIsContent && 'petal-content')}>
+                                    {title}
+                                </span>
+                            </span>
+                            <span className="block truncate text-[0.9em] text-dim">
+                                {v.status === 'connected' && v.since ? (
+                                    <Elapsed since={v.since} />
+                                ) : (
+                                    <span className="text-warn">{s.status.joining}</span>
+                                )}
+                                {' · '}
+                                {speaker ? (
+                                    rich(s.speaking, {
+                                        name: (
+                                            <span className="petal-content text-ok">
+                                                {nameOf(speaker)}
+                                            </span>
+                                        ),
+                                    })
+                                ) : (
+                                    <span className={cn(place.content && 'petal-content')}>
+                                        {place.text}
+                                    </span>
+                                )}
+                            </span>
+                        </span>
+                    </button>
+                )}
+                <button
+                    key="mic"
+                    ref={mic}
+                    type="button"
+                    onClick={() => void toggleMute()}
+                    disabled={!!silenced}
+                    aria-label={silenced ?? (v.muted ? s.unmute : s.mute)}
+                    aria-pressed={v.muted}
+                    className={cn(
+                        control,
+                        size,
+                        silenced ? 'border-warn text-warn' : toggleClass(expanded ? v.muted : off),
+                    )}
+                >
+                    <Icon
+                        boxed={!!silenced}
+                        name={!expanded && v.deafened ? 'headphones' : 'mic'}
+                        off={expanded ? v.muted : off}
+                        className={expanded ? 'text-[22px]' : 'text-[18px]'}
+                    />
+                </button>
+                {expanded && (
+                    <>
+                        <button
+                            key="deafen"
+                            data-morph-in
+                            type="button"
+                            onClick={() => void toggleDeafen()}
+                            disabled={v.serverDeafened}
+                            aria-label={v.deafened ? s.undeafen : s.deafen}
+                            aria-pressed={v.deafened}
+                            className={cn(control, size, toggleClass(v.deafened))}
+                        >
+                            <Icon
+                                name="headphones"
+                                off={v.deafened}
+                                boxed={v.serverDeafened}
+                                className="text-[22px]"
+                            />
+                        </button>
+                        <button
+                            key="camera"
+                            data-morph-in
+                            type="button"
+                            onClick={() => void toggleCamera()}
+                            aria-label={s.camera}
+                            aria-pressed={!!v.local.camera}
+                            className={cn(control, size, toggleClass(!!v.local.camera, true))}
+                        >
+                            <Icon name="camera" off={!v.local.camera} className="text-[22px]" />
+                        </button>
+                        {canShare && (
+                            <button
+                                key="screen"
+                                data-morph-in
+                                type="button"
+                                onClick={() => void toggleScreen()}
+                                aria-label={s.screen}
+                                aria-pressed={!!v.local.screen}
+                                className={cn(control, size, toggleClass(!!v.local.screen, true))}
+                            >
+                                <Icon name="screen" className="text-[22px]" />
+                            </button>
+                        )}
+                    </>
+                )}
+                <button
+                    key="leave"
+                    ref={hangUp}
+                    type="button"
+                    onClick={(e) => leave(e.currentTarget)}
+                    aria-label={s.leave}
+                    className={cn(control, size, 'border-err bg-err text-bg')}
+                >
+                    <Icon name="leave" className={expanded ? 'text-[22px]' : 'text-[18px]'} />
+                </button>
+            </div>
         </div>
     );
 }

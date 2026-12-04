@@ -1,29 +1,35 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { has, PERM, type PermissionKey, type Role, type ServerDetail } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { Box, Button, Check, cn, Field, IconButton, Input, Notice } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import {
     permissionGroups,
     ROLE_COLOURS,
     rolesHighestFirst,
     type ServerPermissions,
 } from '#app/lib/permissions';
-import { keys } from '#app/lib/queries';
-import { named } from '#app/lib/rich';
+import { keys, membersQuery } from '#app/lib/queries';
+import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { usePermissions } from '#app/features/servers/useServer';
+import { Group, GroupLabel, GroupRow, PageBody, PageHeader } from './phone';
 import { useUnsavedEdit, useUnsavedGuard } from './unsaved';
 
 const s = strings.servers.roles;
 
-export function RolesTab() {
+// On phones the list and the editor are separate pages, each with its own back.
+export function RolesTab({ phone }: { phone?: { onBack(): void } }) {
     const { api, queryClient } = useServices();
     const perms = usePermissions();
     const serverId = perms.detail.server.id;
     const roles = rolesHighestFirst(perms.detail.roles);
-    const [selectedId, setSelectedId] = useState<string | null>(roles[0]?.id ?? null);
+    const [selectedId, setSelectedId] = useState<string | null>(
+        phone ? null : (roles[0]?.id ?? null),
+    );
     const selected = roles.find((r) => r.id === selectedId) ?? null;
     const ranked = roles.filter((r) => !r.everyone);
     const guard = useUnsavedGuard();
@@ -68,6 +74,70 @@ export function RolesTab() {
         const neighbour = ranked[index + by];
         return !!neighbour && perms.editsRole(ranked[index]!) && perms.editsRole(neighbour);
     };
+
+    const editor = selected && (
+        <RoleEditor
+            key={selected.id}
+            role={selected}
+            perms={perms}
+            onSaved={(role) => {
+                setRoles((list) => list.map((r) => (r.id === role.id ? role : r)));
+            }}
+            onDeleted={() => {
+                setRoles((list) => list.filter((r) => r.id !== selected.id));
+                setSelectedId(null);
+            }}
+            moves={
+                phone &&
+                !selected.everyone && (
+                    <div className="flex gap-[2ch]">
+                        {([-1, 1] as const).map((by) => (
+                            <Button
+                                key={by}
+                                disabled={!canMove(ranked.indexOf(selected), by)}
+                                onClick={() => void move(selected, by)}
+                            >
+                                {by < 0 ? s.up : s.down}
+                            </Button>
+                        ))}
+                    </div>
+                )
+            }
+        />
+    );
+
+    if (phone) {
+        const server = <Content>{perms.detail.server.name}</Content>;
+        if (selected)
+            return (
+                <>
+                    <PageHeader
+                        title={<Content>{selected.name}</Content>}
+                        subtitle={rich(s.pageSubtitle, { server })}
+                        onBack={() => guard(() => setSelectedId(null))}
+                        backLabel={strings.common.back}
+                    />
+                    <PageBody key={selected.id}>{editor}</PageBody>
+                </>
+            );
+        return (
+            <>
+                <PageHeader
+                    title={s.list}
+                    subtitle={server}
+                    onBack={phone.onBack}
+                    backLabel={strings.common.back}
+                />
+                <PageBody key="roles">
+                    <Group>
+                        <GroupRow glyph="+" label={s.create} accent onClick={() => void create()} />
+                    </Group>
+                    <GroupLabel>{s.highestFirst}</GroupLabel>
+                    <RoleRows roles={roles} onOpen={setSelectedId} />
+                </PageBody>
+            </>
+        );
+    }
 
     return (
         <div className="grid grid-cols-[24ch_minmax(0,1fr)] gap-x-[2ch]">
@@ -121,23 +191,41 @@ export function RolesTab() {
                     })}
                 </ul>
             </div>
-            {selected ? (
-                <RoleEditor
-                    key={selected.id}
-                    role={selected}
-                    perms={perms}
-                    onSaved={(role) => {
-                        setRoles((list) => list.map((r) => (r.id === role.id ? role : r)));
-                    }}
-                    onDeleted={() => {
-                        setRoles((list) => list.filter((r) => r.id !== selected.id));
-                        setSelectedId(null);
-                    }}
-                />
-            ) : (
-                <p className="text-dim">{s.pick}</p>
-            )}
+            {editor || <p className="text-dim">{s.pick}</p>}
         </div>
+    );
+}
+
+function RoleRows({ roles, onOpen }: { roles: Role[]; onOpen(id: string): void }) {
+    const { api } = useServices();
+    const serverId = usePermissions().detail.server.id;
+    const members = useQuery(membersQuery(api, serverId)).data;
+    return (
+        <Group label={s.list}>
+            {roles.map((role) => {
+                const count = members?.filter((m) => m.roleIds.includes(role.id)).length;
+                const sub = role.everyone
+                    ? s.everyoneSub
+                    : [count !== undefined && s.people(count), role.hoist && s.shownSeparately]
+                          .filter(Boolean)
+                          .join(' · ');
+                return (
+                    <GroupRow
+                        key={role.id}
+                        glyph={
+                            <span
+                                className="inline-block size-3 rounded-full bg-dim align-middle"
+                                style={role.color ? { background: role.color } : undefined}
+                            />
+                        }
+                        label={<Content>{role.name}</Content>}
+                        sub={sub}
+                        chevron
+                        onClick={() => onOpen(role.id)}
+                    />
+                );
+            })}
+        </Group>
     );
 }
 
@@ -146,12 +234,15 @@ function RoleEditor({
     perms,
     onSaved,
     onDeleted,
+    moves,
 }: {
     role: Role;
     perms: ServerPermissions;
     onSaved(role: Role): void;
     onDeleted(): void;
+    moves?: ReactNode;
 }) {
+    const phone = useMediaQuery(PHONE);
     const { api } = useServices();
     const serverId = perms.detail.server.id;
     const locked = !perms.editsRole(role);
@@ -241,9 +332,12 @@ function RoleEditor({
                     <div
                         role="radiogroup"
                         aria-label={s.colour}
-                        className="flex flex-wrap items-center gap-[1ch]"
+                        className={cn(
+                            'flex flex-wrap items-center',
+                            phone ? 'gap-[1.5ch]' : 'gap-[1ch]',
+                        )}
                     >
-                        <span className="text-dim">{s.colour}</span>
+                        <span className={cn('text-dim', phone && 'w-full')}>{s.colour}</span>
                         <button
                             type="button"
                             role="radio"
@@ -252,6 +346,7 @@ function RoleEditor({
                             onClick={() => role.color !== null && void saveNow({ color: null })}
                             className={cn(
                                 'px-[0.5ch] outline-none focus-visible:text-accent disabled:opacity-50',
+                                phone && 'h-[40px] rounded-box border border-line px-[1.5ch]',
                                 role.color === null
                                     ? 'text-fg underline'
                                     : 'text-dim hover:text-fg',
@@ -268,10 +363,26 @@ function RoleEditor({
                                 aria-label={s.colourOption(hex)}
                                 disabled={locked}
                                 onClick={() => role.color !== hex && void saveNow({ color: hex })}
-                                style={{ color: hex }}
-                                className="outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:opacity-50"
+                                style={phone ? undefined : { color: hex }}
+                                className={cn(
+                                    'outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:opacity-50',
+                                    phone &&
+                                        'grid size-[40px] place-items-center rounded-box border border-line hover:bg-bg-2 aria-checked:border-fg',
+                                )}
                             >
-                                {role.color === hex ? '■' : '□'}
+                                {phone ? (
+                                    <span
+                                        className={cn(
+                                            'rounded-[4px]',
+                                            role.color === hex ? 'size-[26px]' : 'size-[20px]',
+                                        )}
+                                        style={{ background: hex }}
+                                    />
+                                ) : role.color === hex ? (
+                                    '■'
+                                ) : (
+                                    '□'
+                                )}
                             </button>
                         ))}
                     </div>
@@ -287,22 +398,31 @@ function RoleEditor({
             <div className="flex flex-col gap-2">
                 <span className="text-dim">{s.permissions}</span>
                 {(Object.keys(permissionGroups) as Array<keyof typeof permissionGroups>).map(
-                    (group) => (
-                        <Box key={group} title={s.groups[group]} className="flex flex-col">
-                            {permissionGroups[group].map((key) => (
-                                <Check
-                                    key={key}
-                                    checked={has(bits, key)}
-                                    disabled={locked || !perms.holds(key)}
-                                    onChange={(on) => toggle(key, on)}
-                                >
-                                    {s.perms[key]}
-                                </Check>
-                            ))}
-                        </Box>
-                    ),
+                    (group) => {
+                        const checks = permissionGroups[group].map((key) => (
+                            <Check
+                                key={key}
+                                checked={has(bits, key)}
+                                disabled={locked || !perms.holds(key)}
+                                onChange={(on) => toggle(key, on)}
+                            >
+                                {s.perms[key]}
+                            </Check>
+                        ));
+                        return phone ? (
+                            <section key={group} className="mt-2 flex flex-col gap-2">
+                                <h3 className="text-[0.9em] text-dim">{s.groups[group]}</h3>
+                                {checks}
+                            </section>
+                        ) : (
+                            <Box key={group} title={s.groups[group]} className="flex flex-col">
+                                {checks}
+                            </Box>
+                        );
+                    },
                 )}
             </div>
+            {!locked && moves}
             {!role.everyone && !locked && (
                 <div>
                     {confirmDelete ? (

@@ -61,6 +61,7 @@ export const servers = {
     },
     editChannel: {
         title: 'Edit {channel}',
+        phoneSubtitle: 'Channel settings',
         name: 'Channel name',
         topic: 'Topic',
         topicHint: 'Shown in the channel header',
@@ -101,7 +102,12 @@ export const servers = {
         details: 'Details',
         uses: (used: number, max: number | null) =>
             max ? `${used}/${max} uses` : plural(used, { one: '# use', other: '# uses' }),
-        until: 'Until {date}',
+        endsIn: {
+            minutes: (n: number) =>
+                plural(n, { one: 'Ends in # minute', other: 'Ends in # minutes' }),
+            hours: (n: number) => plural(n, { one: 'Ends in # hour', other: 'Ends in # hours' }),
+            days: (n: number) => plural(n, { one: 'Ends in # day', other: 'Ends in # days' }),
+        },
         neverExpires: 'Never expires',
         revoke: (code: string) => `Revoke ${code}`,
         revoked: 'Revoked {code}',
@@ -109,6 +115,12 @@ export const servers = {
         deleteConfirm: 'Type {server} to confirm',
         deleteServer: 'Delete server',
         deleted: 'Deleted {name}',
+        sections: {
+            general: 'Name and icon',
+            roles: (n: number) => plural(n, { one: '# role', other: '# roles' }),
+            invites: (n: number) => plural(n, { one: '# active', other: '# active' }),
+        },
+        by: 'By {name}',
     },
     roles: {
         list: 'Roles',
@@ -125,6 +137,13 @@ export const servers = {
         everyoneHint: 'Applies to every member of the server.',
         locked: 'This role is at or above your highest role, so you can only view it.',
         moveUp: (name: string) => `Move ${name} up`,
+        up: 'Move up',
+        down: 'Move down',
+        highestFirst: 'Highest first',
+        people: (n: number) => plural(n, { one: '# person', other: '# people' }),
+        shownSeparately: 'Shown separately',
+        everyoneSub: 'Everyone in the server',
+        pageSubtitle: 'Role · {server}',
         moveDown: (name: string) => `Move ${name} down`,
         deleteRole: 'Delete role',
         confirmDelete: 'Delete this role for everyone?',

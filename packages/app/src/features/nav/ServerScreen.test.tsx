@@ -14,11 +14,14 @@ import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
 import { createServices } from '#app/lib/services';
 import { participants } from '#app/voice/store';
+import { reorderingServer } from './useServerMenu';
 import { ada, fakeApi, fakeAuth, platform, serverDetail, sockets } from '#app/test/fakes';
 
 vi.mock('#app/lib/socket', async () => (await import('#app/test/fakes')).mockSocketModule());
 
 const s = strings.nav;
+const st = strings.servers.settings;
+const cp = strings.servers.channelPermissions;
 const general: Channel = {
     id: 'c1',
     serverId: 's1',
@@ -66,6 +69,7 @@ beforeEach(() =>
 afterEach(() => {
     vi.unstubAllGlobals();
     participants.set({});
+    reorderingServer.set(null);
 });
 
 function setup({ owner = true, at = '/servers/s1' } = {}) {
@@ -80,6 +84,8 @@ function setup({ owner = true, at = '/servers/s1' } = {}) {
         'GET /api/servers/s1/members': [member(ada.id, 'Ada'), member('u2', 'June')],
         'GET /api/config': { appUrl: 'https://petal.test' },
         'PUT /api/servers/s1/channels/order': {},
+        'GET /api/servers/s1/invites': [],
+        'GET /api/channels/c1/overrides': [{ roleId: 'everyone', allow: 0, deny: 0 }],
     });
     const services = createServices(platform, { api, auth: fakeAuth() });
     const router = createAppRouter(services, createMemoryHistory({ initialEntries: [at] }));
@@ -233,7 +239,7 @@ it('opens the server menu from a long-press in the root list, dialogs included',
     const menu = await sheet(/Garden/);
     expect(within(menu).getByRole('menuitem', { name: s.server.invite })).toBeInTheDocument();
     await user.click(within(menu).getByRole('menuitem', { name: s.server.settings }));
-    expect(await screen.findByRole('dialog', { name: /Settings/ })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: s.server.settings })).toBeInTheDocument();
 });
 
 it('opens the server in reorder mode when asked from the root list', async () => {
@@ -245,4 +251,51 @@ it('opens the server in reorder mode when asked from the root list', async () =>
     );
     await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1'));
     expect(await screen.findByText(s.reorder.hint)).toBeInTheDocument();
+});
+
+it('opens server settings as pages: sections, roles, then a role', async () => {
+    const user = userEvent.setup();
+    setup();
+    const list = await nav();
+    await user.click(await within(list).findByRole('button', { name: s.server.menu }));
+    await user.click(
+        within(await sheet(/Garden/)).getByRole('menuitem', { name: s.server.settings }),
+    );
+    const page = await screen.findByRole('dialog', { name: s.server.settings });
+    for (const tab of ['general', 'roles', 'invites'] as const)
+        expect(
+            within(page).getByRole('button', { name: new RegExp(st.tabs[tab]) }),
+        ).toBeInTheDocument();
+    expect(within(page).getByRole('button', { name: s.server.delete })).toBeInTheDocument();
+
+    await user.click(within(page).getByRole('button', { name: new RegExp(st.tabs.roles) }));
+    await user.click(await within(page).findByRole('button', { name: /@everyone/ }));
+    expect(await within(page).findByText(strings.servers.roles.everyoneHint)).toBeInTheDocument();
+
+    await user.click(within(page).getByRole('button', { name: strings.common.back }));
+    await user.click(within(page).getByRole('button', { name: strings.common.back }));
+    expect(
+        await within(page).findByRole('button', { name: new RegExp(st.tabs.invites) }),
+    ).toBeInTheDocument();
+});
+
+it('sets a channel exception with an allow, default or deny switch', async () => {
+    const user = userEvent.setup();
+    setup();
+    fireEvent.contextMenu(within(await nav()).getByRole('link', { name: /general/ }));
+    await user.click(
+        within(await sheet(/general/)).getByRole('menuitem', { name: /permissions/i }),
+    );
+    const page = await screen.findByRole('dialog', {
+        name: strings.servers.editChannel.phoneSubtitle,
+    });
+    const send = await within(page).findByRole('radiogroup', {
+        name: strings.servers.roles.perms.sendMessages,
+    });
+    const deny = within(send).getByRole('radio', { name: cp.deny });
+    await user.click(deny);
+    expect(deny).toHaveAttribute('aria-checked', 'true');
+    expect(
+        within(page).getByRole('region', { name: strings.ui.unsaved.message }),
+    ).toBeInTheDocument();
 });

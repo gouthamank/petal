@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
     channelPermissionKeys,
@@ -24,6 +24,7 @@ import {
     Select,
     Spinner,
 } from '@petal/ui';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import { rolesHighestFirst } from '#app/lib/permissions';
 import { keys, overridesQuery } from '#app/lib/queries';
 import { Content, rich } from '#app/lib/rich';
@@ -65,6 +66,7 @@ export function ChannelPermissionsTab({
     const { data, isLoading } = useQuery(overridesQuery(api, channel.id));
     const [draft, setDraft] = useState<Override[] | null>(null);
     const [selected, setSelected] = useState<string | null>(null);
+    const phone = useMediaQuery(PHONE);
 
     useUnsavedEdit({
         dirty: draft !== null && JSON.stringify(draft) !== JSON.stringify(data),
@@ -151,6 +153,118 @@ export function ChannelPermissionsTab({
         setSelected(roleId);
     };
 
+    const remove = (roleId: string) => setDraft(overrides.filter((x) => x.roleId !== roleId));
+    const addRole = (
+        <Field label={s.add}>
+            <Select
+                label={s.add}
+                value={null}
+                placeholder={s.choose}
+                onValueChange={add}
+                options={roles
+                    .filter((r) => !taken.has(r.id) && !isAdmin(r.id))
+                    .map((r) => ({ value: r.id, label: r.name, content: true }))}
+            />
+        </Field>
+    );
+    const exceptionsTitle = rich(s.exceptions, {
+        channel: (
+            <Content>
+                {voice ? '♪ ' : '#'}
+                {channel.name}
+            </Content>
+        ),
+    });
+    const editing = (roleId: string) => (
+        <>
+            {isAdmin(roleId) && (
+                <Notice>
+                    {rich(s.adminRole, {
+                        role: <Content>{nameOf(roleId)}</Content>,
+                    })}
+                </Notice>
+            )}
+            <p className="text-dim">
+                {roleId === everyone.id
+                    ? s.defaultEveryone
+                    : rich(s.defaultRole, {
+                          role: <Content>{nameOf(roleId)}</Content>,
+                      })}
+            </p>
+        </>
+    );
+
+    const exceptions = phone ? (
+        <section className="flex flex-col gap-2">
+            <h2 className="text-[0.9em] text-dim">{exceptionsTitle}</h2>
+            {overrides.map((o) => {
+                const open = current?.roleId === o.roleId;
+                const color = roles.find((r) => r.id === o.roleId)?.color;
+                return (
+                    <div key={o.roleId} className="overflow-hidden rounded-box border border-line">
+                        <div className="flex min-h-[48px] items-center gap-[1ch] pl-[1.5ch]">
+                            <button
+                                type="button"
+                                aria-expanded={open}
+                                onClick={() => setSelected(o.roleId)}
+                                className="flex min-h-[48px] min-w-0 flex-1 items-center gap-[1.5ch] text-left outline-none focus-visible:text-accent"
+                            >
+                                <span
+                                    aria-hidden
+                                    className="size-3 shrink-0 rounded-full bg-dim"
+                                    style={color ? { background: color } : undefined}
+                                />
+                                <span className="petal-content truncate font-bold">
+                                    {nameOf(o.roleId)}
+                                </span>
+                            </button>
+                            <IconButton
+                                label={s.remove(nameOf(o.roleId))}
+                                onClick={() => remove(o.roleId)}
+                                className="h-[44px] w-[44px] shrink-0"
+                            >
+                                <Icon name="cross" large />
+                            </IconButton>
+                        </div>
+                        {open && (
+                            <div className="flex flex-col border-t border-line">
+                                <div className="flex flex-col gap-2 px-[1.5ch] py-2">
+                                    {editing(o.roleId)}
+                                </div>
+                                {applicable.map((key) => (
+                                    <div
+                                        key={key}
+                                        className="flex min-h-[56px] items-center gap-[1.5ch] border-t border-line px-[1.5ch] py-1.5"
+                                    >
+                                        <span className="min-w-0 flex-1 leading-tight">
+                                            <span className="block">{names[key]}</span>
+                                            <span className="block text-[0.85em] text-dim">
+                                                {s.describe[key]}
+                                            </span>
+                                        </span>
+                                        <TriSwitch
+                                            label={names[key]}
+                                            value={stateOf(o.roleId, key)}
+                                            disabled={!perms.holds(key) || isAdmin(o.roleId)}
+                                            defaultLabel={
+                                                defaultFor(o.roleId, key)
+                                                    ? s.defaultOn
+                                                    : s.defaultOff
+                                            }
+                                            onChange={(state) => setState(o.roleId, key, state)}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
+            {!overrides.length && <p className="text-dim">{s.none}</p>}
+            {addRole}
+        </section>
+    ) : null;
+
     return (
         <div className="flex flex-col gap-4">
             {onEditRoles && (
@@ -184,109 +298,127 @@ export function ChannelPermissionsTab({
                 locked={!perms.holds(postKey)}
             />
 
-            <Box
-                title={rich(s.exceptions, {
-                    channel: (
-                        <Content>
-                            {voice ? '♪ ' : '#'}
-                            {channel.name}
-                        </Content>
-                    ),
-                })}
-                className="grid gap-x-[2ch] gap-y-2 sm:grid-cols-[22ch_minmax(0,1fr)]"
-            >
-                <div className="flex flex-col gap-1">
-                    {overrides.map((o) => (
-                        <div
-                            key={o.roleId}
-                            className={cn(
-                                rowClass,
-                                'px-0',
-                                current?.roleId === o.roleId && activeRowClass,
-                            )}
-                        >
-                            <button
-                                type="button"
-                                aria-pressed={current?.roleId === o.roleId}
-                                onClick={() => setSelected(o.roleId)}
-                                className="petal-content min-w-0 flex-1 truncate px-[1ch] text-left outline-none"
+            {exceptions ?? (
+                <Box
+                    title={exceptionsTitle}
+                    className="grid gap-x-[2ch] gap-y-2 sm:grid-cols-[22ch_minmax(0,1fr)]"
+                >
+                    <div className="flex flex-col gap-1">
+                        {overrides.map((o) => (
+                            <div
+                                key={o.roleId}
+                                className={cn(
+                                    rowClass,
+                                    'px-0',
+                                    current?.roleId === o.roleId && activeRowClass,
+                                )}
                             >
-                                {nameOf(o.roleId)}
-                            </button>
-                            <IconButton
-                                label={s.remove(nameOf(o.roleId))}
-                                onClick={() =>
-                                    setDraft(overrides.filter((x) => x.roleId !== o.roleId))
-                                }
-                            >
-                                <Icon name="cross" />
-                            </IconButton>
-                        </div>
-                    ))}
-                    <Field label={s.add}>
-                        <Select
-                            label={s.add}
-                            value={null}
-                            placeholder={s.choose}
-                            onValueChange={add}
-                            options={roles
-                                .filter((r) => !taken.has(r.id) && !isAdmin(r.id))
-                                .map((r) => ({ value: r.id, label: r.name, content: true }))}
-                        />
-                    </Field>
-                </div>
-                <div className="flex min-w-0 flex-col gap-3">
-                    {!current ? (
-                        <p className="text-dim">{s.none}</p>
-                    ) : (
-                        <>
-                            {isAdmin(current.roleId) && (
-                                <Notice>
-                                    {rich(s.adminRole, {
-                                        role: <Content>{nameOf(current.roleId)}</Content>,
+                                <button
+                                    type="button"
+                                    aria-pressed={current?.roleId === o.roleId}
+                                    onClick={() => setSelected(o.roleId)}
+                                    className="petal-content min-w-0 flex-1 truncate px-[1ch] text-left outline-none"
+                                >
+                                    {nameOf(o.roleId)}
+                                </button>
+                                <IconButton
+                                    label={s.remove(nameOf(o.roleId))}
+                                    onClick={() => remove(o.roleId)}
+                                >
+                                    <Icon name="cross" />
+                                </IconButton>
+                            </div>
+                        ))}
+                        {addRole}
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-3">
+                        {!current ? (
+                            <p className="text-dim">{s.none}</p>
+                        ) : (
+                            <>
+                                {editing(current.roleId)}
+                                <b>
+                                    {rich(s.editing, {
+                                        target: <Content>{nameOf(current.roleId)}</Content>,
                                     })}
-                                </Notice>
-                            )}
-                            <p className="text-dim">
-                                {current.roleId === everyone.id
-                                    ? s.defaultEveryone
-                                    : rich(s.defaultRole, {
-                                          role: <Content>{nameOf(current.roleId)}</Content>,
-                                      })}
-                            </p>
-                            <b>
-                                {rich(s.editing, {
-                                    target: <Content>{nameOf(current.roleId)}</Content>,
-                                })}
-                            </b>
-                            {applicable.map((key) => (
-                                <div key={key} className="flex flex-col gap-1">
-                                    <div>
-                                        {names[key]}{' '}
-                                        <span className="text-dim">· {s.describe[key]}</span>
+                                </b>
+                                {applicable.map((key) => (
+                                    <div key={key} className="flex flex-col gap-1">
+                                        <div>
+                                            {names[key]}{' '}
+                                            <span className="text-dim">· {s.describe[key]}</span>
+                                        </div>
+                                        <Choice<State>
+                                            label={names[key]}
+                                            value={stateOf(current.roleId, key)}
+                                            disabled={!perms.holds(key) || isAdmin(current.roleId)}
+                                            onChange={(state) =>
+                                                setState(current.roleId, key, state)
+                                            }
+                                            options={[
+                                                { value: 'deny', label: s.deny },
+                                                {
+                                                    value: 'default',
+                                                    label: defaultFor(current.roleId, key)
+                                                        ? s.defaultOn
+                                                        : s.defaultOff,
+                                                },
+                                                { value: 'allow', label: s.allow },
+                                            ]}
+                                        />
                                     </div>
-                                    <Choice<State>
-                                        label={names[key]}
-                                        value={stateOf(current.roleId, key)}
-                                        disabled={!perms.holds(key) || isAdmin(current.roleId)}
-                                        onChange={(state) => setState(current.roleId, key, state)}
-                                        options={[
-                                            { value: 'deny', label: s.deny },
-                                            {
-                                                value: 'default',
-                                                label: defaultFor(current.roleId, key)
-                                                    ? s.defaultOn
-                                                    : s.defaultOff,
-                                            },
-                                            { value: 'allow', label: s.allow },
-                                        ]}
-                                    />
-                                </div>
-                            ))}
-                        </>
+                                ))}
+                            </>
+                        )}
+                    </div>
+                </Box>
+            )}
+        </div>
+    );
+}
+
+function TriSwitch({
+    label,
+    value,
+    disabled,
+    defaultLabel,
+    onChange,
+}: {
+    label: string;
+    value: State;
+    disabled: boolean;
+    defaultLabel: string;
+    onChange(state: State): void;
+}) {
+    const options: Array<{ value: State; label: string; glyph: ReactNode; on: string }> = [
+        { value: 'allow', label: s.allow, glyph: <Icon name="check" />, on: 'bg-ok text-bg' },
+        { value: 'default', label: defaultLabel, glyph: '·', on: 'bg-select text-fg' },
+        { value: 'deny', label: s.deny, glyph: <Icon name="cross" />, on: 'bg-err text-bg' },
+    ];
+    return (
+        <div
+            role="radiogroup"
+            aria-label={label}
+            className="flex shrink-0 divide-x divide-line overflow-hidden rounded-box border border-line"
+        >
+            {options.map((o) => (
+                <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={value === o.value}
+                    aria-label={o.label}
+                    title={o.label}
+                    disabled={disabled}
+                    onClick={() => onChange(o.value)}
+                    className={cn(
+                        'grid h-[40px] w-[44px] place-items-center font-bold outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset disabled:opacity-50',
+                        value === o.value ? o.on : 'text-dim hover:bg-bg-2 hover:text-fg',
                     )}
-                </div>
-            </Box>
+                >
+                    {o.glyph}
+                </button>
+            ))}
         </div>
     );
 }

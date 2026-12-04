@@ -4,11 +4,13 @@ import { strings } from '@petal/strings';
 import { Box, Button, Dialog, Field, Input, Notice, Tabs } from '@petal/ui';
 import { sortChannels, upsertBy } from '#app/lib/channels';
 import { errorMessage } from '#app/lib/errors';
+import { PHONE, useMediaQuery } from '#app/lib/media';
 import { keys } from '#app/lib/queries';
 import { Content, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { usePermissions } from '#app/features/servers/useServer';
 import { ChannelPermissionsTab } from './ChannelPermissionsTab';
+import { PageBody, PageHeader, PhoneScreen, Segments } from './phone';
 import { useUnsaved, useUnsavedEdit } from './unsaved';
 
 const s = strings.servers.editChannel;
@@ -37,6 +39,55 @@ export function EditChannelDialog({
         label: p.tabs[value],
     }));
     const unsaved = useUnsaved();
+    const phone = useMediaQuery(PHONE);
+    const close = () => unsaved.guard(() => onOpenChange(false));
+    const label = (
+        <Content>
+            {channel.type === 'text' ? '#' : '♪ '}
+            {channel.name}
+        </Content>
+    );
+    const body =
+        tab === 'permissions' ? (
+            <ChannelPermissionsTab
+                channel={channel}
+                onEditRoles={onEditRoles && (() => unsaved.guard(onEditRoles))}
+            />
+        ) : (
+            <OverviewTab
+                channel={channel}
+                deleting={initial === 'delete'}
+                onDeleted={() => onOpenChange(false)}
+            />
+        );
+
+    if (phone)
+        return (
+            <PhoneScreen
+                open={open}
+                onClose={close}
+                title={s.phoneSubtitle}
+                footer={unsaved.footer}
+            >
+                <PageHeader
+                    title={label}
+                    subtitle={s.phoneSubtitle}
+                    onBack={close}
+                    backLabel={c.close}
+                />
+                <div className="shrink-0 px-[2ch] pt-3">
+                    <Segments<Tab>
+                        label={s.phoneSubtitle}
+                        value={tab}
+                        onChange={(next) => unsaved.guard(() => setTab(next))}
+                        options={tabs}
+                    />
+                </div>
+                <unsaved.Provider value={unsaved.value}>
+                    <PageBody key={tab}>{body}</PageBody>
+                </unsaved.Provider>
+            </PhoneScreen>
+        );
 
     return (
         <Dialog
@@ -45,14 +96,7 @@ export function EditChannelDialog({
                 next ? onOpenChange(true) : unsaved.guard(() => onOpenChange(false))
             }
             className={tab === 'permissions' ? 'max-w-[96ch]' : undefined}
-            title={rich(s.title, {
-                channel: (
-                    <Content>
-                        {channel.type === 'text' ? '#' : '♪ '}
-                        {channel.name}
-                    </Content>
-                ),
-            })}
+            title={rich(s.title, { channel: label })}
             footer={unsaved.footer}
         >
             <unsaved.Provider value={unsaved.value}>
@@ -61,18 +105,7 @@ export function EditChannelDialog({
                     onChange={(next) => unsaved.guard(() => setTab(next))}
                     tabs={tabs}
                 />
-                {tab === 'permissions' ? (
-                    <ChannelPermissionsTab
-                        channel={channel}
-                        onEditRoles={onEditRoles && (() => unsaved.guard(onEditRoles))}
-                    />
-                ) : (
-                    <OverviewTab
-                        channel={channel}
-                        deleting={initial === 'delete'}
-                        onDeleted={() => onOpenChange(false)}
-                    />
-                )}
+                {body}
             </unsaved.Provider>
         </Dialog>
     );

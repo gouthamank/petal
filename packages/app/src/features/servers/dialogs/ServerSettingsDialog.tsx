@@ -16,15 +16,19 @@ import {
     Tabs,
 } from '@petal/ui';
 import { errorMessage } from '#app/lib/errors';
-import { invitesQuery, keys } from '#app/lib/queries';
+import { PHONE, useMediaQuery } from '#app/lib/media';
+import { invitesQuery, keys, membersQuery } from '#app/lib/queries';
 import { Content, named, rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
 import { flash } from '#app/lib/status';
 import { usePermissions } from '#app/features/servers/useServer';
+import { LeaveServerDialog } from './LeaveServerDialog';
+import { Group, GroupRow, PageBody, PageHeader, PhoneScreen } from './phone';
 import { RolesTab } from './RolesTab';
 import { useUnsaved, useUnsavedEdit } from './unsaved';
 
 const s = strings.servers.settings;
+const n = strings.nav.server;
 
 export type SettingsTab = 'general' | 'roles' | 'invites' | 'danger';
 
@@ -48,13 +52,36 @@ export function ServerSettingsDialog({
         ] as const
     ).filter((t): t is SettingsTab => !!t);
     const tabs = available.map((value) => ({ value, label: s.tabs[value] }));
+    const phone = useMediaQuery(PHONE);
     const [picked, setTab] = useState<SettingsTab>(initialTab);
+    // Phones show one level at a time; the default tab means "open settings", so start at the list.
+    const [page, setPage] = useState<SettingsTab | null>(null);
     useEffect(() => {
-        if (open) setTab(initialTab);
+        if (!open) return;
+        setTab(initialTab);
+        setPage(initialTab === 'general' ? null : initialTab);
     }, [open, initialTab]);
     const tab: SettingsTab = available.includes(picked) ? picked : (available[0] ?? 'general');
 
     const unsaved = useUnsaved();
+    const close = () => unsaved.guard(() => onOpenChange(false));
+
+    if (phone)
+        return (
+            <PhoneScreen open={open} onClose={close} title={n.settings} footer={unsaved.footer}>
+                <unsaved.Provider value={unsaved.value}>
+                    <PhonePages
+                        server={server}
+                        available={available}
+                        page={page && available.includes(page) ? page : null}
+                        open={setPage}
+                        back={() => unsaved.guard(() => setPage(null))}
+                        close={close}
+                        done={() => onOpenChange(false)}
+                    />
+                </unsaved.Provider>
+            </PhoneScreen>
+        );
 
     return (
         <Dialog
@@ -82,6 +109,118 @@ export function ServerSettingsDialog({
                 </div>
             </unsaved.Provider>
         </Dialog>
+    );
+}
+
+const glyphs: Record<SettingsTab, string> = { general: '⚙', roles: '◆', invites: '+', danger: '' };
+
+function PhonePages({
+    server,
+    available,
+    page,
+    open,
+    back,
+    close,
+    done,
+}: {
+    server: Server;
+    available: SettingsTab[];
+    page: SettingsTab | null;
+    open(page: SettingsTab): void;
+    back(): void;
+    close(): void;
+    done(): void;
+}) {
+    const { api } = useServices();
+    const perms = usePermissions();
+    const members = useQuery(membersQuery(api, server.id)).data;
+    const invites = useQuery({
+        ...invitesQuery(api, server.id),
+        enabled: available.includes('invites'),
+    }).data;
+    const [leaving, setLeaving] = useState(false);
+    const name = <Content>{server.name}</Content>;
+
+    if (page === 'roles') return <RolesTab phone={{ onBack: back }} />;
+    if (page)
+        return (
+            <>
+                <PageHeader
+                    title={s.tabs[page]}
+                    subtitle={name}
+                    onBack={back}
+                    backLabel={strings.common.back}
+                />
+                <PageBody key={page}>
+                    {page === 'general' && <GeneralTab server={server} />}
+                    {page === 'invites' && <InvitesTab serverId={server.id} />}
+                    {page === 'danger' && <DeleteTab server={server} onDone={done} />}
+                </PageBody>
+            </>
+        );
+
+    const sub: Record<SettingsTab, string | undefined> = {
+        general: s.sections.general,
+        roles: s.sections.roles(perms.detail.roles.length),
+        invites: invites && s.sections.invites(invites.length),
+        danger: undefined,
+    };
+    return (
+        <>
+            <PageHeader
+                title={n.settings}
+                subtitle={name}
+                onBack={close}
+                backLabel={strings.common.close}
+            />
+            <PageBody key="list">
+                <div className="flex items-center gap-[1.5ch]">
+                    <Avatar name={server.name} src={api.assetUrl(server.icon)} size={52} />
+                    <span className="min-w-0 leading-tight">
+                        <b className="petal-content block truncate">{server.name}</b>
+                        {members && (
+                            <span className="block text-[0.9em] text-dim">
+                                {n.memberCount(members.length)}
+                            </span>
+                        )}
+                    </span>
+                </div>
+                {available.some((t) => t !== 'danger') && (
+                    <Group>
+                        {available
+                            .filter((t) => t !== 'danger')
+                            .map((t) => (
+                                <GroupRow
+                                    key={t}
+                                    glyph={glyphs[t]}
+                                    label={s.tabs[t]}
+                                    sub={sub[t]}
+                                    chevron
+                                    onClick={() => open(t)}
+                                />
+                            ))}
+                    </Group>
+                )}
+                <Group>
+                    {perms.owner ? (
+                        <GroupRow
+                            glyph={<Icon name="cross" />}
+                            label={n.delete}
+                            danger
+                            onClick={() => open('danger')}
+                        />
+                    ) : (
+                        <GroupRow
+                            glyph="←"
+                            label={n.leave}
+                            danger
+                            onClick={() => setLeaving(true)}
+                        />
+                    )}
+                </Group>
+                <LeaveServerDialog open={leaving} onOpenChange={setLeaving} />
+            </PageBody>
+        </>
     );
 }
 
@@ -178,6 +317,7 @@ function GeneralTab({ server }: { server: Server }) {
 function InvitesTab({ serverId }: { serverId: string }) {
     const { api } = useServices();
     const { data: invites, refetch, isLoading } = useQuery(invitesQuery(api, serverId));
+    const phone = useMediaQuery(PHONE);
 
     const revoke = async (code: string) => {
         try {
@@ -197,6 +337,40 @@ function InvitesTab({ serverId }: { serverId: string }) {
         );
     if (!invites?.length) return <p className="text-dim">{s.noInvites}</p>;
 
+    const until = (expiresAt: string | null) =>
+        expiresAt ? (
+            <span title={new Date(expiresAt).toLocaleString()}>{endsIn(expiresAt)}</span>
+        ) : (
+            s.neverExpires
+        );
+
+    if (phone)
+        return (
+            <Group>
+                {invites.map((invite) => (
+                    <div
+                        key={invite.code}
+                        className="flex min-h-[56px] items-center gap-[1ch] pl-[1.5ch]"
+                    >
+                        <span className="min-w-0 flex-1 leading-tight">
+                            <code className="block text-accent">{invite.code}</code>
+                            <span className="block truncate text-[0.85em] text-dim">
+                                {rich(s.by, { name: <Content>{invite.creatorName}</Content> })} ·{' '}
+                                {s.uses(invite.uses, invite.maxUses)} · {until(invite.expiresAt)}
+                            </span>
+                        </span>
+                        <IconButton
+                            label={s.revoke(invite.code)}
+                            onClick={() => void revoke(invite.code)}
+                            className="h-[44px] w-[44px] shrink-0"
+                        >
+                            <Icon name="cross" large />
+                        </IconButton>
+                    </div>
+                ))}
+            </Group>
+        );
+
     return (
         <div className="grid grid-cols-[10ch_1fr_auto] gap-x-[2ch]">
             <span className="text-dim">{s.code}</span>
@@ -207,16 +381,7 @@ function InvitesTab({ serverId }: { serverId: string }) {
                     <code className="text-accent">{invite.code}</code>
                     <span className="truncate text-dim">
                         <Content>{invite.creatorName}</Content> ·{' '}
-                        {s.uses(invite.uses, invite.maxUses)} ·{' '}
-                        {invite.expiresAt
-                            ? rich(s.until, {
-                                  date: (
-                                      <Content>
-                                          {new Date(invite.expiresAt).toLocaleString()}
-                                      </Content>
-                                  ),
-                              })
-                            : s.neverExpires}
+                        {s.uses(invite.uses, invite.maxUses)} · {until(invite.expiresAt)}
                     </span>
                     <IconButton
                         label={s.revoke(invite.code)}
@@ -228,6 +393,13 @@ function InvitesTab({ serverId }: { serverId: string }) {
             ))}
         </div>
     );
+}
+
+function endsIn(iso: string) {
+    const mins = Math.max(1, Math.round((new Date(iso).getTime() - Date.now()) / 60_000));
+    if (mins < 60) return s.endsIn.minutes(mins);
+    if (mins < 48 * 60) return s.endsIn.hours(Math.round(mins / 60));
+    return s.endsIn.days(Math.round(mins / 1440));
 }
 
 function DeleteTab({ server, onDone }: { server: Server; onDone(): void }) {

@@ -179,6 +179,18 @@ export function MessageList({
         setAtBottom(true);
     }, [target.channelId, scope.threadId]);
 
+    // Images grow their line after the list has scrolled; keep the bottom in view if it was.
+    useEffect(() => {
+        const el = scroller.current;
+        if (!el) return;
+        const keep = (e: Event) => {
+            if (e.target instanceof HTMLImageElement && stick.current)
+                el.scrollTop = el.scrollHeight;
+        };
+        el.addEventListener('load', keep, true);
+        return () => el.removeEventListener('load', keep, true);
+    }, [isLoading]);
+
     if (isLoading) {
         return (
             <div className="flex flex-1 items-center justify-center text-dim">

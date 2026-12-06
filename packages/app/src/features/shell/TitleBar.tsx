@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { strings } from '@petal/strings';
+import { PetalMark } from '@petal/ui';
 
 interface WindowControlsOverlay extends EventTarget {
     visible: boolean;
@@ -24,7 +25,7 @@ export function TitleBar() {
     if (!visible) return null;
     return (
         <div className="petal-titlebar drag-region h-[env(titlebar-area-height)] shrink-0 border-b border-line text-center leading-[env(titlebar-area-height)] text-dim select-none">
-            <span className="text-accent">✿</span> {strings.shell.appName}
+            <PetalMark /> {strings.shell.appName}
         </div>
     );
 }

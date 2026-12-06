@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { dmTitle, type Dm } from '@petal/protocol';
 import { fill, strings } from '@petal/strings';
-import { ActionSheet, Avatar, Button, cn, Icon, RowMore } from '@petal/ui';
+import { ActionSheet, Avatar, Button, cn, Icon, PetalMark, RowMore } from '@petal/ui';
 import { dmsQuery, isDmUnread } from '#app/lib/dms';
 import { friendsQuery } from '#app/lib/friends';
 import { openOverlay } from '#app/lib/overlays';
@@ -310,9 +310,7 @@ export function RootList() {
     return (
         <main className="relative flex min-w-0 flex-1 flex-col">
             <header className="flex h-[52px] shrink-0 items-center gap-[1ch] border-b border-line px-[2ch]">
-                <span aria-hidden className="text-accent">
-                    ✿
-                </span>
+                <PetalMark />
                 <h1 className="flex-1 font-bold">{strings.home.wordmark}</h1>
                 <StatusMenu compact />
             </header>

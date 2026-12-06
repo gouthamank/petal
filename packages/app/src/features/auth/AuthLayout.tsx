@@ -1,7 +1,7 @@
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Outlet } from '@tanstack/react-router';
 import { strings } from '@petal/strings';
-import { Box, Button, cn, Icon, Input, type InputProps } from '@petal/ui';
+import { Box, Button, cn, Icon, Input, PetalMark, type InputProps } from '@petal/ui';
 import { TitleBar } from '#app/features/shell/TitleBar';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 
@@ -12,9 +12,7 @@ export function AuthLayout() {
             <div className="flex min-h-[100dvh] flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
                 <main className="flex flex-1 animate-view-in flex-col px-[20px] pt-5 pb-6">
                     <div className="mb-7 flex items-center gap-[1ch] font-bold">
-                        <span className="text-[18px] text-accent" aria-hidden>
-                            ✿
-                        </span>
+                        <PetalMark className="text-[18px]" />
                         {strings.auth.brand}
                     </div>
                     <Outlet />
@@ -27,10 +25,7 @@ export function AuthLayout() {
             <main className="grid flex-1 place-items-center px-[2ch] py-12">
                 <div className="w-full max-w-[52ch] animate-rise">
                     <div className="mb-6 text-center">
-                        <span className="text-accent" aria-hidden>
-                            ✿
-                        </span>{' '}
-                        <span className="font-bold">{strings.auth.brand}</span>
+                        <PetalMark /> <span className="font-bold">{strings.auth.brand}</span>
                     </div>
                     <Outlet />
                 </div>

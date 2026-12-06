@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { strings } from '@petal/strings';
-import { Avatar, Box, Button, Kbd } from '@petal/ui';
+import { Avatar, Box, Button, Kbd, PetalMark } from '@petal/ui';
 import { openOverlay } from '#app/lib/overlays';
 import { serversQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
@@ -25,7 +25,9 @@ export function HomePage() {
         <main data-region="main" className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto flex max-w-[72ch] animate-rise flex-col gap-6 px-[2ch] py-10">
                 <div className="font-mono leading-tight whitespace-pre text-accent" aria-hidden>
-                    {'  ✿  '}
+                    {'  '}
+                    <PetalMark />
+                    {'  '}
                     {s.wordmark}
                 </div>
                 <h1 className="sr-only">{s.title}</h1>

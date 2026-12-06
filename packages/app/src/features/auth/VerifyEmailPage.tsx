@@ -8,7 +8,7 @@ import { PHONE, useMediaQuery } from '#app/lib/media';
 import { configQuery } from '#app/lib/queries';
 import { rich } from '#app/lib/rich';
 import { useServices } from '#app/lib/services';
-import { AuthButton, AuthCard, linkClass, safeRedirect } from './AuthLayout';
+import { AuthButton, AuthCard, linkClass, safeRedirect, verifyCallback } from './AuthLayout';
 
 const s = strings.auth;
 // The page opens right after a send, so the first resend waits too.
@@ -45,7 +45,7 @@ export function VerifyEmailPage() {
         setStatus('sending');
         const { error } = await auth.sendVerificationEmail({
             email,
-            callbackURL: `${config.appUrl}${redirect ?? ''}`,
+            callbackURL: verifyCallback(platform, config.appUrl, redirect),
         });
         setStatus(error ? 'error' : 'sent');
         wait.restart();

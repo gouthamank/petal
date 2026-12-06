@@ -7,14 +7,21 @@ import { Field, Input, Notice } from '@petal/ui';
 import { configQuery } from '#app/lib/queries';
 import { useServices } from '#app/lib/services';
 import { signUpRoute } from '#app/router';
-import { AuthButton, AuthCard, linkClass, PasswordInput, safeRedirect } from './AuthLayout';
+import {
+    AuthButton,
+    AuthCard,
+    linkClass,
+    PasswordInput,
+    safeRedirect,
+    verifyCallback,
+} from './AuthLayout';
 import { OAuthButtons } from './OAuthButtons';
 import { UsernameField, useUsernameCheck } from './UsernameField';
 
 const s = strings.auth;
 
 export function SignUpPage() {
-    const { auth, api } = useServices();
+    const { auth, api, platform } = useServices();
     const config = useQuery(configQuery(api)).data;
     const navigate = useNavigate();
     const redirect = safeRedirect(signUpRoute.useSearch().redirect);
@@ -37,7 +44,7 @@ export function SignUpPage() {
             username: username.trim().toLowerCase(),
             email,
             password,
-            callbackURL: `${config.appUrl}${redirect ?? ''}`,
+            callbackURL: verifyCallback(platform, config.appUrl, redirect),
         });
         setPending(false);
         if (error) {

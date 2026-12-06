@@ -69,13 +69,25 @@ export const auth = {
         submit: 'Save password',
         pending: 'Saving…',
     },
+    // The page the verification link lands on when the account was made in the desktop app.
+    handoff: {
+        title: 'Email verified',
+        opening: 'Opening Petal to sign you in.',
+        allow: 'If your browser asks, allow it to open Petal.',
+        open: 'Open Petal',
+        browser: 'Continue in the browser',
+        signedIn: "You're signed in to Petal. You can close this tab.",
+        failedTitle: "That link didn't work",
+        failed: 'It may have expired or been used already. Sign in to get a new one.',
+        signInBrowser: 'Sign in',
+    },
     verify: {
         title: 'Check your inbox',
         sentTo: 'We sent a verification link to {email}',
         sentNoEmail: 'We sent you a verification link',
         existing:
             'If this email already has an account, the mail says so and links to sign in instead.',
-        desktop: 'The link opens in your browser. Once verified, come back and sign in.',
+        desktop: 'Open the link and your browser hands you back to Petal, signed in.',
         resent: 'Sent. Check your inbox again.',
         resend: 'Resend email',
         resendIn: (seconds: number) => `Resend in ${seconds}s`,

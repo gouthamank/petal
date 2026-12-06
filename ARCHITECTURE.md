@@ -32,6 +32,7 @@ Petal runs as one process, and much of its live state is in that process's memor
     - `voice:join` on any other instance answers with the host's address, and the client opens its voice signalling socket there. Chat and presence stay on the client's main connection.
     - The per-user session (which call you're in, used for "moved to another device"), the reconnect grace timers and the move placements go in the same registry, keyed by user.
     - Moderation state already lives in Postgres.
+- **Desktop sign-in handoffs.** `services/handoffs.ts` remembers, for 15 minutes, which one-time tokens each browser handoff page handed out, so the page can tell when the desktop app has used one. Any instance can serve the page, the token and the app's redemption, so these records move to Redis with a TTL.
 - **Rate limits.** The token buckets from `services/limits.ts` move to Redis (an atomic script per take), and better-auth's limiter switches to its secondary-storage backend, so limits hold across instances.
 - **Deploys** become rolling with a drain, so calls stop dropping on every deploy:
     1. The instance stops accepting new voice rooms and new sockets; the load balancer sends new connections elsewhere.

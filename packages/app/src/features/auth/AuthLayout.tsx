@@ -4,6 +4,7 @@ import { strings } from '@petal/strings';
 import { Box, Button, cn, Icon, Input, PetalMark, type InputProps } from '@petal/ui';
 import { TitleBar } from '#app/features/shell/TitleBar';
 import { PHONE, useMediaQuery } from '#app/lib/media';
+import type { Platform } from '#app/platform/types';
 
 export function AuthLayout() {
     const phone = useMediaQuery(PHONE);
@@ -133,3 +134,11 @@ export const linkClass = 'text-accent underline-offset-4 hover:underline';
 
 export const safeRedirect = (path?: string) =>
     path?.startsWith('/') && !path.startsWith('//') ? path : undefined;
+
+// Where the verification link returns to. The desktop app's lands on a server page that hands the
+// browser's new session back to the app (and falls back to the web app); everyone else's on the web app.
+export const verifyCallback = (
+    platform: Platform,
+    appUrl: string,
+    redirect: string | undefined,
+): string => (platform.kind === 'desktop' ? '/api/desktop/verified' : `${appUrl}${redirect ?? ''}`);

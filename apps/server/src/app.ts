@@ -107,6 +107,8 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         // A build too old to talk to us is exactly the one whose crashes we want.
         if (path === '/api/client-errors') return;
         if (request.method === 'GET' && path.startsWith('/api/auth/')) return;
+        // Pages and redirects the system browser opens for the desktop app.
+        if (request.method === 'GET' && path.startsWith('/api/desktop/')) return;
         const protocol = parseProtocol(request.headers[PROTOCOL_HEADER]);
         if (protocol >= minProtocol) return;
         request.log.info({ protocol }, 'client too old');

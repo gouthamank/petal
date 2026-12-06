@@ -15,8 +15,10 @@
         "lint": "turbo run lint",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
+        "clean": "node scripts/clean.mjs",
         "infra:up": "docker compose -f infra/docker-compose.dev.yml up -d",
-        "infra:down": "docker compose -f infra/docker-compose.dev.yml down"
+        "infra:down": "docker compose -f infra/docker-compose.dev.yml down",
+        "infra:reset": "docker compose -f infra/docker-compose.dev.yml down -v"
     },
     "devDependencies": {
         "eslint": "^10.16.0",

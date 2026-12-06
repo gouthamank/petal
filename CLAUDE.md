@@ -22,9 +22,11 @@ infra/        docker-compose.dev.yml (postgres, mailpit), docker-compose.prod.ym
 
 ```bash
 pnpm infra:up                         # postgres + mailpit (http://localhost:8025)
+pnpm infra:reset                      # stop them and delete the dev database
 pnpm dev                              # server :3000 + web :5173
 pnpm dev:desktop                      # Electron (renderer on :5174)
 pnpm turbo lint typecheck test        # what CI runs, plus format:check and build
+pnpm clean                            # remove build output and caches (not node_modules, .env or data)
 pnpm --filter @petal/server db:generate --name <change>   # new migration after editing schema.ts
 ```
 

@@ -4,8 +4,6 @@ packages:
   - e2e
 
 allowBuilds:
-  # Downloads the Electron binary on install.
-  electron: true
   esbuild: true
   mediasoup: true
   # Squirrel helper; we ship NSIS.

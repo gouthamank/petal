@@ -10,7 +10,7 @@
         "#desktop/*": "./src/*"
     },
     "scripts": {
-        "predev": "pnpm --filter @petal/app build:worklet && node scripts/build-native.mjs && node scripts/dev-bundle.mjs",
+        "predev": "install-electron && pnpm --filter @petal/app build:worklet && node scripts/build-native.mjs && node scripts/dev-bundle.mjs",
         "dev": "electron-vite dev",
         "prebuild": "pnpm --filter @petal/app build:worklet && node scripts/build-native.mjs",
         "build": "electron-vite build",

@@ -85,7 +85,6 @@ export const settings = {
         intro: 'How conversations are laid out in channels and DMs.',
         layout: 'Message layout',
         imagePreviews: 'Show image previews',
-        imagePreviewsNote: 'Off shows images as files; click one to view it',
         layouts: { tree: 'Tree', grouped: 'Avatars', boxed: 'Boxed', inline: 'Inline' },
     },
     voice: {
@@ -184,8 +183,6 @@ export const settings = {
     },
     keys: {
         title: 'Keys',
-        vim: 'Vim keys',
-        vimNote: '{jk} between channels, {ends}, {modes} in the status line',
-        help: 'Press ? anywhere for the full list.',
+        help: 'Press ? anywhere to bring up this list.',
     },
 } as const;

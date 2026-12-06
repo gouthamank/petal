@@ -1,4 +1,4 @@
-import { memo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { list, plural, strings } from '@petal/strings';
 import {
     Button,
@@ -10,13 +10,18 @@ import {
     MenuGridItem,
     MenuTrigger,
     nameColor,
+    Popover,
+    PopoverAnchor,
+    PopoverContent,
     RowMore,
     Tooltip,
 } from '@petal/ui';
 import type { ChatMessage } from '#app/lib/messages';
 import { can } from '#app/lib/permissions';
 import type { MessageLayout } from '#app/lib/prefs';
-import { ago, fileSize, plainText, QUICK_REACTIONS, time } from './format';
+import { ago, fileSize, plainText, quickReactions, rememberReaction, time } from './format';
+import { EmojiPicker } from './EmojiPicker';
+import { prefs } from '#app/lib/prefs';
 import { decodeMentions } from '#app/lib/mentions';
 import { Content } from '#app/lib/rich';
 import { viewer, viewerScope } from '#app/lib/viewer';
@@ -30,6 +35,23 @@ import { flash } from '#app/lib/status';
 
 const s = strings.chat;
 const t = s.message;
+
+// Mounted only while the reaction menu is open, so lines don't each subscribe to preferences.
+function QuickReactions({ onPick, onMore }: { onPick(emoji: string): void; onMore(): void }) {
+    const recent = prefs.use().recentReactions;
+    return (
+        <>
+            {quickReactions(recent).map((emoji) => (
+                <MenuGridItem key={emoji} label={t.reactWith(emoji)} onSelect={() => onPick(emoji)}>
+                    {emoji}
+                </MenuGridItem>
+            ))}
+            <MenuGridItem label={t.moreReactions} onSelect={onMore}>
+                ⋯
+            </MenuGridItem>
+        </>
+    );
+}
 
 export interface LineActions {
     reply(m: ChatMessage): void;
@@ -104,8 +126,22 @@ export const MessageLine = memo(function MessageLine({
         else setConfirming(true);
     };
 
+    const [picking, setPicking] = useState(false);
+    // Set while the reaction menu hands over to the picker, so the menu doesn't pull focus back.
+    const openingPicker = useRef(false);
+    const react = (emoji: string) => {
+        // Taking a reaction back isn't picking it, so it doesn't count as recent.
+        const taken = m.reactions.some((r) => r.emoji === emoji && r.userIds.includes(meId));
+        if (!taken) rememberReaction(emoji);
+        actions.react(m, emoji);
+    };
+
     // The toolbar hides once the row loses focus, so a closing menu can't return to its button.
     const backToRow = (e: Event) => {
+        if (openingPicker.current) {
+            openingPicker.current = false;
+            return e.preventDefault();
+        }
         const row = document.querySelector<HTMLElement>(`[data-message-id="${m.id}"]`);
         if (!row) return;
         e.preventDefault();
@@ -308,7 +344,7 @@ export const MessageLine = memo(function MessageLine({
             className={cn(
                 'absolute top-0 right-[2ch] flex items-center gap-[0.5ch] bg-bg-2 px-[0.5ch]',
                 // An open menu takes focus and the pointer out of the row; the toolbar must stay as its anchor.
-                confirming
+                confirming || picking
                     ? 'flex'
                     : 'hidden group-focus-within:flex group-hover:flex has-[[aria-expanded=true]]:flex',
             )}
@@ -347,26 +383,43 @@ export const MessageLine = memo(function MessageLine({
                         </Tooltip>
                     )}
                     {canReact && (
-                        <Menu>
-                            <Tooltip content={t.react}>
-                                <MenuTrigger asChild>
-                                    <IconButton label={t.react} data-react="">
-                                        +
-                                    </IconButton>
-                                </MenuTrigger>
-                            </Tooltip>
-                            <MenuGrid onCloseAutoFocus={backToRow}>
-                                {QUICK_REACTIONS.map((emoji) => (
-                                    <MenuGridItem
-                                        key={emoji}
-                                        label={t.reactWith(emoji)}
-                                        onSelect={() => actions.react(m, emoji)}
-                                    >
-                                        {emoji}
-                                    </MenuGridItem>
-                                ))}
-                            </MenuGrid>
-                        </Menu>
+                        <Popover open={picking} onOpenChange={setPicking}>
+                            <Menu>
+                                <PopoverAnchor asChild>
+                                    <span className="inline-flex">
+                                        <Tooltip content={t.react}>
+                                            <MenuTrigger asChild>
+                                                <IconButton label={t.react} data-react="">
+                                                    +
+                                                </IconButton>
+                                            </MenuTrigger>
+                                        </Tooltip>
+                                    </span>
+                                </PopoverAnchor>
+                                <MenuGrid onCloseAutoFocus={backToRow}>
+                                    <QuickReactions
+                                        onPick={react}
+                                        onMore={() => {
+                                            openingPicker.current = true;
+                                            setPicking(true);
+                                        }}
+                                    />
+                                </MenuGrid>
+                            </Menu>
+                            <PopoverContent
+                                align="end"
+                                label={strings.chat.emoji.label}
+                                className="p-0"
+                                onCloseAutoFocus={backToRow}
+                            >
+                                <EmojiPicker
+                                    onPick={(emoji) => {
+                                        react(emoji);
+                                        setPicking(false);
+                                    }}
+                                />
+                            </PopoverContent>
+                        </Popover>
                     )}
                     {mine && !isAction && (
                         <Tooltip content={strings.common.edit}>

@@ -25,7 +25,6 @@ import { MessageRun } from './MessageRun';
 import { MessageSheet } from './MessageSheet';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { focusComposer } from '#app/lib/regions';
-import { keymap, matches } from '#app/lib/keymap';
 import type { ChatMessage } from '#app/lib/messages';
 
 const NEAR_BOTTOM_PX = 120;
@@ -66,11 +65,10 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
     }
     const all = rows(e.currentTarget);
     const at = all.indexOf(row);
-    const vim = prefs.get().vimKeys;
     const next =
-        e.key === 'ArrowUp' || (vim && matches(e, keymap.vimPrev.keys[0]!))
+        e.key === 'ArrowUp'
             ? all[at - 1]
-            : e.key === 'ArrowDown' || (vim && matches(e, keymap.vimNext.keys[0]!))
+            : e.key === 'ArrowDown'
               ? all[at + 1]
               : e.key === 'Home'
                 ? all[0]
@@ -79,8 +77,6 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
                   : undefined;
     if (!next) return;
     e.preventDefault();
-    // Keeps vim j/k from also stepping to the next channel.
-    e.stopPropagation();
     next.focus();
 }
 

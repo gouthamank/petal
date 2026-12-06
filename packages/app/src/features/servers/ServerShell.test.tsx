@@ -14,7 +14,6 @@ import {
 import { fill, strings } from '@petal/strings';
 import { Root } from '#app/Root';
 import { createAppRouter } from '#app/router';
-import { updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
 import {
     ada,
@@ -651,7 +650,6 @@ it('shows renamed members and opens a profile card with the username', async () 
 
 describe('keyboard', () => {
     afterEach(() => {
-        updatePrefs({ vimKeys: false });
         closeOverlay();
     });
 
@@ -694,26 +692,6 @@ describe('keyboard', () => {
         await screen.findByRole('heading', { name: 'general' });
         await userEvent.setup().keyboard('{Alt>}{ArrowDown}{/Alt}');
         await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
-    });
-
-    it('supports j/k and shows the mode when vim keys are on', async () => {
-        updatePrefs({ vimKeys: true });
-        const router = setup();
-        await screen.findByRole('heading', { name: 'general' });
-        expect(screen.getByText(strings.shell.status.normal)).toBeInTheDocument();
-        await userEvent.setup().keyboard('j');
-        await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c2'));
-    });
-
-    it('jumps to the last and first channel with G and gg', async () => {
-        updatePrefs({ vimKeys: true });
-        const router = setup();
-        await screen.findByRole('heading', { name: 'general' });
-        const user = userEvent.setup();
-        await user.keyboard('G');
-        await waitFor(() => expect(router.state.location.pathname).not.toBe('/servers/s1/c1'));
-        await user.keyboard('gg');
-        await waitFor(() => expect(router.state.location.pathname).toBe('/servers/s1/c1'));
     });
 
     describe('panes', () => {
@@ -873,7 +851,6 @@ describe('keyboard', () => {
         expect(within(help).getByText('Ctrl+K')).toBeInTheDocument();
         expect(within(help).getByText('Alt+↑↓')).toBeInTheDocument();
         expect(within(help).getByText('Ctrl+Shift+M')).toBeInTheDocument();
-        expect(within(help).queryByText('gg / G')).not.toBeInTheDocument();
     });
 });
 

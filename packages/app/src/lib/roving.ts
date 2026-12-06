@@ -1,6 +1,4 @@
 import { useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent } from 'react';
-import { keymap, matches } from './keymap';
-import { prefs } from './prefs';
 
 // A list is one tab stop: rows carry `data-row`, one of them tabIndex 0, and arrows move between them.
 const ROW = '[data-row]';
@@ -71,15 +69,10 @@ export function useRovingList<T extends HTMLElement>({
         }
         const all = rowsIn(e.currentTarget, rows);
         const at = all.indexOf(row);
-        const vim = prefs.get().vimKeys;
         const next =
-            e.key === 'ArrowUp' ||
-            (toolbar && e.key === 'ArrowLeft') ||
-            (vim && matches(e, keymap.vimPrev.keys[0]!))
+            e.key === 'ArrowUp' || (toolbar && e.key === 'ArrowLeft')
                 ? all[at - 1]
-                : e.key === 'ArrowDown' ||
-                    (toolbar && e.key === 'ArrowRight') ||
-                    (vim && matches(e, keymap.vimNext.keys[0]!))
+                : e.key === 'ArrowDown' || (toolbar && e.key === 'ArrowRight')
                   ? all[at + 1]
                   : e.key === 'Home'
                     ? all[0]
@@ -88,8 +81,6 @@ export function useRovingList<T extends HTMLElement>({
                       : undefined;
         if (!next) return;
         e.preventDefault();
-        // Keeps the global j/k (next channel) from also firing.
-        e.stopPropagation();
         settle(e.currentTarget, next, rows);
         next.focus();
     };

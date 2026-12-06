@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useRouterState } from '@tanstack/react-router';
 import { Avatar, cn } from '@petal/ui';
 import { dmTitle } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import { dmsQuery } from '#app/lib/dms';
-import { prefs } from '#app/lib/prefs';
 import { serverQuery } from '#app/lib/queries';
 import { Content } from '#app/lib/rich';
 import { useRealtime } from '#app/lib/realtime';
@@ -14,25 +12,9 @@ import { status } from '#app/lib/status';
 import { updateReady } from '#app/lib/updates';
 import { newerAvailable } from '#app/lib/upgrade';
 import { StatusMenu } from '#app/features/dms/StatusMenu';
-import { isTyping } from './useShortcuts';
 import { useMe } from './useMe';
 
 const s = strings.shell;
-
-function useInsertMode() {
-    const [insert, setInsert] = useState(() => isTyping(document.activeElement));
-    useEffect(() => {
-        const update = () => setInsert(isTyping(document.activeElement));
-        const later = () => setTimeout(update, 0);
-        window.addEventListener('focusin', update);
-        window.addEventListener('focusout', later);
-        return () => {
-            window.removeEventListener('focusin', update);
-            window.removeEventListener('focusout', later);
-        };
-    }, []);
-    return insert;
-}
 
 function Location() {
     const { api } = useServices();
@@ -79,8 +61,6 @@ function Location() {
 export function StatusLine() {
     const { state } = useRealtime();
     const message = status.use();
-    const vim = prefs.use().vimKeys;
-    const insert = useInsertMode();
     const { platform } = useServices();
     const update = updateReady.use();
     const newer = newerAvailable.use();
@@ -90,11 +70,6 @@ export function StatusLine() {
             className="petal-statusline flex shrink-0 overflow-hidden border-t border-line whitespace-nowrap"
             aria-label={s.status.label}
         >
-            {vim && (
-                <span className="bg-accent px-[1ch] font-bold text-accent-ink">
-                    <Content>{insert ? s.status.insert : s.status.normal}</Content>
-                </span>
-            )}
             <span className="min-w-0 truncate border-r border-line px-[1ch]">
                 <Location />
             </span>

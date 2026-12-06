@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { strings } from '@petal/strings';
-import { ActionSheet, Button, cn, Dialog, DialogFooter, Icon, nameColor } from '@petal/ui';
+import { ActionSheet, Button, cn, Dialog, DialogFooter, Icon, nameColor, Sheet } from '@petal/ui';
 import { decodeMentions } from '#app/lib/mentions';
 import type { ChatMessage } from '#app/lib/messages';
 import { can } from '#app/lib/permissions';
 import { Content } from '#app/lib/rich';
 import { flash } from '#app/lib/status';
-import { plainText, QUICK_REACTIONS } from './format';
+import { plainText, quickReactions, rememberReaction } from './format';
+import { EmojiPicker } from './EmojiPicker';
+import { prefs } from '#app/lib/prefs';
 import type { LineActions } from './MessageLine';
 import { selectMessageText } from './selectText';
 
@@ -30,6 +32,12 @@ export function MessageSheet({
     actions: LineActions;
 }) {
     const [deleting, setDeleting] = useState<ChatMessage | null>(null);
+    const [picking, setPicking] = useState<ChatMessage | null>(null);
+    const recent = prefs.use().recentReactions;
+    const react = (msg: ChatMessage, emoji: string) => {
+        rememberReaction(emoji);
+        actions.react(msg, emoji);
+    };
     const label = (id: string) => displayName(id, s.unknownUser);
     const text = (msg: ChatMessage) => decodeMentions(msg.content ?? '', label);
 
@@ -133,14 +141,16 @@ export function MessageSheet({
                 >
                     {can(permissions, 'addReactions') && (
                         <div className="flex justify-between border-y border-line px-[1ch] py-2">
-                            {QUICK_REACTIONS.map((emoji) => (
+                            {quickReactions(recent).map((emoji) => (
                                 <button
                                     key={emoji}
                                     type="button"
                                     aria-label={t.reactWith(emoji)}
                                     aria-pressed={reacted.has(emoji)}
                                     onClick={() => {
-                                        actions.react(m, emoji);
+                                        // Taking a reaction back isn't picking it, so it doesn't count as recent.
+                                        if (reacted.has(emoji)) actions.react(m, emoji);
+                                        else react(m, emoji);
                                         onClose();
                                     }}
                                     className={cn(
@@ -151,6 +161,17 @@ export function MessageSheet({
                                     {emoji}
                                 </button>
                             ))}
+                            <button
+                                type="button"
+                                aria-label={t.moreReactions}
+                                onClick={() => {
+                                    setPicking(m);
+                                    onClose();
+                                }}
+                                className="grid h-[44px] w-[40px] place-items-center rounded-box text-xl text-dim outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select"
+                            >
+                                ⋯
+                            </button>
                         </div>
                     )}
                 </ActionSheet>
@@ -160,6 +181,19 @@ export function MessageSheet({
     return (
         <>
             {sheet}
+            <Sheet
+                open={!!picking}
+                onOpenChange={(open) => !open && setPicking(null)}
+                title={strings.chat.emoji.label}
+            >
+                <EmojiPicker
+                    className="h-[60dvh] w-full"
+                    onPick={(emoji) => {
+                        if (picking) react(picking, emoji);
+                        setPicking(null);
+                    }}
+                />
+            </Sheet>
             <Dialog
                 open={!!deleting}
                 onOpenChange={(open) => !open && setDeleting(null)}

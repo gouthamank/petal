@@ -13,10 +13,10 @@ export interface Combo {
 
 // `message` and `stage` keys act on the focused message or the call stage and are handled there,
 // not by the global dispatcher.
-export type Group = 'general' | 'call' | 'message' | 'stage' | 'vim';
+export type Group = 'general' | 'call' | 'message' | 'stage';
 
 interface Binding {
-    keys: Array<Combo | Combo[]>;
+    keys: Combo[];
     group: Group;
     // Fires while a field has focus; bindings without a modifier never do.
     inFields?: boolean;
@@ -68,10 +68,6 @@ export const keymap = {
     stageFull: { keys: [{ key: 'f' }], group: 'stage' },
     tileFull: { keys: [{ key: 'Enter' }], group: 'stage' },
     tilePin: { keys: [{ key: 'p' }], group: 'stage' },
-    vimNext: { keys: [{ key: 'j' }], group: 'vim' },
-    vimPrev: { keys: [{ key: 'k' }], group: 'vim' },
-    vimFirst: { keys: [[{ key: 'g' }, { key: 'g' }]], group: 'vim' },
-    vimLast: { keys: [{ key: 'G' }], group: 'vim' },
 } satisfies Record<string, Binding>;
 
 export type BindingId = keyof typeof keymap;
@@ -99,8 +95,6 @@ export const helpRows: Array<{ ids: BindingId[]; label: string; nth?: number }> 
     { ids: ['stageFull'], label: s.stageFull },
     { ids: ['tileFull'], label: s.tileFull },
     { ids: ['tilePin'], label: s.tilePin },
-    { ids: ['vimNext', 'vimPrev'], label: s.vimStep },
-    { ids: ['vimFirst', 'vimLast'], label: s.vimEnds },
 ];
 
 const NAMES: Record<string, string> = {
@@ -115,7 +109,7 @@ const NAMES: Record<string, string> = {
 const prefix = (c: Combo) =>
     [(c.mod || c.ctrl) && 'Ctrl', c.alt && 'Alt', c.shift && 'Shift'].filter(Boolean).join('+');
 
-// After a modifier a letter reads as its keycap; on its own its case is part of the key (g vs G).
+// After a modifier a letter reads as its keycap (Ctrl+K); on its own it stays as typed (r, +).
 const keyName = (key: string, modified = true) =>
     NAMES[key] ?? (modified && /^[a-z]$/.test(key) ? key.toUpperCase() : key);
 
@@ -124,28 +118,20 @@ const comboLabel = (c: Combo) => {
     return p ? `${p}+${keyName(c.key)}` : keyName(c.key, false);
 };
 
-const sequenceLabel = (k: Combo | Combo[]) =>
-    Array.isArray(k) ? k.map((c) => c.key).join('') : comboLabel(k);
-
-// Arrow pairs with the same modifiers read as one ("Alt+↑↓"); others are listed ("gg / G").
+// Arrow pairs with the same modifiers read as one ("Alt+↑↓"); others are listed ("F6 / Shift+F6").
 export function keyLabel(...ids: BindingId[]): string {
     // One binding with several keys lists them all ("Delete / Backspace").
-    if (ids.length === 1)
-        return (keymap[ids[0]!].keys as Array<Combo | Combo[]>).map(sequenceLabel).join(' / ');
+    if (ids.length === 1) return (keymap[ids[0]!].keys as Combo[]).map(comboLabel).join(' / ');
     return nthLabel(0, ids);
 }
 
 // Labels a binding's alternative keys (F6 or Ctrl+]) by their position.
 export function nthLabel(nth: number, ids: BindingId[]): string {
-    const firsts = ids.map((id) => (keymap[id].keys as Array<Combo | Combo[]>)[nth]!);
-    const arrows = firsts.every((k) => !Array.isArray(k) && k.key.startsWith('Arrow'));
-    if (arrows && firsts.length > 1) {
-        const combos = firsts as Combo[];
-        const p = prefix(combos[0]!);
-        if (p && combos.every((c) => prefix(c) === p))
-            return `${p}+${combos.map((c) => keyName(c.key)).join('')}`;
-    }
-    return firsts.map(sequenceLabel).join(' / ');
+    const firsts = ids.map((id) => (keymap[id].keys as Combo[])[nth]!);
+    const p = prefix(firsts[0]!);
+    if (firsts.length > 1 && p && firsts.every((k) => k.key.startsWith('Arrow') && prefix(k) === p))
+        return `${p}+${firsts.map((k) => keyName(k.key)).join('')}`;
+    return firsts.map(comboLabel).join(' / ');
 }
 
 // For aria-keyshortcuts, which spells modifiers out and has no Cmd/Ctrl alias.

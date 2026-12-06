@@ -1,4 +1,5 @@
 import { strings } from '@petal/strings';
+import { prefs, updatePrefs } from '#app/lib/prefs';
 
 const s = strings.chat;
 
@@ -23,7 +24,17 @@ export function plainText(markdown: string): string {
         .trim();
 }
 
-export const QUICK_REACTIONS = ['👍', '🌸', '😂', '❤️', '🎉', '👀', '🙏', '🔥'];
+const DEFAULT_REACTIONS = ['👍', '🌸', '😂', '❤️', '🎉', '👀', '🙏', '🔥'];
+const QUICK_COUNT = DEFAULT_REACTIONS.length;
+
+// Your recent reactions first, topped up with the defaults.
+export const quickReactions = (recent: string[]) =>
+    [...new Set([...recent, ...DEFAULT_REACTIONS])].slice(0, QUICK_COUNT);
+
+export function rememberReaction(emoji: string) {
+    const recent = prefs.get().recentReactions.filter((e) => e !== emoji);
+    updatePrefs({ recentReactions: [emoji, ...recent].slice(0, QUICK_COUNT) });
+}
 
 export function ago(iso: string, now = Date.now()): string {
     const secs = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));

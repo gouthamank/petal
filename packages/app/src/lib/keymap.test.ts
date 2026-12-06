@@ -8,8 +8,6 @@ it('labels bindings the way the keys help shows them', () => {
     expect(keyLabel('palette')).toBe('Ctrl+K');
     expect(keyLabel('mute')).toBe('Ctrl+Shift+M');
     expect(keyLabel('channelPrev', 'channelNext')).toBe('Alt+↑↓');
-    expect(keyLabel('vimNext', 'vimPrev')).toBe('j / k');
-    expect(keyLabel('vimFirst', 'vimLast')).toBe('gg / G');
     expect(keyLabel('help')).toBe('?');
     expect(keyLabel('msgDelete')).toBe('Delete / Backspace');
     expect(keyLabel('msgReact')).toBe('+');
@@ -28,11 +26,10 @@ it('accepts Cmd or Ctrl for the main modifier and checks the rest exactly', () =
     expect(matches(key('m', { ctrlKey: true }), mute)).toBe(false);
 });
 
-it('matches plain keys by what they type, so ? and G need no shift flag', () => {
+it('matches plain keys by what they type, so ? and + need no shift flag', () => {
     expect(matches(key('?', { shiftKey: true }), keymap.help.keys[0]!)).toBe(true);
-    expect(matches(key('G', { shiftKey: true }), keymap.vimLast.keys[0]!)).toBe(true);
-    expect(matches(key('g'), keymap.vimLast.keys[0]!)).toBe(false);
-    expect(matches(key('k', { ctrlKey: true }), keymap.vimPrev.keys[0]!)).toBe(false);
+    expect(matches(key('+', { shiftKey: true }), keymap.msgReact.keys[0]!)).toBe(true);
+    expect(matches(key('i', { ctrlKey: true }), keymap.composer.keys[0]!)).toBe(false);
 });
 
 it('lists every key of every binding in the keys help exactly once', () => {

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Select as RadixSelect } from 'radix-ui';
 import { cn } from './cn';
 import { Sheet } from './Sheet';
@@ -9,6 +9,9 @@ export interface SelectOption<T extends string> {
     label: ReactNode;
     // User content (device or role names) keeps its own casing under the tui style.
     content?: boolean;
+    // Lets an option preview itself: a theme row in that theme's colours, a font row in its face.
+    style?: CSSProperties;
+    className?: string;
 }
 
 export interface SelectProps<T extends string> {
@@ -97,7 +100,11 @@ function PopoverSelect<T extends string>({
                             <RadixSelect.Item
                                 key={o.value}
                                 value={toRadix(o.value)}
-                                className="petal-menu-item group flex cursor-default items-center gap-[1ch] px-[1ch] text-fg outline-none select-none data-[highlighted]:bg-select"
+                                style={o.style}
+                                className={cn(
+                                    'petal-menu-item group flex cursor-default items-center gap-[1ch] px-[1ch] text-fg outline-none select-none data-[highlighted]:bg-select',
+                                    o.className,
+                                )}
                             >
                                 <span
                                     aria-hidden
@@ -163,6 +170,7 @@ function SheetSelect<T extends string>({
                             type="button"
                             role="option"
                             aria-selected={on}
+                            style={o.style}
                             onClick={() => {
                                 onValueChange(o.value);
                                 setOpen(false);
@@ -170,6 +178,7 @@ function SheetSelect<T extends string>({
                             className={cn(
                                 'flex min-h-[48px] w-full items-center gap-[1ch] px-[2ch] text-left outline-none hover:bg-bg-2 active:bg-select focus-visible:bg-select',
                                 on ? 'text-fg' : 'text-dim',
+                                o.className,
                             )}
                         >
                             <span aria-hidden className="w-[2ch] text-center text-accent">

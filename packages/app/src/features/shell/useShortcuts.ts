@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
-import { keymap, matches, type BindingId, type Combo } from '#app/lib/keymap';
+import { keymap, matches, type BindingId } from '#app/lib/keymap';
 import { openOverlay, overlay } from '#app/lib/overlays';
-import { prefs } from '#app/lib/prefs';
 import { cycleRegion, focusComposer, trackRegions } from '#app/lib/regions';
 import { toggleCamera, toggleDeafen, toggleMute, toggleScreen } from '#app/voice/controller';
 import { toggleInspector } from '#app/voice/ui';
@@ -13,8 +12,6 @@ export const isTyping = (el: Element | null) =>
         el.tagName === 'TEXTAREA' ||
         el.tagName === 'SELECT' ||
         (el as HTMLElement).isContentEditable);
-
-const SEQUENCE_MS = 500;
 
 const dialogOpen = () => !!document.querySelector('[role=dialog]');
 
@@ -38,44 +35,20 @@ export function useShortcuts() {
             camera: () => void toggleCamera(),
             screen: () => void toggleScreen(),
             inspect: () => toggleInspector(),
-            vimNext: () => step(1),
-            vimPrev: () => step(-1),
-            vimFirst: () => step('first'),
-            vimLast: () => step('last'),
         };
-        let pending: { first: Combo; at: number } | null = null;
 
         const onKey = (e: KeyboardEvent) => {
             const busy = !!overlay.get() || isTyping(document.activeElement);
-            const vim = prefs.get().vimKeys;
             for (const [id, binding] of Object.entries(keymap) as Array<
                 [BindingId, (typeof keymap)[BindingId]]
             >) {
                 if (binding.group === 'message' || binding.group === 'stage') continue;
-                if (binding.group === 'vim' && !vim) continue;
                 const inFields = 'inFields' in binding && binding.inFields;
                 if (busy && !inFields) continue;
-                for (const k of binding.keys) {
-                    const hit = Array.isArray(k)
-                        ? !!pending &&
-                          pending.first === k[0] &&
-                          Date.now() - pending.at < SEQUENCE_MS &&
-                          matches(e, k[1]!)
-                        : matches(e, k);
-                    if (!hit) continue;
-                    pending = null;
-                    e.preventDefault();
-                    run[id]?.();
-                    return;
-                }
-            }
-            if (busy) return;
-            pending = null;
-            for (const binding of Object.values(keymap)) {
-                if (binding.group === 'vim' && !vim) continue;
-                for (const k of binding.keys)
-                    if (Array.isArray(k) && matches(e, k[0]!))
-                        pending = { first: k[0]!, at: Date.now() };
+                if (!binding.keys.some((k) => matches(e, k))) continue;
+                e.preventDefault();
+                run[id]?.();
+                return;
             }
         };
         window.addEventListener('keydown', onKey);

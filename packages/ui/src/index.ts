@@ -25,7 +25,7 @@ export { nameColor } from './nameColor';
 export { Notice } from './Notice';
 export { PaneHeader, type PaneHeaderProps } from './PaneHeader';
 export { PetalMark } from './PetalMark';
-export { Popover, PopoverContent, PopoverTrigger } from './Popover';
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './Popover';
 export { Screen } from './Screen';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export { Sheet, type SheetProps } from './Sheet';

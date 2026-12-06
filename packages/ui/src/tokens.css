@@ -263,21 +263,32 @@
     }
 }
 
+/* Each font as its own variable, so the font picker can show every option in its face. */
+:root {
+    --font-jetbrains:
+        'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --font-fira: 'Fira Code Variable', ui-monospace, monospace;
+    --font-geist: 'Geist Mono Variable', ui-monospace, monospace;
+    --font-cascadia: 'Cascadia Code Variable', ui-monospace, monospace;
+    --font-source: 'Source Code Pro Variable', ui-monospace, monospace;
+    --font-system: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
 /* Unlayered so they beat the :root default; skins come later and win over them. */
 html[data-font='fira'] {
-    --petal-font: 'Fira Code Variable', ui-monospace, monospace;
+    --petal-font: var(--font-fira);
 }
 html[data-font='geist'] {
-    --petal-font: 'Geist Mono Variable', ui-monospace, monospace;
+    --petal-font: var(--font-geist);
 }
 html[data-font='cascadia'] {
-    --petal-font: 'Cascadia Code Variable', ui-monospace, monospace;
+    --petal-font: var(--font-cascadia);
 }
 html[data-font='source'] {
-    --petal-font: 'Source Code Pro Variable', ui-monospace, monospace;
+    --petal-font: var(--font-source);
 }
 html[data-font='system'] {
-    --petal-font: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --petal-font: var(--font-system);
 }
 
 /* Styles (data-skin). Unlayered so they win over utilities; tui is the default and needs nothing. */

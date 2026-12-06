@@ -63,6 +63,12 @@ export const chat = {
         formatBar: 'Format selection',
         unknownCommand: 'Unknown command {name} · type / to see them',
     },
+    emoji: {
+        label: 'Emoji',
+        search: 'Search emoji',
+        loading: 'Loading emoji…',
+        empty: 'No emoji found',
+    },
     message: {
         deleted: 'Message deleted',
         edited: '(edited)',
@@ -75,6 +81,7 @@ export const chat = {
         replyInThread: 'Reply in thread',
         react: 'React',
         reactWith: (emoji: string) => `React ${emoji}`,
+        moreReactions: 'More emoji',
         reactedBy: (names: string, emoji: string) => `${names} reacted with ${emoji}`,
         reactedWith: (emoji: string) => `Reacted with ${emoji}`,
         reactedByYou: (emoji: string) => `You reacted with ${emoji}`,

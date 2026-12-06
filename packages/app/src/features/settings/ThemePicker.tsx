@@ -1,7 +1,13 @@
+import type { CSSProperties } from 'react';
 import { Choice, cn, Field, Select } from '@petal/ui';
 import { strings } from '@petal/strings';
 import { activeScheme, prefs, updatePrefs } from '#app/lib/prefs';
-import { themes, type Scheme } from '#app/lib/themes';
+import { themes, type Scheme, type ThemeColors } from '#app/lib/themes';
+
+const themeVars = (c: ThemeColors) =>
+    Object.fromEntries(
+        Object.entries(c).map(([name, value]) => [`--petal-${name}`, value]),
+    ) as CSSProperties;
 
 const s = strings.settings.theme;
 
@@ -23,7 +29,26 @@ function ThemeRow({ scheme }: { scheme: Scheme }) {
                 }
                 options={themes
                     .filter((t) => t.scheme === scheme)
-                    .map((t) => ({ value: t.id, label: s.names[t.id] }))}
+                    .map((t) => ({
+                        value: t.id,
+                        label: (
+                            <span className="inline-flex items-center gap-[1ch]">
+                                <span
+                                    aria-hidden
+                                    className="inline-block size-[0.8em] rounded-[2px]"
+                                    // The accent is Petal pink in nearly every theme; the selection tint is what sets each apart.
+                                    style={{
+                                        background: t.colors.select,
+                                        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${t.colors.fg} 35%, transparent)`,
+                                    }}
+                                />
+                                {s.names[t.id]}
+                            </span>
+                        ),
+                        // The row redefines the colour tokens, so its text, highlight and ● draw in that theme.
+                        style: themeVars(t.colors),
+                        className: 'bg-bg',
+                    }))}
             />
         </Field>
     );

@@ -8,7 +8,6 @@ afterEach(() =>
         lightTheme: 'paper',
         density: 'cozy',
         font: 'jetbrains',
-        vimKeys: false,
     }),
 );
 

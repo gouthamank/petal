@@ -23,8 +23,7 @@ export function AppearanceTab() {
                     checked={p.imagePreviews}
                     onChange={(imagePreviews) => updatePrefs({ imagePreviews })}
                 >
-                    {s.messages.imagePreviews}{' '}
-                    <span className="text-dim">· {s.messages.imagePreviewsNote}</span>
+                    {s.messages.imagePreviews}
                 </Check>
                 <MessageLayoutPicker />
             </Section>
@@ -53,7 +52,11 @@ function AppearanceBox() {
                         label={s.text.font}
                         value={p.font}
                         onValueChange={(font) => updatePrefs({ font })}
-                        options={fonts.map((value) => ({ value, label: s.text.fonts[value] }))}
+                        options={fonts.map((value) => ({
+                            value,
+                            label: s.text.fonts[value],
+                            style: { fontFamily: `var(--font-${value})` },
+                        }))}
                     />
                 </Field>
             )}

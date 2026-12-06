@@ -469,3 +469,13 @@ describe('on a phone', () => {
         expect(screen.queryByRole('tabpanel')).toBeNull();
     });
 });
+
+it('lists every shortcut on the keys tab, with no vim option', async () => {
+    setup('/?settings=keys');
+    const panel = await screen.findByRole('tabpanel');
+    expect(await within(panel).findByText(strings.shell.keys.sections.message)).toBeInTheDocument();
+    expect(within(panel).getByText('Ctrl+K')).toBeInTheDocument();
+    expect(within(panel).getByText('Delete / Backspace')).toBeInTheDocument();
+    expect(within(panel).getByText(strings.shell.keys.tileFull)).toBeInTheDocument();
+    expect(within(panel).queryByRole('checkbox')).not.toBeInTheDocument();
+});

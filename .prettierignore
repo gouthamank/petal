@@ -8,3 +8,6 @@ packages/app/public
 
 .claude
 apps/server/drizzle
+
+# Emoji data copied verbatim from emojibase-data
+packages/app/public/emoji/

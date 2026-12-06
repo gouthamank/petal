@@ -7,6 +7,15 @@ import { MessageLine } from '#app/features/chat/MessageLine';
 import { MessageRun } from '#app/features/chat/MessageRun';
 import { ME, sample, sampleLineProps as lineProps } from '#app/features/chat/samples';
 
+// A stand-in picture drawn inline, so the cards show what an image looks like without loading a file.
+const MINT = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90">' +
+        '<rect width="160" height="90" fill="#a9cba1"/>' +
+        '<g fill="#4f8a55"><ellipse cx="62" cy="52" rx="10" ry="22" transform="rotate(-35 62 52)"/>' +
+        '<ellipse cx="96" cy="50" rx="10" ry="22" transform="rotate(35 96 50)"/>' +
+        '<ellipse cx="80" cy="36" rx="9" ry="20"/></g></svg>',
+)}`;
+
 const runs: ChatMessage[][] = [
     [
         sample('p1', 'june', 'swap is on saturday 🌿', 0),
@@ -15,20 +24,41 @@ const runs: ChatMessage[][] = [
             reactions: [{ emoji: '🌸', userIds: [ME] }],
         }),
     ],
-    [sample('p3', ME, 'basil and mint, **lots** of mint', 2)],
+    [
+        sample('p3', ME, 'basil and mint, **lots** of mint', 2, {
+            attachments: [
+                { id: 'p3a', name: 'mint.png', size: 48_213, mime: 'image/png', url: MINT },
+            ],
+        }),
+    ],
 ];
 
 const s = strings.settings.messages;
 const allLayouts: MessageLayout[] = ['tree', 'grouped', 'boxed', 'inline'];
 
-function Preview({ layout }: { layout: MessageLayout }) {
+// Follows the image previews setting: the picture shows inline when it's on and as a file when it's off.
+function Preview({ layout, showPreviews }: { layout: MessageLayout; showPreviews: boolean }) {
     if (layout === 'inline') {
         return runs
             .flat()
-            .map((m) => <MessageLine key={m.id} message={m} layout="inline" {...lineProps} />);
+            .map((m) => (
+                <MessageLine
+                    key={m.id}
+                    message={m}
+                    layout="inline"
+                    {...lineProps}
+                    showPreviews={showPreviews}
+                />
+            ));
     }
     return runs.map((run) => (
-        <MessageRun key={run[0]!.id} messages={run} layout={layout} {...lineProps} />
+        <MessageRun
+            key={run[0]!.id}
+            messages={run}
+            layout={layout}
+            {...lineProps}
+            showPreviews={showPreviews}
+        />
     ));
 }
 
@@ -86,7 +116,7 @@ export function MessageLayoutPicker() {
                             <span className={cn(selected && 'font-bold text-fg')}>{o.label}</span>
                         </span>
                         <div inert className="bg-bg pt-1 pb-2 text-[0.85em]">
-                            <Preview layout={o.value} />
+                            <Preview layout={o.value} showPreviews={p.imagePreviews} />
                         </div>
                     </div>
                 );

@@ -17,7 +17,6 @@ export interface Prefs {
     density: 'cozy' | 'compact' | 'dense';
     messageLayout: MessageLayout;
     font: Font;
-    vimKeys: boolean;
     micId: string | null;
     cameraId: string | null;
     speakerId: string | null;
@@ -34,6 +33,8 @@ export interface Prefs {
     rootTab: RootTab;
     // How loud each person (and their screen share) plays for you, 0 to 1; missing means full.
     volumes: Record<string, number>;
+    // Emoji you reacted with, newest first; they lead the quick reaction row.
+    recentReactions: string[];
 }
 
 export const fonts = ['jetbrains', 'fira', 'geist', 'cascadia', 'source', 'system'] as const;
@@ -48,7 +49,6 @@ const defaults: Prefs = {
     density: 'cozy',
     messageLayout: 'tree',
     font: 'jetbrains',
-    vimKeys: false,
     micId: null,
     cameraId: null,
     speakerId: null,
@@ -64,6 +64,7 @@ const defaults: Prefs = {
     imagePreviews: true,
     rootTab: 'servers',
     volumes: {},
+    recentReactions: [],
 };
 
 // v2 added a roomier cozy (old compact is now dense); v3 split theme into a mode plus a theme per scheme;
@@ -96,6 +97,8 @@ function load(): Prefs {
         if (stored.rootTab && !rootTabs.includes(stored.rootTab)) delete stored.rootTab;
         delete stored.v;
         delete stored.theme;
+        // Vim keys were dropped; an old saved choice is just ignored.
+        delete (stored as { vimKeys?: boolean }).vimKeys;
         return { ...defaults, ...(stored as Partial<Prefs>) };
     } catch {
         return defaults;

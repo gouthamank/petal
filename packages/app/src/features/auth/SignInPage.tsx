@@ -5,6 +5,7 @@ import { cn, Field, Input, Notice } from '@petal/ui';
 import { signInRoute } from '#app/router';
 import { refreshMe } from '#app/lib/session';
 import { useServices } from '#app/lib/services';
+import { authCode } from '#app/lib/auth';
 import { PHONE, useMediaQuery } from '#app/lib/media';
 import { AuthButton, AuthCard, linkClass, PasswordInput, safeRedirect } from './AuthLayout';
 import { OAuthButtons } from './OAuthButtons';
@@ -31,7 +32,7 @@ export function SignInPage() {
         const { error } = await services.auth.signIn.email({ email, password });
         setPending(false);
         if (error) {
-            if (error.code === 'EMAIL_NOT_VERIFIED') setUnverified(true);
+            if (error.code === authCode('EMAIL_NOT_VERIFIED')) setUnverified(true);
             else setError(error.message ?? s.signIn.failed);
             return;
         }

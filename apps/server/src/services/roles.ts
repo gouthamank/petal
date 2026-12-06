@@ -11,15 +11,16 @@ import { schema, type Db } from '#server/db';
 import { AppError } from '#server/errors';
 import type { PermissionService, ServerAccess } from './permissions';
 import { toRole } from './servers';
+import { strings } from '@petal/strings';
 
 const { roles, memberRoles, channelOverrides } = schema;
 
-const BELOW = 'You can only manage roles below your highest role';
-const NOT_YOURS = 'You cannot grant or remove permissions you do not have';
+const BELOW = strings.errors.roles.below;
+const NOT_YOURS = strings.errors.roles.notYours;
 
 function roleIn(actor: ServerAccess, roleId: string) {
     const role = actor.roles.find((r) => r.id === roleId);
-    if (!role) throw new AppError('NOT_FOUND', 'Role not found');
+    if (!role) throw new AppError('NOT_FOUND', strings.errors.roles.notFound);
     return role;
 }
 
@@ -94,7 +95,8 @@ export function createRoleService(db: Db, permissions: PermissionService) {
         async remove(serverId: string, roleId: string, userId: string): Promise<void> {
             const actor = await manager(serverId, userId);
             const role = roleIn(actor, roleId);
-            if (role.everyone) throw new AppError('BAD_REQUEST', '@everyone cannot be deleted');
+            if (role.everyone)
+                throw new AppError('BAD_REQUEST', strings.errors.roles.everyoneDelete);
             if (role.position >= actor.top) throw new AppError('FORBIDDEN', BELOW);
             await db.transaction(async (tx) => {
                 await tx.delete(roles).where(eq(roles.id, roleId));
@@ -114,7 +116,7 @@ export function createRoleService(db: Db, permissions: PermissionService) {
                 new Set(roleIds).size !== known.size ||
                 !roleIds.every((id) => known.has(id))
             )
-                throw new AppError('BAD_REQUEST', 'Role list does not match the server');
+                throw new AppError('BAD_REQUEST', strings.errors.roles.changed);
             const moves = roleIds
                 .map((id, i) => ({ role: roleIn(actor, id), position: roleIds.length - i }))
                 .filter((m) => m.role.position !== m.position);
@@ -139,12 +141,12 @@ export function createRoleService(db: Db, permissions: PermissionService) {
         ): Promise<void> {
             const actor = await manager(serverId, actorId);
             const target = await permissions.access(serverId, targetId).catch(() => {
-                throw new AppError('NOT_FOUND', 'Member not found');
+                throw new AppError('NOT_FOUND', strings.errors.servers.memberNotFound);
             });
             const next = [...new Set(roleIds)];
             for (const id of next) {
                 if (roleIn(actor, id).everyone)
-                    throw new AppError('BAD_REQUEST', '@everyone cannot be assigned');
+                    throw new AppError('BAD_REQUEST', strings.errors.roles.everyoneAssign);
             }
             const before = new Set(target.memberRoleIds);
             const changed = [
@@ -172,7 +174,7 @@ export function createRoleService(db: Db, permissions: PermissionService) {
                 userId,
             );
             if (!has(mine, 'manageChannels') && !has(server.permissions, 'manageRoles'))
-                throw new AppError('FORBIDDEN', 'You do not have permission to do that');
+                throw new AppError('FORBIDDEN', strings.errors.forbidden);
             return (await permissions.overridesFor([channelId])).map((o) => ({
                 roleId: o.roleId,
                 allow: o.allow,
@@ -192,15 +194,15 @@ export function createRoleService(db: Db, permissions: PermissionService) {
             } = await permissions.requireChannel(channelId, userId, 'manageChannels');
             const key = (o: Pick<Override, 'roleId'>) => o.roleId;
             if (new Set(input.map(key)).size !== input.length)
-                throw new AppError('BAD_REQUEST', 'Each role can only appear once');
+                throw new AppError('BAD_REQUEST', strings.errors.roles.duplicate);
             const next = input
                 .map((o) => ({ ...o, allow: o.allow & CHANNEL_MASK, deny: o.deny & CHANNEL_MASK }))
                 .filter((o) => o.allow || o.deny);
             if (next.some((o) => o.allow & o.deny))
-                throw new AppError('BAD_REQUEST', 'A permission cannot be both allowed and denied');
+                throw new AppError('BAD_REQUEST', strings.errors.roles.allowAndDeny);
             const roleIds = new Set(server.roles.map((r) => r.id));
             if (next.some((o) => !roleIds.has(o.roleId)))
-                throw new AppError('BAD_REQUEST', 'Role not found');
+                throw new AppError('BAD_REQUEST', strings.errors.roles.notFound);
             const current = new Map(
                 (await permissions.overridesFor([channelId])).map((o) => [key(o), o]),
             );

@@ -2,7 +2,7 @@ import { betterAuth } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { bearer, oneTimeToken } from 'better-auth/plugins';
-import { usernameSchema, type OAuthProvider } from '@petal/protocol';
+import { AUTH_ERROR_CODES, usernameSchema, type OAuthProvider } from '@petal/protocol';
 import { strings } from '@petal/strings';
 import type { Db } from './db';
 import { schema } from './db';
@@ -130,13 +130,13 @@ export function createAuth(env: Env, db: Db, mailer: Mailer) {
                         if (!parsed.success) {
                             throw new APIError('BAD_REQUEST', {
                                 message: parsed.error.issues[0]!.message,
-                                code: 'INVALID_USERNAME',
+                                code: AUTH_ERROR_CODES.invalidUsername,
                             });
                         }
                         if (await usernames.taken(parsed.data)) {
                             throw new APIError('BAD_REQUEST', {
                                 message: strings.auth.username.taken,
-                                code: 'USERNAME_TAKEN',
+                                code: AUTH_ERROR_CODES.usernameTaken,
                             });
                         }
                         return { data: { ...data, username: parsed.data } };

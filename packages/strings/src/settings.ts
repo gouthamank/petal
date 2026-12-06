@@ -151,7 +151,7 @@ export const settings = {
             downloading: 'An update is downloading. It will be ready to install shortly.',
             ready: 'An update is ready. Restart from the status line to install it.',
             disabled: 'Updates are only available in installed builds.',
-            error: 'Could not check for updates. Try again later.',
+            error: "Couldn't check for updates. Try again later.",
         },
         links: 'Links',
         source: 'Source code',

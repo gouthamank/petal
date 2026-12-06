@@ -9,6 +9,9 @@ import { handleDeepLink } from './lib/session';
 import { createServices, ServicesProvider, type Services } from './lib/services';
 import { watchKeyboard } from '#app/lib/media';
 import { installReporter } from '#app/lib/report';
+import { watchTitleBarColors } from '#app/lib/titleBar';
+import { configureVoice } from '#app/voice/controller';
+import { screenAudioSource, stopNativeScreenAudio } from '#app/voice/screenAudio';
 import { upgradeRequired } from '#app/lib/upgrade';
 import { UpgradeRequired } from '#app/features/shell/UpgradeRequired';
 
@@ -39,6 +42,11 @@ export async function mount(element: HTMLElement, platform: Platform): Promise<v
     watchKeyboard();
     const services = createServices(platform);
     installReporter(platform, services.tokens);
+    watchTitleBarColors(platform);
+    configureVoice({
+        screenAudio: screenAudioSource(platform),
+        stopScreenAudio: () => stopNativeScreenAudio(platform),
+    });
     await services.tokens.load();
     const router = createAppRouter(services);
     platform.onDeepLink?.((url) => void handleDeepLink(services, router, url));

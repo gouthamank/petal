@@ -10,6 +10,7 @@ import {
 } from '@petal/protocol';
 import { schema, type Db } from '#server/db';
 import { AppError } from '#server/errors';
+import { strings } from '@petal/strings';
 
 const { servers, serverMembers, channels, roles, memberRoles, channelOverrides } = schema;
 
@@ -29,7 +30,7 @@ export interface ServerAccess {
     top: number;
 }
 
-const FORBIDDEN = 'You do not have permission to do that';
+const FORBIDDEN = strings.errors.forbidden;
 
 // Servers a user belongs to, oldest membership first.
 export function joinedServers(db: Db, userId: string) {
@@ -65,7 +66,7 @@ export function createPermissionService(db: Db) {
             .from(serverMembers)
             .innerJoin(servers, eq(servers.id, serverMembers.serverId))
             .where(and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, userId)));
-        if (!row) throw new AppError('NOT_FOUND', 'Server not found');
+        if (!row) throw new AppError('NOT_FOUND', strings.errors.servers.notFound);
         const [allRoles, mine] = await Promise.all([
             serverRoles(serverId),
             db
@@ -116,14 +117,14 @@ export function createPermissionService(db: Db) {
     async function channelRow(channelId: string): Promise<ServerChannelRow> {
         const [row] = await db.select().from(channels).where(eq(channels.id, channelId));
         if (!row?.serverId || row.type === 'dm')
-            throw new AppError('NOT_FOUND', 'Channel not found');
+            throw new AppError('NOT_FOUND', strings.errors.channels.notFound);
         return row as ServerChannelRow;
     }
 
     async function channelAccess(channelId: string, userId: string) {
         const channel = await channelRow(channelId);
         const server = await access(channel.serverId, userId).catch(() => {
-            throw new AppError('NOT_FOUND', 'Channel not found');
+            throw new AppError('NOT_FOUND', strings.errors.channels.notFound);
         });
         const permissions = resolve(server, await overridesFor([channelId]));
         return { channel, server, permissions };
@@ -172,7 +173,8 @@ export function createPermissionService(db: Db) {
         // Hidden channels answer NOT_FOUND so their existence does not leak.
         async requireChannel(channelId: string, userId: string, key?: PermissionKey) {
             const result = await channelAccess(channelId, userId);
-            if (!result.permissions) throw new AppError('NOT_FOUND', 'Channel not found');
+            if (!result.permissions)
+                throw new AppError('NOT_FOUND', strings.errors.channels.notFound);
             if (key && !has(result.permissions, key)) throw new AppError('FORBIDDEN', FORBIDDEN);
             return result;
         },

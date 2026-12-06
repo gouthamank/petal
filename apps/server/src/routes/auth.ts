@@ -6,6 +6,7 @@ import { AppError } from '#server/errors';
 import { sendWebResponse, toWebHeaders } from '#server/http';
 import { createHandoffs } from '#server/services/handoffs';
 import { handoffFailedPage, handoffPage } from './handoffPage';
+import { strings } from '@petal/strings';
 
 export function registerAuthRoutes(http: FastifyInstance, auth: Auth, env: Env): void {
     const handoffs = createHandoffs();
@@ -41,7 +42,7 @@ export function registerAuthRoutes(http: FastifyInstance, auth: Auth, env: Env):
         async (request, reply) => {
             const provider = oauthProviders.find((p) => p === request.params.provider);
             if (!provider || !enabledProviders(env).includes(provider)) {
-                throw new AppError('NOT_FOUND', 'Unknown provider');
+                throw new AppError('NOT_FOUND', strings.errors.unknownProvider);
             }
             const response = await auth.api.signInSocial({
                 body: {

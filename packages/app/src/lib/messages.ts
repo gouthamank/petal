@@ -9,6 +9,7 @@ import {
 } from '@petal/protocol';
 import type { Api } from './api';
 import { friendly, randomKey, whenConnected, type PetalSocket } from './socket';
+import { errorMessage } from './errors';
 
 export interface ChatMessage extends Message {
     clientKey?: string;
@@ -230,7 +231,7 @@ export async function sendMessage(
             await socket.timeout(SEND_TIMEOUT_MS).emitWithAck('message:send', draft),
         );
         if (res.ok) upsertMessage(qc, res.data, tempId);
-        else upsertMessage(qc, { ...temp, pending: false, failed: res.error.message });
+        else upsertMessage(qc, { ...temp, pending: false, failed: errorMessage(res.error) });
     } catch {
         upsertMessage(qc, {
             ...temp,

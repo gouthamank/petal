@@ -92,7 +92,8 @@ export function registerMeRoutes(
 
     http.post('/api/me/avatar', async (request) => {
         const user = await requireUser(auth, request);
-        if (!limits.take(user.id, 'upload')) throw new AppError('RATE_LIMITED', 'Slow down');
+        if (!limits.take(user.id, 'upload'))
+            throw new AppError('RATE_LIMITED', strings.errors.slowDown);
         const image = await storeImageUpload(request, storage, `avatars/${user.id}`);
         await auth.api.updateUser({ headers: toWebHeaders(request.headers), body: { image } });
         await deleteStoredFile(storage, user.image);
@@ -103,7 +104,7 @@ export function registerMeRoutes(
     type FileRoute = { Params: { '*': string }; Querystring: { download?: string } };
     http.get<FileRoute>(`${FILES_PREFIX}*`, async (request, reply) => {
         const file = await storage.get(request.params['*']).catch(() => null);
-        if (!file) throw new AppError('NOT_FOUND', 'File not found');
+        if (!file) throw new AppError('NOT_FOUND', strings.errors.files.notFound);
         const name = request.params['*'].split('/').pop()!;
         return reply
             .header('content-type', file.contentType)

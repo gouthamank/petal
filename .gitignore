@@ -7,9 +7,13 @@ release/
 .env
 .env.local
 packages/app/public/denoise-worklet.js
+packages/app/public/screen-audio-worklet.js
 .DS_Store
 .playwright-mcp/
 storage/
 .env.prod
 test-results/
 playwright-report/
+# Built by apps/desktop/scripts/build-native.mjs
+apps/desktop/native/screen-audio/build/
+apps/desktop/resources/*.node

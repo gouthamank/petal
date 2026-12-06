@@ -4,15 +4,12 @@ import { strings } from '@petal/strings';
 import { Button, cn, Icon, Kbd, Spinner, Tooltip, type IconName } from '@petal/ui';
 import {
     leaveVoice,
-    retryMic,
     toggleCamera,
     toggleDeafen,
     toggleMute,
     toggleScreen,
 } from '#app/voice/controller';
-import { MIC_BLOCKED, MIC_UNAVAILABLE } from '#app/voice/mic';
 import { participants, voice } from '#app/voice/store';
-import { useServices } from '#app/lib/services';
 import { inspectorOpen, inspectorPopped, toggleInspector } from '#app/voice/ui';
 import { prefs } from '#app/lib/prefs';
 import { Content, rich } from '#app/lib/rich';
@@ -26,6 +23,7 @@ import { keyLabel } from './usePushToTalk';
 import { playLeaveRipple, resetCallBarEntry, useCallBarEntry } from './callBarMotion';
 import { watchSpeaking } from '#app/voice/levels';
 import { useMe } from '#app/features/shell/useMe';
+import { CallNotice, micFailed } from './CallNotice';
 
 type CallAction = 'mute' | 'deafen' | 'camera' | 'screen' | 'inspect';
 
@@ -52,7 +50,6 @@ export function CallBar() {
     const inspecting = docked || popped;
     const call = useCallInfo();
     const { pushToTalk: ptt, pttKey } = prefs.use();
-    const { platform } = useServices();
     const here = (participants.use()[v.channelId ?? ''] ?? []).length;
     const navigate = useNavigate();
     const phone = useMediaQuery(PHONE);
@@ -80,10 +77,12 @@ export function CallBar() {
         onClick: () => void,
         danger = false,
         locked?: string,
+        warn = false,
     ) => {
         const button = (
             <Button
                 variant={on ? (danger ? 'danger' : 'primary') : 'default'}
+                className={cn(warn && '!text-warn')}
                 onClick={onClick}
                 disabled={!!locked}
                 aria-label={label}
@@ -185,30 +184,6 @@ export function CallBar() {
                     )}
                     {here > 0 && <span className="text-dim">· {s.inCall(here)}</span>}
                 </button>
-                {v.error && (
-                    <span className="text-warn">
-                        <span aria-hidden>⊗</span> {v.error}
-                        {v.error === MIC_UNAVAILABLE && (
-                            <Button variant="ghost" onClick={() => void retryMic()}>
-                                {s.retryMic}
-                            </Button>
-                        )}
-                        {v.error === MIC_BLOCKED && platform.openPrivacySettings && (
-                            <Button
-                                variant="ghost"
-                                onClick={() => platform.openPrivacySettings?.('microphone')}
-                            >
-                                {s.openSettings}
-                            </Button>
-                        )}
-                    </span>
-                )}
-                {(v.serverMuted || v.serverDeafened) && (
-                    <span className="text-warn">
-                        <Icon boxed off name={v.serverDeafened ? 'headphones' : 'mic'} />{' '}
-                        {v.serverDeafened ? sm.serverDeafened : sm.serverMuted}
-                    </span>
-                )}
                 <span className="ml-auto flex flex-wrap items-center gap-x-[2ch]">
                     {ptt && !silenced && !v.muted && !v.deafened && (
                         <span
@@ -233,6 +208,7 @@ export function CallBar() {
                         () => void toggleMute(),
                         true,
                         silenced,
+                        micFailed(v.error),
                     )}
                     {toggle(
                         v.deafened,
@@ -280,6 +256,7 @@ export function CallBar() {
                     </Tooltip>
                 </span>
             </div>
+            <CallNotice layout="row" />
         </div>
     );
 }
@@ -393,7 +370,6 @@ function PhoneCallBar({
     canShare: boolean;
 }) {
     const v = voice.use();
-    const { platform } = useServices();
     const enter = useCallBarEntry();
     const { bar, mic, hangUp } = useMorph(expanded);
     const attach = useCallback(
@@ -423,37 +399,7 @@ function PhoneCallBar({
             aria-label={s.region}
             className="relative shrink-0 overflow-hidden border-t-2 border-accent bg-accent/10 px-[2ch] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         >
-            {expanded && (v.serverMuted || v.serverDeafened || v.error) && (
-                <p
-                    key="notice"
-                    data-morph-in
-                    className="mb-2 flex items-center gap-[1ch] rounded-box border border-warn px-[1.5ch] py-1.5 text-[0.9em] text-warn"
-                >
-                    {v.serverMuted || v.serverDeafened ? (
-                        <>
-                            <Icon boxed off name={v.serverDeafened ? 'headphones' : 'mic'} />
-                            {v.serverDeafened ? sm.deafenedHint : sm.mutedHint}
-                        </>
-                    ) : (
-                        <>
-                            <span className="min-w-0 flex-1">{v.error}</span>
-                            {v.error === MIC_UNAVAILABLE && (
-                                <Button variant="ghost" onClick={() => void retryMic()}>
-                                    {s.retryMic}
-                                </Button>
-                            )}
-                            {v.error === MIC_BLOCKED && platform.openPrivacySettings && (
-                                <Button
-                                    variant="ghost"
-                                    onClick={() => platform.openPrivacySettings?.('microphone')}
-                                >
-                                    {s.openSettings}
-                                </Button>
-                            )}
-                        </>
-                    )}
-                </p>
-            )}
+            <CallNotice key={expanded ? 'box' : 'strip'} layout={expanded ? 'box' : 'strip'} />
             <div
                 className={cn(
                     'flex items-center',
@@ -513,7 +459,7 @@ function PhoneCallBar({
                     className={cn(
                         control,
                         size,
-                        silenced
+                        silenced || micFailed(v.error)
                             ? 'border-warn text-warn hover:bg-bg-2'
                             : toggleClass(expanded ? v.muted : off),
                     )}

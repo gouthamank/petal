@@ -1,19 +1,26 @@
 import { z } from 'zod';
+import { strings } from '@petal/strings';
 import type { AckError } from './ack';
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 32;
 export const USERNAME_CHANGE_COOLDOWN_HOURS = 24;
 
+// Codes Petal adds to better-auth's errors, whose own `code` field is any string.
+export const AUTH_ERROR_CODES = {
+    invalidUsername: 'INVALID_USERNAME',
+    usernameTaken: 'USERNAME_TAKEN',
+} as const;
+
 export const usernameSchema = z
     .string()
     .trim()
     .toLowerCase()
-    .min(USERNAME_MIN)
-    .max(USERNAME_MAX)
-    .regex(/^[a-z0-9_.]+$/, 'Use letters, numbers, dots and underscores')
+    .min(USERNAME_MIN, strings.auth.username.invalid)
+    .max(USERNAME_MAX, strings.auth.username.invalid)
+    .regex(/^[a-z0-9_.]+$/, strings.auth.username.invalid)
     .refine((v) => !v.startsWith('.') && !v.endsWith('.') && !v.includes('..'), {
-        message: 'Dots can only go between other characters',
+        message: strings.errors.validation.usernameDots,
     });
 
 export function suggestUsername(source: string): string {
@@ -61,7 +68,7 @@ export const updateMeInput = z
         username: usernameSchema.optional(),
     })
     .refine((v) => v.name !== undefined || v.username !== undefined, {
-        message: 'Nothing to update',
+        message: strings.errors.validation.nothingToUpdate,
     });
 export type UpdateMeInput = z.infer<typeof updateMeInput>;
 

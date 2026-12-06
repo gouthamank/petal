@@ -9,6 +9,7 @@ import { createAppRouter } from '#app/router';
 import { prefs, updatePrefs } from '#app/lib/prefs';
 import { createServices } from '#app/lib/services';
 import { idleVoice, participants, voice } from '#app/voice/store';
+import { MIC_UNAVAILABLE } from '#app/voice/mic';
 import { pinnedTile } from './stage';
 import { ada, fakeApi, fakeAuth, platform, serverDetail } from '#app/test/fakes';
 
@@ -17,6 +18,7 @@ vi.mock('#app/voice/controller', async (orig) => ({
     ...(await orig<typeof import('#app/voice/controller')>()),
     joinVoice: vi.fn(async () => {}),
     toggleDeafen: vi.fn(async () => {}),
+    retryMic: vi.fn(async () => {}),
 }));
 const controller = await import('#app/voice/controller');
 
@@ -143,4 +145,31 @@ it('pins a tile on tap and goes back to the grid on a second tap', async () => {
     expect(prefs.get().callLayout).toBe('grid');
     expect(pinnedTile.get()).toBeNull();
     expect(screen.queryByRole('radio', { name: new RegExp(s.stage.layouts.grid) })).toBeNull();
+});
+
+it('keeps a call problem in view while the bar is compact, with its fix one tap away', async () => {
+    const user = userEvent.setup();
+    const { router } = setup();
+    await screen.findByRole('button', { name: /Join/ });
+    await settle();
+    join();
+    await act(() => router.navigate({ to: '/servers/$serverId', params: { serverId: 's1' } }));
+    act(() => voice.set({ ...voice.get(), error: MIC_UNAVAILABLE }));
+    const bar = await screen.findByRole('region', { name: s.bar.region });
+    const notice = within(bar).getByRole('status');
+    expect(notice).toHaveTextContent(MIC_UNAVAILABLE);
+    await user.click(within(notice).getByRole('button', { name: s.bar.retryMic }));
+    expect(controller.retryMic).toHaveBeenCalled();
+
+    act(() => voice.set({ ...voice.get(), serverMuted: true }));
+    expect(within(bar).getByRole('status')).toHaveTextContent(s.moderation.serverMuted);
+    await act(() =>
+        router.navigate({
+            to: '/servers/$serverId/$channelId',
+            params: { serverId: 's1', channelId: 'c2' },
+        }),
+    );
+    await waitFor(() =>
+        expect(within(bar).getByRole('status')).toHaveTextContent(s.moderation.mutedHint),
+    );
 });

@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Auth, AuthUser } from './auth';
 import { AppError } from './errors';
+import { strings } from '@petal/strings';
 
 export function toWebHeaders(source: IncomingHttpHeaders): Headers {
     const headers = new Headers();
@@ -25,7 +26,7 @@ export async function sendWebResponse(reply: FastifyReply, response: Response): 
 
 export async function requireUser(auth: Auth, request: FastifyRequest): Promise<AuthUser> {
     const session = await auth.api.getSession({ headers: toWebHeaders(request.headers) });
-    if (!session) throw new AppError('UNAUTHORIZED', 'Sign in required');
+    if (!session) throw new AppError('UNAUTHORIZED', strings.errors.signInRequired);
     return session.user;
 }
 

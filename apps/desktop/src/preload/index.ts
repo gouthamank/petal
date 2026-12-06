@@ -40,6 +40,8 @@ const bridge: PetalBridge = {
         ipcRenderer.on(IPC.screenPick, listener);
         return () => ipcRenderer.removeListener(IPC.screenPick, listener);
     },
+    stopScreenAudio: () => ipcRenderer.send(IPC.screenAudioStop),
+    setTitleBarColors: (colors) => ipcRenderer.send(IPC.titleBarColors, colors),
     setTrayState: (state) => ipcRenderer.send(IPC.trayState, state),
     onTrayAction: (listener) => listen(IPC.trayAction, listener),
     onIdleChange: (listener) => listen(IPC.idle, listener),
@@ -50,3 +52,8 @@ const bridge: PetalBridge = {
 };
 
 contextBridge.exposeInMainWorld('petal', bridge);
+
+// Ports can't cross the context bridge; posting to the page's window is Electron's way to hand one over.
+ipcRenderer.on(IPC.screenAudio, (event) => {
+    window.postMessage({ petal: 'screen-audio' }, '*', event.ports);
+});

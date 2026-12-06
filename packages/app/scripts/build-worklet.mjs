@@ -6,11 +6,13 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 mkdirSync(resolve(root, 'public'), { recursive: true });
 
-await esbuild.build({
-    entryPoints: [resolve(root, 'src/audio/denoise-worklet.js')],
-    bundle: true,
-    format: 'iife',
-    platform: 'browser',
-    outfile: resolve(root, 'public/denoise-worklet.js'),
-    loader: { '.wasm': 'binary' },
-});
+for (const name of ['denoise-worklet', 'screen-audio-worklet']) {
+    await esbuild.build({
+        entryPoints: [resolve(root, `src/audio/${name}.js`)],
+        bundle: true,
+        format: 'iife',
+        platform: 'browser',
+        outfile: resolve(root, `public/${name}.js`),
+        loader: { '.wasm': 'binary' },
+    });
+}

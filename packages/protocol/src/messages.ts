@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { strings } from '@petal/strings';
 
 export const MESSAGE_MAX_LENGTH = 4000;
 export const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
@@ -86,13 +87,13 @@ export const sendMessageInput = z
         nonce: z.string().min(8).max(64).optional(),
     })
     .refine((m) => m.content.length > 0 || m.attachmentIds.length > 0, {
-        message: 'Message is empty',
+        message: strings.errors.validation.messageEmpty,
     });
 export type SendMessageInput = z.input<typeof sendMessageInput>;
 
 export const editMessageInput = z.object({
     messageId: z.string(),
-    content: content.min(1, 'Message is empty'),
+    content: content.min(1, strings.errors.validation.messageEmpty),
 });
 
 export const reactionInput = z.object({

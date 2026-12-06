@@ -3,7 +3,7 @@ import * as fakeParameters from 'mediasoup-client/fakeParameters';
 import { layerForWidth } from '@petal/protocol';
 import { FakeSocket } from '#app/test/fakes';
 import type { PetalSocket } from '#app/lib/socket';
-import { VoiceSession } from './session';
+import { VoiceSession, type SessionOptions } from './session';
 import { idleVoice, signalingLog, voice } from './store';
 
 const track = (kind: 'audio' | 'video', id = `${kind}-1`) =>
@@ -21,7 +21,7 @@ const track = (kind: 'audio' | 'video', id = `${kind}-1`) =>
         },
     }) as unknown as MediaStreamTrack;
 
-function setup(extra: { onTransportLost?: () => void; pushToTalk?: boolean } = {}) {
+function setup(extra: Partial<SessionOptions> = {}) {
     const socket = new FakeSocket();
     let produced = 0;
     socket.acks = {
@@ -92,6 +92,27 @@ it('joins, consumes existing producers, produces the mic and logs the signaling'
     expect(voice.get()).toMatchObject({ status: 'connected', channelId: 'v1' });
     expect(voice.get().remotes.olive?.mic?.producerId).toBe('remote-mic');
     expect(signalingLog.get().some((l) => l.event === 'device.load')).toBe(true);
+});
+
+it('joins even when a listed producer closed before it could be consumed', async () => {
+    const { socket, session } = setup();
+    const join = socket.acks['voice:join']!;
+    socket.acks['voice:join'] = async (input) => {
+        const ack = (await join(input)) as { producers: { producerId: string }[] };
+        return {
+            ...ack,
+            producers: [{ ...ack.producers[0]!, producerId: 'gone' }, ...ack.producers],
+        };
+    };
+    const consume = socket.acks['voice:consume']!;
+    socket.acks['voice:consume'] = (input: { producerId: string }) => {
+        if (input.producerId === 'gone') throw new Error('Producer not found');
+        return consume(input as never);
+    };
+    await session.join('v1', 's1');
+    expect(voice.get()).toMatchObject({ status: 'connected', error: null });
+    expect(voice.get().remotes.olive?.mic?.producerId).toBe('remote-mic');
+    expect(signalingLog.get().some((l) => l.event === 'consume' && l.error)).toBe(true);
 });
 
 it('mutes through the producer and the server, and drops remote media when a producer closes', async () => {
@@ -238,4 +259,51 @@ it('waits a moment before restarting ICE on a disconnected transport', async () 
     } finally {
         vi.useRealTimers();
     }
+});
+
+describe('screen share audio', () => {
+    const display = (withAudio: boolean) =>
+        ({
+            getVideoTracks: () => [track('video', 'screen-1')],
+            getAudioTracks: () => (withAudio ? [track('audio', 'display-audio')] : []),
+        }) as unknown as MediaStream;
+
+    it('sends native audio when the picked source gave none, and stops it with the share', async () => {
+        const close = vi.fn();
+        const stopScreenAudio = vi.fn();
+        const screenAudio = vi.fn(async () => ({ track: track('audio', 'native-audio'), close }));
+        const { socket, session, media } = setup({ screenAudio, stopScreenAudio });
+        await session.join('v1', 's1');
+        media.getDisplayMedia.mockResolvedValue(display(false));
+        await session.startScreen();
+        expect(screenAudio).toHaveBeenCalledOnce();
+        const sources = socket.emitted
+            .filter(([e]) => e === 'voice:produce')
+            .map(([, input]) => (input as { source: string }).source);
+        expect(sources).toEqual(['mic', 'screen', 'screen-audio']);
+
+        await session.stopScreen();
+        expect(close).toHaveBeenCalledOnce();
+        expect(stopScreenAudio).toHaveBeenCalledOnce();
+        expect(session.producers.has('screen-audio')).toBe(false);
+    });
+
+    it('keeps the browser track when the source has its own audio', async () => {
+        const screenAudio = vi.fn();
+        const { session, media } = setup({ screenAudio });
+        await session.join('v1', 's1');
+        media.getDisplayMedia.mockResolvedValue(display(true));
+        await session.startScreen();
+        expect(screenAudio).not.toHaveBeenCalled();
+        expect(session.producers.get('screen-audio')?.track?.id).toBe('display-audio');
+    });
+
+    it('shares video alone when there is no native audio for the pick', async () => {
+        const { session, media } = setup({ screenAudio: async () => null });
+        await session.join('v1', 's1');
+        media.getDisplayMedia.mockResolvedValue(display(false));
+        await session.startScreen();
+        expect(session.producers.has('screen')).toBe(true);
+        expect(session.producers.has('screen-audio')).toBe(false);
+    });
 });

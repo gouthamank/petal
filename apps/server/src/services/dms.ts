@@ -26,7 +26,7 @@ export function createDmService(db: Db, friends: FriendService) {
             .where(and(eq(channels.id, channelId), eq(channels.type, 'dm')));
         const ids = channel ? await participantIds(channelId) : [];
         if (!channel || !ids.includes(userId))
-            throw new AppError('NOT_FOUND', 'Conversation not found');
+            throw new AppError('NOT_FOUND', strings.errors.dms.notFound);
         return { channel, participantIds: ids };
     }
 
@@ -168,7 +168,7 @@ export function createDmService(db: Db, friends: FriendService) {
 
     async function getFor(userId: string, channelId: string): Promise<Dm> {
         const [dm] = await load(userId, [channelId]);
-        if (!dm) throw new AppError('NOT_FOUND', 'Conversation not found');
+        if (!dm) throw new AppError('NOT_FOUND', strings.errors.dms.notFound);
         return dm;
     }
 
@@ -205,12 +205,9 @@ export function createDmService(db: Db, friends: FriendService) {
             input: { userIds: string[]; name?: string },
         ): Promise<{ channelId: string; participantIds: string[]; created: boolean }> {
             const others = [...new Set(input.userIds)].filter((id) => id !== userId);
-            if (!others.length) throw new AppError('BAD_REQUEST', 'Pick someone to message');
+            if (!others.length) throw new AppError('BAD_REQUEST', strings.errors.dms.pickSomeone);
             if (others.length + 1 > GROUP_DM_MAX)
-                throw new AppError(
-                    'BAD_REQUEST',
-                    `Group conversations hold up to ${GROUP_DM_MAX} people`,
-                );
+                throw new AppError('BAD_REQUEST', strings.errors.dms.groupMax(GROUP_DM_MAX));
             const blocked = new Set(await friends.blockRelatedIds(userId));
             if (others.some((id) => blocked.has(id)))
                 throw new AppError('FORBIDDEN', strings.friends.errors.notAcceptingMessages);
@@ -246,8 +243,7 @@ export function createDmService(db: Db, friends: FriendService) {
                         .values({ type: 'dm', name: '', position: 0, dmKey })
                         .onConflictDoNothing({ target: channels.dmKey })
                         .returning({ id: channels.id });
-                    if (!row)
-                        throw new AppError('CONFLICT', 'Conversation was just created, try again');
+                    if (!row) throw new AppError('CONFLICT', strings.errors.dms.justCreated);
                     await tx.insert(dmParticipants).values(
                         everyone.map((id) => ({
                             channelId: row.id,
@@ -272,8 +268,7 @@ export function createDmService(db: Db, friends: FriendService) {
 
         async rename(userId: string, channelId: string, name: string | null) {
             const { channel, participantIds: ids } = await requireParticipant(channelId, userId);
-            if (channel.dmKey)
-                throw new AppError('BAD_REQUEST', 'Only group conversations have names');
+            if (channel.dmKey) throw new AppError('BAD_REQUEST', strings.errors.dms.namesGroupOnly);
             await db
                 .update(channels)
                 .set({ name: name ?? '' })

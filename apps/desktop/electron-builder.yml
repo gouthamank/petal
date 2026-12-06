@@ -9,7 +9,7 @@ files:
 extraResources:
   - from: resources
     to: .
-    filter: ['*.png']
+    filter: ['*.png', '*.node']
 protocols:
   - name: Petal
     schemes: [petal]
@@ -29,6 +29,7 @@ mac:
   extendInfo:
     NSMicrophoneUsageDescription: Petal uses your microphone for voice calls.
     NSCameraUsageDescription: Petal uses your camera for video calls.
+    NSAudioCaptureUsageDescription: Petal shares the sound of the screen or window you share in a call.
 win:
   target:
     - target: nsis

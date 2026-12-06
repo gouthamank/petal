@@ -51,6 +51,13 @@ export interface Platform {
     openPrivacySettings?(pane: PrivacyPane): void;
     onDeepLink?(listener: (url: string) => void): () => void;
     onScreenPick?(handler: (request: ScreenPickRequest) => Promise<ScreenPick | null>): () => void;
+    // Windows draws the window's caption buttons itself; they take the theme's colours from here.
+    setTitleBarColors?(colors: { background: string; symbols: string }): void;
+    // Desktop builds that capture a share's audio natively answer each pick with a port of frames, or none.
+    screenAudio?: {
+        take(): Promise<MessagePort | null>;
+        stop(): void;
+    };
     tray?: {
         setState(state: TrayState): void;
         onAction(listener: (action: TrayAction) => void): () => void;

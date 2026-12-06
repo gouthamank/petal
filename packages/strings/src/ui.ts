@@ -10,4 +10,9 @@ export const ui = {
         discard: 'Discard',
     },
     errorFallback: 'Something went wrong. Try again.',
+    errors: {
+        network: "Can't reach Petal. Check your connection.",
+        timeout: "Petal didn't answer in time. Try again.",
+        internal: 'Something went wrong on our end. Try again.',
+    },
 } as const;

@@ -10,8 +10,11 @@ import { logSignal } from './store';
 // Every Opus producer on a transport shares one payload type, so their fmtp params must match.
 export const OPUS_OPTIONS = { opusStereo: false, opusDtx: true, opusFec: true };
 
-export const MIC_BLOCKED = strings.voice.errors.micBlocked;
-export const MIC_UNAVAILABLE = strings.voice.errors.micUnavailable;
+const errors = strings.voice.errors;
+export const MIC_BLOCKED = errors.micBlocked;
+export const MIC_UNAVAILABLE = errors.micUnavailable;
+// Everything but a block can be retried once the device is free or plugged in.
+export const MIC_RETRYABLE = new Set<string>([errors.micMissing, errors.micBusy, MIC_UNAVAILABLE]);
 export const MIC_RETRY_MS = 1500;
 
 export const micConstraints = (
@@ -37,6 +40,19 @@ const MEDIA_ERRORS = new Set([
 ]);
 export const isMediaError = (err: unknown) =>
     MEDIA_ERRORS.has((err as { name?: string } | null)?.name ?? '');
+
+// What a failed getUserMedia or getDisplayMedia means for the person; null when they cancelled a share.
+export function mediaErrorText(err: unknown, device: 'mic' | 'camera' | 'screen'): string | null {
+    const name = (err as { name?: string } | null)?.name;
+    if (device === 'screen')
+        return isDenied(err) || name === 'AbortError' ? null : errors.screenFailed;
+    const mic = device === 'mic';
+    if (isDenied(err)) return mic ? MIC_BLOCKED : errors.cameraBlocked;
+    if (name === 'NotFoundError' || name === 'OverconstrainedError')
+        return mic ? errors.micMissing : errors.cameraMissing;
+    if (name === 'NotReadableError') return mic ? errors.micBusy : errors.cameraBusy;
+    return mic ? MIC_UNAVAILABLE : errors.cameraFailed;
+}
 
 // The raw mic and the noise-suppression processor in front of it, reused across device switches.
 export class MicSource {

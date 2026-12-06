@@ -33,7 +33,7 @@ export const dms = {
         empty: 'Message someone',
     },
     page: {
-        closed: 'This conversation is closed or does not exist.',
+        closed: "This conversation is closed or doesn't exist.",
         count: (count: number) => plural(count, { one: '# person', other: '# people' }),
         call: 'Call',
         joinCall: 'Join call',

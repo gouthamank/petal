@@ -20,6 +20,7 @@ import type { Storage } from '#server/services/storage';
 import type { Realtime } from '#server/socket/realtime';
 import type { VoiceService } from '#server/voice/service';
 import { deleteStoredFile, storeImageUpload } from './uploads';
+import { strings } from '@petal/strings';
 
 export interface ServerRouteDeps {
     auth: Auth;
@@ -155,7 +156,7 @@ export function registerServerRoutes(
         const patch: { name?: string; topic?: string | null } = {};
         if (input.name !== undefined) {
             patch.name = normalizeChannelName(await servers.channelType(channelId), input.name);
-            if (!patch.name) throw new AppError('BAD_REQUEST', 'Name is required');
+            if (!patch.name) throw new AppError('BAD_REQUEST', strings.errors.servers.nameRequired);
         }
         if (input.topic !== undefined) patch.topic = input.topic || null;
         const channel = await servers.updateChannel(channelId, me.id, patch);

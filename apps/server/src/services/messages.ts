@@ -35,7 +35,7 @@ export function createMessageService(
 
     async function channelFor(channelId: string, userId: string) {
         const [channel] = await db.select().from(channels).where(eq(channels.id, channelId));
-        if (!channel) throw new AppError('NOT_FOUND', 'Channel not found');
+        if (!channel) throw new AppError('NOT_FOUND', strings.errors.channels.notFound);
         if (channel.type === 'dm') {
             const { participantIds } = await dms.requireParticipant(channelId, userId);
             return {
@@ -56,7 +56,7 @@ export function createMessageService(
 
     async function messageFor(messageId: string, userId: string) {
         const [row] = await db.select().from(messages).where(eq(messages.id, messageId));
-        if (!row) throw new AppError('NOT_FOUND', 'Message not found');
+        if (!row) throw new AppError('NOT_FOUND', strings.errors.messages.notFound);
         return { row, ...(await channelFor(row.channelId, userId)) };
     }
 
@@ -107,7 +107,7 @@ export function createMessageService(
             limit = MESSAGE_PAGE_SIZE,
         ): Promise<MessagePage & { root: Message }> {
             const { row } = await messageFor(rootId, userId);
-            if (row.threadId) throw new AppError('BAD_REQUEST', 'That message is inside a thread');
+            if (row.threadId) throw new AppError('BAD_REQUEST', strings.errors.messages.inThread);
             const take = Math.min(Math.max(limit, 1), 100);
             const rows = await db
                 .select()
@@ -154,7 +154,7 @@ export function createMessageService(
                     .where(and(eq(messages.authorId, userId), eq(messages.nonce, nonce)));
                 if (!row) return null;
                 if (row.channelId !== access.channel.id)
-                    throw new AppError('CONFLICT', 'That message was already sent elsewhere');
+                    throw new AppError('CONFLICT', strings.errors.messages.duplicate);
                 const message = await one(row.id);
                 return {
                     message,
@@ -174,17 +174,18 @@ export function createMessageService(
                 }
             }
             if (channel.type === 'voice')
-                throw new AppError('BAD_REQUEST', 'Messages can only be sent in text channels');
+                throw new AppError('BAD_REQUEST', strings.errors.channels.textOnly);
             if (!allowed(access, 'sendMessages'))
-                throw new AppError('FORBIDDEN', 'You cannot send messages in this channel');
+                throw new AppError('FORBIDDEN', strings.errors.channels.cannotSend);
             if (input.attachmentIds.length && !allowed(access, 'attachFiles'))
-                throw new AppError('FORBIDDEN', 'You cannot attach files in this channel');
+                throw new AppError('FORBIDDEN', strings.errors.files.cannotAttach);
             const threadId = input.threadId ?? null;
             if (threadId) {
                 const [root] = await db.select().from(messages).where(eq(messages.id, threadId));
                 if (root?.channelId !== channel.id || root.threadId)
-                    throw new AppError('BAD_REQUEST', 'Thread not found');
-                if (root.deletedAt) throw new AppError('BAD_REQUEST', 'Message was deleted');
+                    throw new AppError('BAD_REQUEST', strings.errors.messages.threadNotFound);
+                if (root.deletedAt)
+                    throw new AppError('BAD_REQUEST', strings.errors.messages.deleted);
             }
             if (input.replyToId) {
                 const [parent] = await db
@@ -192,7 +193,7 @@ export function createMessageService(
                     .from(messages)
                     .where(eq(messages.id, input.replyToId));
                 if (parent?.channelId !== channel.id || parent.threadId !== threadId)
-                    throw new AppError('BAD_REQUEST', 'Reply target not found');
+                    throw new AppError('BAD_REQUEST', strings.errors.messages.replyDeleted);
             }
             const id = uuidv7();
             const mentions = await validMentions(access, input.content);
@@ -210,7 +211,7 @@ export function createMessageService(
                             ),
                         );
                     if (owned.length !== new Set(input.attachmentIds).size) {
-                        throw new AppError('BAD_REQUEST', 'Attachment not found');
+                        throw new AppError('BAD_REQUEST', strings.errors.files.gone);
                     }
                 }
                 const rows = await tx
@@ -260,8 +261,8 @@ export function createMessageService(
         async edit(userId: string, messageId: string, content: string) {
             const { row, ...access } = await messageFor(messageId, userId);
             if (row.authorId !== userId)
-                throw new AppError('FORBIDDEN', 'You can only edit your own messages');
-            if (row.deletedAt) throw new AppError('BAD_REQUEST', 'Message was deleted');
+                throw new AppError('FORBIDDEN', strings.errors.messages.editOwn);
+            if (row.deletedAt) throw new AppError('BAD_REQUEST', strings.errors.messages.deleted);
             const mentions = await validMentions(access, content);
             await db
                 .update(messages)
@@ -274,7 +275,7 @@ export function createMessageService(
             const { row, ...access } = await messageFor(messageId, userId);
             const { audience } = access;
             if (row.authorId !== userId && !(access.perms && has(access.perms, 'manageMessages'))) {
-                throw new AppError('FORBIDDEN', 'You cannot delete this message');
+                throw new AppError('FORBIDDEN', strings.errors.messages.cannotDelete);
             }
             const files = await db.transaction(async (tx) => {
                 await tx
@@ -299,7 +300,7 @@ export function createMessageService(
         async toggleReaction(userId: string, messageId: string, emoji: string) {
             const { row, ...access } = await messageFor(messageId, userId);
             const { audience } = access;
-            if (row.deletedAt) throw new AppError('BAD_REQUEST', 'Message was deleted');
+            if (row.deletedAt) throw new AppError('BAD_REQUEST', strings.errors.messages.deleted);
             const where = and(
                 eq(reactions.messageId, messageId),
                 eq(reactions.userId, userId),
@@ -310,16 +311,13 @@ export function createMessageService(
                 await db.delete(reactions).where(where);
             } else {
                 if (!allowed(access, 'addReactions'))
-                    throw new AppError('FORBIDDEN', 'You cannot add reactions in this channel');
+                    throw new AppError('FORBIDDEN', strings.errors.messages.cannotReact);
                 const current = (await reactionsFor([messageId])).get(messageId) ?? [];
                 if (
                     !current.some((r) => r.emoji === emoji) &&
                     current.length >= MAX_DISTINCT_REACTIONS
                 ) {
-                    throw new AppError(
-                        'BAD_REQUEST',
-                        'Too many different reactions on this message',
-                    );
+                    throw new AppError('BAD_REQUEST', strings.errors.messages.tooManyReactions);
                 }
                 await db.insert(reactions).values({ messageId, userId, emoji });
             }
@@ -357,16 +355,10 @@ export function createMessageService(
             const count = Number(row?.count ?? 0);
             const bytes = Number(row?.bytes ?? 0);
             if (count >= PENDING_UPLOADS_MAX) {
-                throw new AppError(
-                    'CONFLICT',
-                    'Too many unsent uploads. Send or remove some first.',
-                );
+                throw new AppError('CONFLICT', strings.errors.files.tooManyUnsent);
             }
             if (size !== undefined && bytes + size > PENDING_UPLOAD_BYTES_MAX) {
-                throw new AppError(
-                    'CONFLICT',
-                    'Unsent uploads are over 250 MB. Send or remove some first.',
-                );
+                throw new AppError('CONFLICT', strings.errors.files.unsentTooLarge);
             }
         },
 
@@ -381,7 +373,7 @@ export function createMessageService(
                     ),
                 )
                 .returning({ key: attachments.key });
-            if (!row) throw new AppError('NOT_FOUND', 'Upload not found');
+            if (!row) throw new AppError('NOT_FOUND', strings.errors.files.gone);
             return row.key;
         },
 

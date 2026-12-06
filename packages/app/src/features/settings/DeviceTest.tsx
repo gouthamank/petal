@@ -7,7 +7,7 @@ import { createStore } from '#app/lib/store';
 import { useServices } from '#app/lib/services';
 import type { PrivacyPane } from '#app/platform/types';
 import { meter, smooth } from '#app/voice/levels';
-import { isDenied, micConstraints } from '#app/voice/mic';
+import { isDenied, mediaErrorText, micConstraints } from '#app/voice/mic';
 import { cameraConstraints } from '#app/voice/session';
 import { reloadDevices } from '#app/features/voice/devices';
 import { createMicClip, type ClipPhase } from './micClip';
@@ -30,7 +30,7 @@ const failure = (err: unknown, pane: PrivacyPane): Failure => {
     const name = (err as { name?: string } | null)?.name;
     if (isDenied(err)) return { text: pane === 'camera' ? s.cameraBlocked : s.micBlocked, pane };
     if (name === 'NotFoundError' || name === 'OverconstrainedError') return { text: s.missing };
-    return { text: err instanceof Error ? err.message : String(err) };
+    return { text: mediaErrorText(err, pane === 'camera' ? 'camera' : 'mic')! };
 };
 
 function Problem({ failure }: { failure: Failure }) {

@@ -11,6 +11,7 @@ import {
 import type { z } from 'zod';
 import { AppError } from '#server/errors';
 import type { Bucket, Limiter } from '#server/services/limits';
+import { strings } from '@petal/strings';
 
 export interface SocketLog {
     info(data: Record<string, unknown>, msg: string): void;
@@ -49,7 +50,9 @@ export function handle<E extends ClientEventName>(
         const bucket = LIMITS[event];
         if (bucket && !socket.data.limits.take(socket.data.user.id, bucket)) {
             // Typing is fire-and-forget; a dropped one is not worth an error.
-            reply(bucket === 'typing' ? ackOk({}) : ackErr('RATE_LIMITED', 'Slow down'));
+            reply(
+                bucket === 'typing' ? ackOk({}) : ackErr('RATE_LIMITED', strings.errors.slowDown),
+            );
             return;
         }
         const parsed = schema.safeParse(raw);
@@ -66,7 +69,7 @@ export function handle<E extends ClientEventName>(
                 const data = { err, event, userId: socket.data.user.id };
                 if (socket.data.log) socket.data.log.error(data, 'socket handler failed');
                 else console.error(`[socket] ${event} failed`, err);
-                reply(ackErr('INTERNAL', 'Internal error'));
+                reply(ackErr('INTERNAL', strings.errors.internal));
             }
         }
     };

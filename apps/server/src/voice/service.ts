@@ -12,6 +12,7 @@ import { rooms, type Realtime } from '#server/socket/realtime';
 import type { AppServer } from '#server/socket/register';
 import { VoiceRoom, type Moderation } from './room';
 import type { WorkerPool } from './workers';
+import { strings } from '@petal/strings';
 
 interface ChannelInfo {
     serverId: string | null;
@@ -96,9 +97,9 @@ export function createVoiceService(deps: {
     async function current(userId: string, socketId: string): Promise<VoiceRoom> {
         const session = sessions.get(userId);
         if (!session || session.socketId !== socketId)
-            throw new AppError('BAD_REQUEST', 'Not in a voice channel');
+            throw new AppError('BAD_REQUEST', strings.errors.voice.notInCall);
         const room = await roomsById.get(session.channelId);
-        if (!room) throw new AppError('BAD_REQUEST', 'Not in a voice channel');
+        if (!room) throw new AppError('BAD_REQUEST', strings.errors.voice.notInCall);
         return room;
     }
 
@@ -115,19 +116,19 @@ export function createVoiceService(deps: {
         channelId: string,
         key: PermissionKey,
     ) {
-        if (actorId === targetId) throw new AppError('FORBIDDEN', 'You cannot do that to yourself');
+        if (actorId === targetId) throw new AppError('FORBIDDEN', strings.errors.voice.notToSelf);
         const { channel, server: actor } = await permissions.requireChannel(
             channelId,
             actorId,
             key,
         );
         if (channel.type !== 'voice')
-            throw new AppError('BAD_REQUEST', 'That is not a voice channel');
+            throw new AppError('BAD_REQUEST', strings.errors.voice.notVoice);
         const target = await permissions.access(channel.serverId, targetId).catch(() => {
-            throw new AppError('NOT_FOUND', 'Member not found');
+            throw new AppError('NOT_FOUND', strings.errors.servers.memberNotFound);
         });
         if (actor.top <= target.top)
-            throw new AppError('FORBIDDEN', 'You cannot do that to this member');
+            throw new AppError('FORBIDDEN', strings.errors.voice.notToMember);
         return channel.serverId;
     }
 
@@ -166,7 +167,7 @@ export function createVoiceService(deps: {
             channelId: string,
         ): Promise<JoinVoiceAck & { ring: string[] }> {
             const info = await deps.channelInfo(channelId);
-            if (!info) throw new AppError('NOT_FOUND', 'Channel not found');
+            if (!info) throw new AppError('NOT_FOUND', strings.errors.channels.notFound);
             const placed = placements.get(userId);
             placements.delete(userId);
             if (info.serverId) {
@@ -174,9 +175,9 @@ export function createVoiceService(deps: {
                     await permissions.access(info.serverId, userId);
                 else await permissions.requireChannel(channelId, userId, 'connect');
             } else if (!info.participantIds.includes(userId))
-                throw new AppError('NOT_FOUND', 'Channel not found');
+                throw new AppError('NOT_FOUND', strings.errors.channels.notFound);
             if (info.type === 'text')
-                throw new AppError('BAD_REQUEST', 'That is not a voice channel');
+                throw new AppError('BAD_REQUEST', strings.errors.voice.notVoice);
 
             const existing = sessions.get(userId);
             const moved = !!existing && existing.socketId !== socketId;
@@ -234,7 +235,7 @@ export function createVoiceService(deps: {
             const room = session && (await roomsById.get(session.channelId)?.catch(() => null));
             if (!session || session.channelId !== channelId || !room?.peers.has(userId)) {
                 log('voice resume refused', { userId, channelId, socketId });
-                throw new AppError('NOT_FOUND', 'That call has ended');
+                throw new AppError('NOT_FOUND', strings.errors.voice.callEnded);
             }
             log('voice resume', { userId, channelId, socketId });
             clearTimeout(dropped.get(userId));
@@ -278,8 +279,8 @@ export function createVoiceService(deps: {
                     throw new AppError(
                         'FORBIDDEN',
                         input.source === 'mic'
-                            ? 'You do not have permission to speak in this channel'
-                            : 'You do not have permission to share video in this channel',
+                            ? strings.errors.voice.cantSpeak
+                            : strings.errors.voice.cantVideo,
                     );
                 }
             }
@@ -312,7 +313,7 @@ export function createVoiceService(deps: {
             const room = await roomOf(input.userId);
             const inCall = room?.serverId === serverId ? room : null;
             if (inCall && inCall.channelId !== input.channelId)
-                throw new AppError('BAD_REQUEST', 'That person is in another voice channel');
+                throw new AppError('BAD_REQUEST', strings.errors.voice.otherChannel);
             const next = await deps.moderation.set(
                 serverId,
                 input.userId,
@@ -329,7 +330,7 @@ export function createVoiceService(deps: {
             const session = sessions.get(input.userId);
             const room = await roomOf(input.userId);
             if (!session || !room?.serverId)
-                throw new AppError('BAD_REQUEST', 'That person is not in a call');
+                throw new AppError('BAD_REQUEST', strings.errors.voice.personNotInCall);
             const serverId = await moderatorOver(
                 actorId,
                 input.userId,
@@ -342,7 +343,7 @@ export function createVoiceService(deps: {
                 'connect',
             );
             if (channel.serverId !== serverId || channel.type !== 'voice')
-                throw new AppError('BAD_REQUEST', 'Pick a voice channel in this server');
+                throw new AppError('BAD_REQUEST', strings.errors.voice.pickVoice);
             if (channel.id === room.channelId) return;
             placements.set(input.userId, { channelId: channel.id, at: Date.now() });
             await leave(input.userId);
@@ -353,7 +354,7 @@ export function createVoiceService(deps: {
             await moderatorOver(actorId, input.userId, input.channelId, 'moveMembers');
             const room = await roomOf(input.userId);
             if (room?.channelId !== input.channelId)
-                throw new AppError('BAD_REQUEST', 'That person is not in this call');
+                throw new AppError('BAD_REQUEST', strings.errors.voice.personNotInThisCall);
             await leave(input.userId, 'disconnected');
         },
 
@@ -428,7 +429,7 @@ export function createVoiceService(deps: {
         async decline(userId: string, channelId: string) {
             const info = await deps.channelInfo(channelId);
             if (info?.type !== 'dm' || !info.participantIds.includes(userId))
-                throw new AppError('NOT_FOUND', 'Channel not found');
+                throw new AppError('NOT_FOUND', strings.errors.channels.notFound);
             realtime
                 .to(info.participantIds.map(rooms.user))
                 .emit('call:declined', { channelId, userId });

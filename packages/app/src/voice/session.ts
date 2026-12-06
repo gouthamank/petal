@@ -12,9 +12,8 @@ import {
 import type { MicSettings } from '#app/audio/micProcessor';
 import type { PetalSocket } from '#app/lib/socket';
 import {
-    isDenied,
     isMediaError,
-    MIC_BLOCKED,
+    mediaErrorText,
     MIC_RETRY_MS,
     MIC_UNAVAILABLE,
     MicSource,
@@ -22,6 +21,8 @@ import {
 } from './mic';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
 import { createTransport, IceWatch, type TransportHost } from './transports';
+import { AckFailure } from '#app/lib/errors';
+import type { ScreenAudio } from './screenAudio';
 
 export const cameraConstraints = (deviceId: string | null | undefined): MediaTrackConstraints => ({
     deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -45,6 +46,9 @@ export interface SessionOptions {
     cameraId?: string | null;
     // Called when ICE restart could not bring a transport back, so the caller can rejoin from scratch.
     onTransportLost?: () => void;
+    // Native screen-share audio (desktop), used when the picked source gave getDisplayMedia none.
+    screenAudio?: () => Promise<ScreenAudio | null>;
+    stopScreenAudio?: () => void;
 }
 
 const CAMERA_ENCODINGS: types.RtpEncodingParameters[] = [
@@ -75,6 +79,7 @@ export class VoiceSession {
     private readonly mic: MicSource;
     private readonly host: TransportHost;
     private readonly ice: IceWatch;
+    private screenAudio?: ScreenAudio;
 
     constructor(
         private readonly socket: PetalSocket,
@@ -111,7 +116,7 @@ export class VoiceSession {
         const res = await emit.call(timed, event, input);
         if (!res.ok) {
             logSignal('←', event, res.error.message, true);
-            throw new Error(res.error.message);
+            throw new AckFailure(res.error.code, res.error.message);
         }
         logSignal('←', event, res.data);
         return res.data;
@@ -212,7 +217,7 @@ export class VoiceSession {
                 await new Promise((r) => setTimeout(r, MIC_RETRY_MS));
                 return this.startMicOrReport(false);
             }
-            patchVoice({ error: isDenied(err) ? MIC_BLOCKED : MIC_UNAVAILABLE });
+            patchVoice({ error: isMediaError(err) ? mediaErrorText(err, 'mic') : MIC_UNAVAILABLE });
         }
     }
 
@@ -235,7 +240,17 @@ export class VoiceSession {
         }
     }
 
+    // A producer can close between being announced and being consumed; that one is skipped, not the call.
     private async consume(p: RemoteProducer) {
+        try {
+            await this.consumeOrThrow(p);
+        } catch (err) {
+            if (!this.closed)
+                logSignal('·', 'consume', `${p.producerId}: ${(err as Error).message}`, true);
+        }
+    }
+
+    private async consumeOrThrow(p: RemoteProducer) {
         if (!this.recv || !this.device) return;
         const opts: ConsumerOptionsDto = await this.request('voice:consume', {
             producerId: p.producerId,
@@ -373,7 +388,8 @@ export class VoiceSession {
     async startScreen() {
         const stream = await this.media.getDisplayMedia({
             video: { frameRate: { ideal: 30 } },
-            audio: true,
+            // Keeps Petal's own call audio out of a shared system or tab sound, where supported.
+            audio: { restrictOwnAudio: true } as MediaTrackConstraints,
         });
         const video = stream.getVideoTracks()[0]!;
         video.contentHint = 'detail';
@@ -384,7 +400,9 @@ export class VoiceSession {
         });
         this.producers.set('screen', producer);
         video.addEventListener('ended', () => void this.stopScreen());
-        const audio = stream.getAudioTracks()[0];
+        const native = stream.getAudioTracks().length ? null : await this.opts.screenAudio?.();
+        if (native) this.screenAudio = native;
+        const audio = stream.getAudioTracks()[0] ?? native?.track;
         if (audio) {
             this.producers.set(
                 'screen-audio',
@@ -399,6 +417,9 @@ export class VoiceSession {
     }
 
     async stopScreen() {
+        this.screenAudio?.close();
+        this.screenAudio = undefined;
+        this.opts.stopScreenAudio?.();
         await this.closeProducer('screen-audio');
         await this.closeProducer('screen');
     }

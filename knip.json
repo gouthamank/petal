@@ -9,6 +9,8 @@
                 "electron.vite.config.ts"
             ],
             "ignoreDependencies": [
+                "node-addon-api",
+                "node-gyp",
                 "react",
                 "react-dom",
                 "@types/react",
@@ -17,7 +19,7 @@
             ]
         },
         "packages/app": {
-            "ignore": ["src/audio/denoise-worklet.js"],
+            "ignore": ["src/audio/denoise-worklet.js", "src/audio/screen-audio-worklet.js"],
             "ignoreDependencies": ["@jitsi/rnnoise-wasm"]
         },
         "e2e": {
@@ -43,5 +45,6 @@
         "interface": true,
         "type": true
     },
-    "ignoreUnresolved": ["vite/client"]
+    "ignoreUnresolved": ["vite/client"],
+    "ignoreBinaries": ["lipo"]
 }

@@ -7,6 +7,7 @@ import { emitAck, type PetalSocket } from '#app/lib/socket';
 import { can } from '#app/lib/permissions';
 import { flash } from '#app/lib/status';
 import type { ChatTarget } from '#app/lib/target';
+import { errorMessage } from '#app/lib/errors';
 
 export interface CommandContext {
     args: string;
@@ -47,7 +48,7 @@ const commands: Command[] = [
         run: async ({ socket, target, services }) => {
             if (!socket) return flash(strings.chat.notConnected, 'error');
             const res = await emitAck(socket, 'nudge', { channelId: target.channelId });
-            if (!res.ok) return flash(res.error.message, 'error');
+            if (!res.ok) return flash(errorMessage(res.error), 'error');
             addSystemLine(target.channelId, strings.chat.system.youNudged);
             noteNudge(target.channelId);
             services.platform.shakeWindow?.();

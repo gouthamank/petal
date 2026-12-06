@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, nativeImage, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeImage, nativeTheme, session, shell } from 'electron';
 import { join, resolve } from 'node:path';
 import { strings } from '@petal/strings';
 import { DEEP_LINK_SCHEME, IPC, type PrivacyPane, type TrayState } from '#desktop/shared';
@@ -12,6 +12,8 @@ import { devIcon, resource } from './resources';
 import { secureDelete, secureGet, secureSet } from './secure-store';
 import { createTray } from './tray';
 import { startUpdater, type Updater } from './updater';
+
+const TITLE_BAR_HEIGHT = 32;
 
 app.setName('Petal');
 // Dev only: a profile suffix gives a second instance its own session, so two users can be tested side by side.
@@ -54,10 +56,19 @@ function createWindow(): void {
         minWidth: 900,
         minHeight: 600,
         show: false,
-        // On mac the overlay exposes the real title bar geometry to CSS (env(titlebar-area-*)).
+        // The overlay exposes the real title bar geometry to CSS (env(titlebar-area-*)), so the app draws
+        // its own bar. Windows draws the caption buttons itself, in colours the renderer keeps in step
+        // with the theme; these are the ink and paper defaults until it does.
         ...(process.platform === 'darwin'
             ? { titleBarStyle: 'hidden' as const, titleBarOverlay: true }
-            : {}),
+            : process.platform === 'win32'
+              ? {
+                    titleBarStyle: 'hidden' as const,
+                    titleBarOverlay: nativeTheme.shouldUseDarkColors
+                        ? { color: '#0e0f13', symbolColor: '#d9d9df', height: TITLE_BAR_HEIGHT }
+                        : { color: '#fbfaf6', symbolColor: '#23222a', height: TITLE_BAR_HEIGHT },
+                }
+              : {}),
         webPreferences: {
             preload: join(__dirname, '../preload/index.cjs'),
             contextIsolation: true,
@@ -151,6 +162,13 @@ if (!app.requestSingleInstanceLock()) {
         });
     });
     ipcMain.on(IPC.focusWindow, showWindow);
+    ipcMain.on(IPC.titleBarColors, (event, colors: { background: string; symbols: string }) => {
+        if (process.platform !== 'win32') return;
+        BrowserWindow.fromWebContents(event.sender)?.setTitleBarOverlay({
+            color: colors.background,
+            symbolColor: colors.symbols,
+        });
+    });
     ipcMain.on(IPC.setBadge, (_event, count: unknown) =>
         setBadge(typeof count === 'number' && count > 0 ? Math.floor(count) : 0),
     );

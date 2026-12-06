@@ -3,7 +3,8 @@ import { strings } from '@petal/strings';
 import { micSettings, prefs } from '#app/lib/prefs';
 import type { PetalSocket } from '#app/lib/socket';
 import { flash } from '#app/lib/status';
-import { isDenied } from './mic';
+import { AckFailure, errorMessage } from '#app/lib/errors';
+import { isDenied, isMediaError, mediaErrorText } from './mic';
 import { VoiceSession, type SessionOptions } from './session';
 import { idleVoice, logSignal, patchVoice, voice } from './store';
 
@@ -41,8 +42,6 @@ prefs.subscribe(() => {
     }
 });
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
 export async function joinVoice(socket: PetalSocket, channelId: string, serverId: string | null) {
     if (voice.get().channelId === channelId && voice.get().status === 'connected') return;
     await leaveVoice();
@@ -69,8 +68,10 @@ export async function joinVoice(socket: PetalSocket, channelId: string, serverId
         if (session === s) {
             await s.leave(false);
             session = null;
-            patchVoice({ ...idleVoice, status: 'error', error: errorText(err) });
-            flash(errors.join(errorText(err)), 'error');
+            const reason = errorMessage(err, '');
+            const text = reason ? errors.join(reason) : errors.joinFailed;
+            patchVoice({ ...idleVoice, status: 'error', error: text });
+            flash(text, 'error');
         }
     }
 }
@@ -141,7 +142,7 @@ export async function voiceReconnected(socket: PetalSocket) {
             if (session === s) patchVoice({ status: 'connected' });
             return;
         } catch (err) {
-            logSignal('·', 'resume', errorText(err), true);
+            logSignal('·', 'resume', (err as Error).message, true);
         }
     }
     await rejoin(socket);
@@ -214,12 +215,27 @@ export async function restoreCall(socket: PetalSocket) {
     }
 }
 
-async function run(fn: () => Promise<void>, denied?: string) {
+function failureText(err: unknown, device?: 'camera' | 'screen'): string | null {
+    if (device && isMediaError(err)) return mediaErrorText(err, device);
+    if (err instanceof AckFailure) {
+        // The session only signals, so a missing transport or producer means the call fell out of step.
+        return err.code === 'NOT_FOUND' || err.code === 'BAD_REQUEST'
+            ? errors.call
+            : errorMessage(err, errors.call);
+    }
+    // getDisplayMedia words its own failures ("Cannot satisfy constraints"), so any of them reads the same.
+    if (device === 'screen') return errors.screenFailed;
+    return isDenied(err) ? null : errorMessage(err, errors.call);
+}
+
+// Raw errors go to the inspector log; the person gets a sentence, or nothing for a cancelled pick.
+async function run(fn: () => Promise<void>, device?: 'camera' | 'screen') {
     try {
         await fn();
     } catch (err) {
-        if (!isDenied(err)) flash(errorText(err), 'error');
-        else if (denied) flash(denied, 'error');
+        logSignal('·', device ?? 'call', (err as Error | null)?.message ?? String(err), true);
+        const text = failureText(err, device);
+        if (text) flash(text, 'error');
     }
 }
 
@@ -258,14 +274,14 @@ export const toggleCamera = () =>
         if (!session) return;
         if (voice.get().local.camera) await session.disableCamera();
         else await session.enableCamera(prefs.get().cameraId);
-    }, errors.cameraBlocked);
+    }, 'camera');
 
 export const toggleScreen = () =>
     run(async () => {
         if (!session) return;
         if (voice.get().local.screen) await session.stopScreen();
         else await session.startScreen();
-    });
+    }, 'screen');
 
 export const retryMic = () => run(async () => session?.startMicOrReport(false));
 
@@ -274,7 +290,7 @@ const switchMic = (deviceId: string | null) => run(async () => session?.switchMi
 const switchCamera = (deviceId: string | null) =>
     run(async () => {
         if (session && voice.get().local.camera) await session.enableCamera(deviceId);
-    });
+    }, 'camera');
 
 export const preferWidth = (consumerId: string, width: number) =>
     void session?.setPreferredWidth(consumerId, width);

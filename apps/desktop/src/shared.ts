@@ -33,6 +33,8 @@ export interface PetalBridge {
     setBadge(count: number): void;
     openPrivacySettings(pane: PrivacyPane): void;
     onScreenPick(handler: (request: ScreenPickRequest) => Promise<ScreenPick | null>): () => void;
+    stopScreenAudio(): void;
+    setTitleBarColors(colors: { background: string; symbols: string }): void;
     setTrayState(state: TrayState): void;
     onTrayAction(listener: (action: TrayAction) => void): () => void;
     onIdleChange(listener: (idle: boolean) => void): () => void;
@@ -55,6 +57,9 @@ export const IPC = {
     openPrivacy: 'petal:open-privacy',
     screenPick: 'petal:screen-pick',
     screenPicked: 'petal:screen-picked',
+    screenAudio: 'petal:screen-audio',
+    screenAudioStop: 'petal:screen-audio-stop',
+    titleBarColors: 'petal:title-bar-colors',
     trayState: 'petal:tray-state',
     trayAction: 'petal:tray-action',
     menuAction: 'petal:menu-action',

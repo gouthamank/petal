@@ -28,6 +28,7 @@ import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
 import { emitAck } from '#app/lib/socket';
 import { Content } from '#app/lib/rich';
+import { errorMessage } from '#app/lib/errors';
 
 const s = strings.dms.statusMenu;
 
@@ -56,7 +57,7 @@ export function useStatusControls() {
     const set = async (next: { status: SelectableStatus; text?: string | null }) => {
         if (!socket) return flash(s.notConnected, 'error');
         const res = await emitAck(socket, 'presence:set', next);
-        if (!res.ok) return flash(res.error.message, 'error');
+        if (!res.ok) return flash(errorMessage(res.error), 'error');
         qc.setQueryData<Me | null>(keys.me, (m) =>
             m ? { ...m, status: res.data.status, statusText: res.data.text } : m,
         );

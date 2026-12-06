@@ -4,6 +4,7 @@ import type { MessageService } from '#server/services/messages';
 import type { Storage } from '#server/services/storage';
 import type { Realtime } from './realtime';
 import { handle, type AppSocket } from './register';
+import { strings } from '@petal/strings';
 
 export function registerChatHandlers(
     socket: AppSocket,
@@ -74,7 +75,7 @@ export function registerChatHandlers(
     handle(socket, 'nudge', async ({ channelId }) => {
         const { audience } = await messages.channelFor(channelId, me().id);
         if (!socket.data.limits.take(`${me().id}:${channelId}`, 'nudge'))
-            throw new AppError('CONFLICT', 'Slow down, you just nudged');
+            throw new AppError('CONFLICT', strings.errors.messages.nudged);
         socket.to(audience).emit('nudge', { channelId, userId: me().id, name: me().name });
         return {};
     });

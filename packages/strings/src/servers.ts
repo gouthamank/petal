@@ -26,7 +26,7 @@ export const servers = {
     },
     memberRoles: {
         title: 'Roles for {name}',
-        description: 'Roles at or above your own highest role are not listed.',
+        description: "Roles at or above your own highest role aren't listed.",
         none: 'There are no roles you can assign yet.',
         saved: 'Roles updated',
     },
@@ -54,7 +54,7 @@ export const servers = {
         namePlaceholder: 'Weekend club',
         inviteLink: 'Invite link',
         inviteHint: 'e.g. {link} or {code}',
-        notInvite: 'That does not look like an invite link.',
+        notInvite: "That doesn't look like an invite link.",
         submitJoin: 'Join',
         created: 'Created {name}',
         joined: 'Joined {name}',

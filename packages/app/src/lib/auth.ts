@@ -25,3 +25,7 @@ export function createPetalAuth(platform: Platform, tokens: TokenStore) {
 }
 
 export type PetalAuth = ReturnType<typeof createPetalAuth>;
+
+// better-auth types its error codes on the client but serves them through a proxy, so they're checked by type.
+export type AuthErrorCode = keyof PetalAuth['$ERROR_CODES'];
+export const authCode = <C extends AuthErrorCode>(code: C): C => code;

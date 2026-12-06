@@ -16,6 +16,7 @@ import {
 import { schema, type Db } from '#server/db';
 import { AppError } from '#server/errors';
 import { joinedServers, type PermissionService, type RoleRow } from './permissions';
+import { strings } from '@petal/strings';
 
 const { servers, serverMembers, channels, invites, user, roles, memberRoles } = schema;
 
@@ -105,7 +106,7 @@ export function createServerService(db: Db, permissions: PermissionService) {
 
     async function getServer(serverId: string): Promise<Server> {
         const [row] = await db.select().from(servers).where(eq(servers.id, serverId));
-        if (!row) throw new AppError('NOT_FOUND', 'Server not found');
+        if (!row) throw new AppError('NOT_FOUND', strings.errors.servers.notFound);
         return toServer(row);
     }
 
@@ -115,13 +116,13 @@ export function createServerService(db: Db, permissions: PermissionService) {
             .from(serverMembers)
             .innerJoin(user, eq(user.id, serverMembers.userId))
             .where(and(eq(serverMembers.serverId, serverId), eq(serverMembers.userId, userId)));
-        if (!row) throw new AppError('NOT_FOUND', 'Member not found');
+        if (!row) throw new AppError('NOT_FOUND', strings.errors.servers.memberNotFound);
         return toMember(row, (await roleIdsBy(serverId, [userId])).get(userId) ?? []);
     }
 
     async function targetAccess(serverId: string, userId: string) {
         return permissions.access(serverId, userId).catch(() => {
-            throw new AppError('NOT_FOUND', 'Member not found');
+            throw new AppError('NOT_FOUND', strings.errors.servers.memberNotFound);
         });
     }
 
@@ -206,7 +207,7 @@ export function createServerService(db: Db, permissions: PermissionService) {
             const server = await getServer(serverId);
             await permissions.access(serverId, userId);
             if (server.ownerId !== userId)
-                throw new AppError('FORBIDDEN', 'Only the owner can delete the server');
+                throw new AppError('FORBIDDEN', strings.errors.servers.ownerOnlyDelete);
             await db.delete(servers).where(eq(servers.id, serverId));
             return server;
         },
@@ -278,7 +279,7 @@ export function createServerService(db: Db, permissions: PermissionService) {
                 new Set(channelIds).size !== known.size ||
                 !channelIds.every((id) => known.has(id))
             ) {
-                throw new AppError('BAD_REQUEST', 'Channel list does not match the server');
+                throw new AppError('BAD_REQUEST', strings.errors.channels.changed);
             }
             const typeOf = new Map(all.map((c) => [c.id, c.type]));
             // Hidden channels keep their slots; visible ones fill the remaining slots in the new order.
@@ -315,7 +316,7 @@ export function createServerService(db: Db, permissions: PermissionService) {
             const actor = await permissions.requireServer(serverId, actorId, 'kickMembers');
             const target = await targetAccess(serverId, targetId);
             if (actor.top <= target.top)
-                throw new AppError('FORBIDDEN', 'You cannot remove this member');
+                throw new AppError('FORBIDDEN', strings.errors.servers.cannotRemove);
             await db
                 .delete(serverMembers)
                 .where(
@@ -347,17 +348,14 @@ export function createServerService(db: Db, permissions: PermissionService) {
                     serverMuted: serverMembers.serverMuted,
                     serverDeafened: serverMembers.serverDeafened,
                 });
-            if (!row) throw new AppError('NOT_FOUND', 'Member not found');
+            if (!row) throw new AppError('NOT_FOUND', strings.errors.servers.memberNotFound);
             return row;
         },
 
         async leave(serverId: string, userId: string): Promise<void> {
             const { ownerId } = await permissions.access(serverId, userId);
             if (ownerId === userId) {
-                throw new AppError(
-                    'BAD_REQUEST',
-                    'The owner cannot leave. Delete the server instead.',
-                );
+                throw new AppError('BAD_REQUEST', strings.errors.servers.ownerCantLeave);
             }
             await db
                 .delete(serverMembers)
@@ -419,7 +417,7 @@ export function createServerService(db: Db, permissions: PermissionService) {
 
         async revokeInvite(code: string, userId: string): Promise<void> {
             const [row] = await db.select().from(invites).where(eq(invites.code, code));
-            if (!row) throw new AppError('NOT_FOUND', 'Invite not found');
+            if (!row) throw new AppError('NOT_FOUND', strings.errors.servers.inviteNotFound);
             await permissions.requireServer(row.serverId, userId, 'manageInvites');
             await db.delete(invites).where(eq(invites.code, code));
         },
@@ -434,7 +432,7 @@ export function createServerService(db: Db, permissions: PermissionService) {
                 .innerJoin(servers, eq(servers.id, invites.serverId))
                 .where(eq(invites.code, code));
             if (!row || !usable(row.invite))
-                throw new AppError('NOT_FOUND', 'This invite is invalid or has expired');
+                throw new AppError('NOT_FOUND', strings.errors.servers.inviteInvalid);
             const members = await db
                 .select({ userId: serverMembers.userId })
                 .from(serverMembers)
@@ -457,8 +455,7 @@ export function createServerService(db: Db, permissions: PermissionService) {
                     .from(invites)
                     .where(eq(invites.code, code))
                     .for('update');
-                if (!invite)
-                    throw new AppError('NOT_FOUND', 'This invite is invalid or has expired');
+                if (!invite) throw new AppError('NOT_FOUND', strings.errors.servers.inviteInvalid);
                 const [server] = await tx
                     .select()
                     .from(servers)
@@ -474,7 +471,7 @@ export function createServerService(db: Db, permissions: PermissionService) {
                     );
                 if (existing) return { server: toServer(server!), joined: false };
                 if (!usable(invite))
-                    throw new AppError('NOT_FOUND', 'This invite is invalid or has expired');
+                    throw new AppError('NOT_FOUND', strings.errors.servers.inviteInvalid);
 
                 await tx.insert(serverMembers).values({ serverId: invite.serverId, userId });
                 await tx

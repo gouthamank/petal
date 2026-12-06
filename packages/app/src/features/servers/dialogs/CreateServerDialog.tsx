@@ -69,7 +69,7 @@ export function CreateServerDialog({
                 );
             } else {
                 const code = parseInviteCode(value);
-                if (!code) throw new Error(s.notInvite);
+                if (!code) return setError(s.notInvite);
                 await done(await api.post<ServerSummary>(`/api/invites/${code}/accept`), s.joined);
             }
         } catch (err) {

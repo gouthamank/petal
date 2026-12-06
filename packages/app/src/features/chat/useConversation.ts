@@ -53,13 +53,13 @@ export function useConversation(
                 if (!socket) return;
                 const res = await emitAck(socket, 'message:delete', { messageId: m.id });
                 if (res.ok) markDeleted(qc, m, m.id);
-                else flash(res.error.message, 'error');
+                else flash(errorMessage(res.error), 'error');
             },
             react: async (m, emoji) => {
                 if (!socket) return;
                 const res = await emitAck(socket, 'reaction:toggle', { messageId: m.id, emoji });
                 if (res.ok) setReactions(qc, m, m.id, res.data);
-                else flash(res.error.message, 'error');
+                else flash(errorMessage(res.error), 'error');
             },
             retry: (m) => {
                 if (socket && m.draft) void sendMessage(socket, qc, me, m.draft, m.replyTo, m.id);

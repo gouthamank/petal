@@ -81,7 +81,7 @@ export const shell = {
         composer: 'Focus the message box',
         msgReply: 'Reply',
         msgThread: 'Open its thread',
-        msgEdit: 'Edit, if it is yours',
+        msgEdit: "Edit, if it's yours",
         msgReact: 'React',
         msgCopy: 'Copy the text',
         msgDelete: 'Delete (Shift skips the confirm)',

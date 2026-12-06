@@ -140,7 +140,7 @@ export const chat = {
         position: (n: number, total: number) => `${n} of ${total}`,
     },
     commands: {
-        me: { usage: '/me <action>', hint: 'Describe what you are doing' },
+        me: { usage: '/me <action>', hint: "Describe what you're doing" },
         meUsage: 'Usage: /me <action>',
         shrug: { usage: '/shrug [text]', hint: 'Append ¯\\_(ツ)_/¯' },
         nudge: { usage: '/nudge', hint: 'Give everyone here a little shake' },

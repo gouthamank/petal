@@ -10,6 +10,7 @@ import type {
 import { AppError } from '#server/errors';
 import { INITIAL_OUTGOING_BITRATE, mediaCodecs, SEND_MAX_INCOMING_BITRATE } from './config';
 import type { WorkerSlot } from './workers';
+import { strings } from '@petal/strings';
 
 type ProducerData = {
     userId: string;
@@ -34,7 +35,7 @@ export interface Moderation {
     serverDeafened: boolean;
 }
 
-const DEAFENED = 'You were deafened by a moderator';
+const DEAFENED = strings.errors.voice.deafened;
 
 export interface RoomEvents {
     speakers(speakers: Array<{ userId: string; volume: number }>): void;
@@ -91,7 +92,7 @@ export class VoiceRoom {
 
     private peer(userId: string): Peer {
         const peer = this.peers.get(userId);
-        if (!peer) throw new AppError('BAD_REQUEST', 'Not in this voice channel');
+        if (!peer) throw new AppError('BAD_REQUEST', strings.errors.voice.notInThisCall);
         return peer;
     }
 
@@ -118,7 +119,7 @@ export class VoiceRoom {
 
     async restartIce(userId: string, transportId: string) {
         const transport = this.peer(userId).transports.get(transportId);
-        if (!transport) throw new AppError('NOT_FOUND', 'Transport not found');
+        if (!transport) throw new AppError('NOT_FOUND', strings.errors.voice.transportNotFound);
         return transport.restartIce();
     }
 
@@ -232,7 +233,7 @@ export class VoiceRoom {
         dtlsParameters: types.DtlsParameters,
     ) {
         const transport = this.peer(userId).transports.get(transportId);
-        if (!transport) throw new AppError('NOT_FOUND', 'Transport not found');
+        if (!transport) throw new AppError('NOT_FOUND', strings.errors.voice.transportNotFound);
         await transport.connect({ dtlsParameters });
     }
 
@@ -251,15 +252,18 @@ export class VoiceRoom {
         const peer = this.peer(userId);
         const transport = peer.transports.get(input.transportId);
         if (!transport || transport.appData.direction !== 'send')
-            throw new AppError('NOT_FOUND', 'Send transport not found');
+            throw new AppError('NOT_FOUND', strings.errors.voice.sendTransportNotFound);
         const expected: types.MediaKind =
             input.source === 'mic' || input.source === 'screen-audio' ? 'audio' : 'video';
         if (input.kind !== expected)
-            throw new AppError('BAD_REQUEST', `${input.source} must be ${expected}`);
+            throw new AppError(
+                'BAD_REQUEST',
+                strings.errors.voice.wrongKind(input.source, expected),
+            );
         if (input.source === 'mic' && (peer.serverMuted || peer.serverDeafened)) {
             throw new AppError(
                 'FORBIDDEN',
-                peer.serverDeafened ? DEAFENED : 'You were muted by a moderator',
+                peer.serverDeafened ? DEAFENED : strings.errors.voice.muted,
             );
         }
 
@@ -301,7 +305,7 @@ export class VoiceRoom {
 
     async pauseProducer(userId: string, producerId: string, paused: boolean) {
         const producer = this.peer(userId).producers.get(producerId);
-        if (!producer) throw new AppError('NOT_FOUND', 'Producer not found');
+        if (!producer) throw new AppError('NOT_FOUND', strings.errors.voice.producerNotFound);
         if (paused) await producer.pause();
         else await producer.resume();
         this.events.producerPaused(producerId, paused);
@@ -315,17 +319,15 @@ export class VoiceRoom {
         const peer = this.peer(userId);
         const owner = [...this.peers.values()].find((p) => p.producers.has(producerId));
         const producer = owner?.producers.get(producerId);
-        if (!producer || !owner) throw new AppError('NOT_FOUND', 'Producer not found');
+        if (!producer || !owner)
+            throw new AppError('NOT_FOUND', strings.errors.voice.producerNotFound);
         if (owner.userId === userId)
-            throw new AppError('BAD_REQUEST', 'Cannot consume your own producer');
+            throw new AppError('BAD_REQUEST', strings.errors.voice.ownProducer);
         if (!this.router.canConsume({ producerId, rtpCapabilities })) {
-            throw new AppError(
-                'BAD_REQUEST',
-                'Cannot consume this producer with these capabilities',
-            );
+            throw new AppError('BAD_REQUEST', strings.errors.voice.incompatible);
         }
         const transport = [...peer.transports.values()].find((t) => t.appData.direction === 'recv');
-        if (!transport) throw new AppError('BAD_REQUEST', 'Create a receive transport first');
+        if (!transport) throw new AppError('BAD_REQUEST', strings.errors.voice.recvFirst);
 
         const consumer = await transport.consume({
             producerId,
@@ -354,7 +356,7 @@ export class VoiceRoom {
     async resumeConsumer(userId: string, consumerId: string) {
         const peer = this.peer(userId);
         const consumer = peer.consumers.get(consumerId);
-        if (!consumer) throw new AppError('NOT_FOUND', 'Consumer not found');
+        if (!consumer) throw new AppError('NOT_FOUND', strings.errors.voice.consumerNotFound);
         if (consumer.kind === 'audio' && peer.serverDeafened)
             throw new AppError('FORBIDDEN', DEAFENED);
         await consumer.resume();
@@ -362,7 +364,7 @@ export class VoiceRoom {
 
     async setConsumerLayers(userId: string, consumerId: string, spatialLayer: number) {
         const consumer = this.peer(userId).consumers.get(consumerId);
-        if (!consumer) throw new AppError('NOT_FOUND', 'Consumer not found');
+        if (!consumer) throw new AppError('NOT_FOUND', strings.errors.voice.consumerNotFound);
         if (consumer.type === 'simulcast')
             await consumer.setPreferredLayers({ spatialLayer, temporalLayer: 2 });
     }

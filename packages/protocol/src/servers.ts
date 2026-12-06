@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { strings } from '@petal/strings';
 import { permissionBits } from './permissions';
 
 export const channelTypes = ['text', 'voice'] as const;
@@ -97,7 +98,7 @@ export function normalizeChannelName(type: ChannelType, name: string): string {
         .slice(0, 32);
 }
 
-const serverName = z.string().trim().min(1, 'Name is required').max(48);
+const serverName = z.string().trim().min(1, strings.errors.servers.nameRequired).max(48);
 const topic = z.string().trim().max(256);
 
 export const createServerInput = z.object({ name: serverName });
@@ -106,7 +107,10 @@ export const updateServerInput = z.object({ name: serverName });
 export const createChannelInput = z
     .object({ type: z.enum(channelTypes), name: z.string(), topic: topic.optional() })
     .transform((c) => ({ ...c, name: normalizeChannelName(c.type, c.name) }))
-    .refine((c) => c.name.length > 0, { message: 'Name is required', path: ['name'] });
+    .refine((c) => c.name.length > 0, {
+        message: strings.errors.servers.nameRequired,
+        path: ['name'],
+    });
 export type CreateChannelInput = z.input<typeof createChannelInput>;
 
 export const updateChannelInput = z.object({
@@ -137,7 +141,7 @@ export const updateMemberInput = z.object({
     roleIds: z.array(z.string()).max(50),
 });
 
-const roleName = z.string().trim().min(1, 'Name is required').max(32);
+const roleName = z.string().trim().min(1, strings.errors.servers.nameRequired).max(32);
 const roleColor = z.string().regex(ROLE_COLOR).nullable();
 
 export const createRoleInput = z.object({

@@ -7,6 +7,7 @@ import { requireUser } from '#server/http';
 import type { MessageService } from '#server/services/messages';
 import type { Limiter } from '#server/services/limits';
 import { safeFileName, type Storage } from '#server/services/storage';
+import { strings } from '@petal/strings';
 
 interface Deps {
     auth: Auth;
@@ -41,17 +42,18 @@ export function registerMessageRoutes(
 
     http.post<ChannelParams>('/api/channels/:channelId/attachments', async (request, reply) => {
         const user = await requireUser(auth, request);
-        if (!limits.take(user.id, 'upload')) throw new AppError('RATE_LIMITED', 'Slow down');
+        if (!limits.take(user.id, 'upload'))
+            throw new AppError('RATE_LIMITED', strings.errors.slowDown);
         const { channel, perms } = await messages.channelFor(request.params.channelId, user.id);
         if (channel.type === 'voice')
-            throw new AppError('BAD_REQUEST', 'Files can only be shared in text channels');
+            throw new AppError('BAD_REQUEST', strings.errors.files.textOnly);
         if (perms !== null && !has(perms, 'attachFiles'))
-            throw new AppError('FORBIDDEN', 'You cannot attach files in this channel');
+            throw new AppError('FORBIDDEN', strings.errors.files.cannotAttach);
         await messages.checkUploadAllowed(user.id);
         const file = await request.file({ limits: { fileSize: ATTACHMENT_MAX_BYTES, files: 1 } });
-        if (!file) throw new AppError('BAD_REQUEST', 'No file uploaded');
+        if (!file) throw new AppError('BAD_REQUEST', strings.errors.files.none);
         const data = await file.toBuffer().catch(() => {
-            throw new AppError('BAD_REQUEST', 'Files must be 25 MB or smaller');
+            throw new AppError('BAD_REQUEST', strings.errors.files.tooLarge);
         });
         await messages.checkUploadAllowed(user.id, data.length);
         const name = safeFileName(file.filename);

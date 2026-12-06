@@ -34,6 +34,7 @@ import { createVoiceService, type VoiceService } from './voice/service';
 import { turnCredentials } from './voice/turn';
 import { createWorkerPool, lanAddress } from './voice/workers';
 import type { AppServer } from './socket/register';
+import { strings } from '@petal/strings';
 
 export interface App {
     http: FastifyInstance;
@@ -93,7 +94,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         try {
             done(null, JSON.parse(body as string));
         } catch {
-            done(new AppError('BAD_REQUEST', 'Invalid JSON body'), undefined);
+            done(new AppError('BAD_REQUEST', strings.errors.invalidJson), undefined);
         }
     });
 
@@ -113,7 +114,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
         if (protocol >= minProtocol) return;
         request.log.info({ protocol }, 'client too old');
         return reply.status(426).send({
-            error: { code: 'UPGRADE_REQUIRED', message: 'This version of Petal is too old' },
+            error: { code: 'UPGRADE_REQUIRED', message: strings.errors.tooOld },
         });
     });
 
@@ -129,7 +130,7 @@ export async function buildApp(env: Env, overrides: AppOverrides = {}): Promise<
             return reply.status(status).send(body('BAD_REQUEST', (err as Error).message));
         }
         request.log.error(err);
-        return reply.status(500).send(body('INTERNAL', 'Internal error'));
+        return reply.status(500).send(body('INTERNAL', strings.errors.internal));
     });
 
     const io: AppServer = new Server(http.server, {

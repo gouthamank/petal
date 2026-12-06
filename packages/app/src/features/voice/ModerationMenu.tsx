@@ -11,6 +11,7 @@ import { flash } from '#app/lib/status';
 import { useMe } from '#app/features/shell/useMe';
 import { emitAck } from '#app/lib/socket';
 import { useHasVolume, VolumeControls } from './VolumeControls';
+import { errorMessage } from '#app/lib/errors';
 
 const s = strings.voice.moderation;
 
@@ -41,7 +42,7 @@ export function useModerationActions(
 
     const send = async (request: Promise<Ack<unknown>>) => {
         const res = await request;
-        if (!res.ok) flash(res.error.message, 'error');
+        if (!res.ok) flash(errorMessage(res.error), 'error');
     };
     const moderate = (action: ModerationAction) =>
         void send(emitAck(socket, 'voice:moderate', { channelId, userId: p.userId, action }));
